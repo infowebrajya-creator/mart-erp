@@ -170,22 +170,37 @@ export async function preprocessImage(
 }> {
   const isPdfFile = typeof input !== 'string' && input.type === 'application/pdf';
   const isPdfDataUrl = typeof input === 'string' && input.startsWith('data:application/pdf');
+  const isHeicFile =
+    typeof input !== 'string' &&
+    (input.type === 'image/heic' ||
+      input.type === 'image/heif' ||
+      /\.(heic|heif)$/i.test(input.name || ''));
+  const isHeicDataUrl =
+    typeof input === 'string' &&
+    (input.startsWith('data:image/heic') || input.startsWith('data:image/heif'));
 
-  if (isPdfFile || isPdfDataUrl) {
+  if (isPdfFile || isPdfDataUrl || isHeicFile || isHeicDataUrl) {
     const dataUrl =
       typeof input === 'string'
         ? input
         : await new Promise<string>((resolve, reject) => {
             const reader = new FileReader();
             reader.onload = (e) => resolve(String(e.target?.result || ''));
-            reader.onerror = () => reject(new Error('Failed to read PDF file.'));
+            reader.onerror = () => reject(new Error('Failed to read uploaded file.'));
             reader.readAsDataURL(input);
           });
-    const base64 = dataUrl.replace(/^data:application\/pdf;base64,/, '');
+    const mimeMatch = dataUrl.match(/^data:([^;]+);base64,/);
+    const detectedMime =
+      isPdfFile || isPdfDataUrl
+        ? 'application/pdf'
+        : mimeMatch?.[1] && mimeMatch[1].startsWith('image/')
+          ? mimeMatch[1]
+          : 'image/heic';
+    const base64 = dataUrl.replace(/^data:[^;]+;base64,/, '');
     return {
       dataUrl,
       base64,
-      mimeType: 'application/pdf',
+      mimeType: detectedMime,
       width: 0,
       height: 0,
       quality: {

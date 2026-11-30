@@ -766,6 +766,12 @@ export const PurchaseBillScannerModal: React.FC<PurchaseBillScannerModalProps> =
                         title="Scanned PDF bill"
                         className="w-full h-[56vh] rounded-lg border border-[#D8E1EC] bg-white"
                       />
+                    ) : capturedImage.startsWith('data:image/heic') || capturedImage.startsWith('data:image/heif') ? (
+                      <div className="p-6 text-center text-xs text-[#64748B] space-y-2 my-auto">
+                        <FileText className="w-10 h-10 text-[#2563EB] mx-auto" />
+                        <div className="font-bold text-[#172B4D]">HEIC Mobile Photo Scanned</div>
+                        <p className="text-[11px]">Browser cannot preview HEIC images, but all bill items were extracted on the right.</p>
+                      </div>
                     ) : (
                       <img
                         src={capturedImage}
