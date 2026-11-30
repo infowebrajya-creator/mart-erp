@@ -1,5 +1,6 @@
 import 'fake-indexeddb/auto';
 import { db } from './db';
+import { disableCloudSyncForTests } from './supabase';
 import { normalizeText, calculateTokenSimilarity, matchCatalogItem, createSuggestedProduct } from './catalogMatcher';
 import { parseAndSanitizeBillJson, DEMO_PURCHASE_BILLS } from './billExtractor';
 import { usePurchaseStore } from '../store/usePurchaseStore';
@@ -14,6 +15,7 @@ export interface TestResult {
 }
 
 export async function runPurchaseBillScannerTestSuite(): Promise<TestResult[]> {
+  disableCloudSyncForTests();
   const results: TestResult[] = [];
 
   const runTest = async (name: string, fn: () => Promise<void> | void) => {

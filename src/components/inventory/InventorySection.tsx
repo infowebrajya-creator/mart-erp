@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { 
   Boxes, AlertTriangle, TrendingUp, IndianRupee, 
-  RefreshCw, PackageCheck, Camera, FileText, SlidersHorizontal, Trash2, ShieldCheck
+  RefreshCw, PackageCheck, Camera, FileText, SlidersHorizontal, Trash2, ShieldCheck, Barcode
 } from 'lucide-react';
 import { useProductStore } from '../../store/useProductStore';
 import { db } from '../../lib/db';
@@ -16,6 +16,7 @@ import { PurchaseInvoicesModal } from './PurchaseInvoicesModal';
 import { ReorderAssistantModal } from './ReorderAssistantModal';
 import { StockAdjustmentModal } from './StockAdjustmentModal';
 import { StockTakeModal } from './StockTakeModal';
+import { ProductBarcodeModal } from './ProductBarcodeModal';
 import { useSettingsStore } from '../../store/useSettingsStore';
 
 interface InventorySectionProps {
@@ -31,6 +32,7 @@ export const InventorySection: React.FC<InventorySectionProps> = ({ onToast }) =
   const [isInvoicesModalOpen, setIsInvoicesModalOpen] = useState(false);
   const [isReorderOpen, setIsReorderOpen] = useState(false);
   const [adjustTarget, setAdjustTarget] = useState<Product | null>(null);
+  const [barcodeTarget, setBarcodeTarget] = useState<Product | null>(null);
   const [isStockTakeOpen, setIsStockTakeOpen] = useState(false);
   const [inventoryTab, setInventoryTab] = useState<'stock' | 'valuation'>('stock');
   const [isAuditing, setIsAuditing] = useState(false);
@@ -436,7 +438,7 @@ export const InventorySection: React.FC<InventorySectionProps> = ({ onToast }) =
                       <th className="p-2.5 text-right">Current Stock</th>
                       <th className="p-2.5 text-right">Min Level</th>
                       <th className="p-2.5 text-center">Status</th>
-                      <th className="p-2.5 text-center">Adjust</th>
+                      <th className="p-2.5 text-center">Actions</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-[#E2E8F0]">
@@ -445,7 +447,20 @@ export const InventorySection: React.FC<InventorySectionProps> = ({ onToast }) =
                       const isLow = p.stockQty > 0 && p.stockQty <= p.minStockLevel;
                       return (
                         <tr key={p.id} className="hover:bg-[#F0F6FF] transition-colors">
-                          <td className="p-2.5 font-semibold text-[#172B4D]">{p.name}</td>
+                          <td className="p-2.5 font-semibold text-[#172B4D]">
+                            <div>{p.name}</div>
+                            {p.barcode && (
+                              <div className="text-[10px] font-mono text-[#64748B] flex items-center gap-1 mt-0.5">
+                                <Barcode className="w-3 h-3 text-[#2563EB]" />
+                                <span>{p.barcode}</span>
+                                {p.alternateBarcodes && p.alternateBarcodes.length > 0 && (
+                                  <span className="text-[9px] bg-[#DBEAFE] text-[#1E40AF] px-1 rounded font-bold">
+                                    +{p.alternateBarcodes.length}
+                                  </span>
+                                )}
+                              </div>
+                            )}
+                          </td>
                           <td className="p-2.5 text-[#64748B] text-[11px]">{p.category}</td>
                           <td className="p-2.5 text-right font-mono font-bold text-[#172B4D]">{p.stockQty} {p.unit}</td>
                           <td className="p-2.5 text-right font-mono text-[#64748B]">{p.minStockLevel} {p.unit}</td>
@@ -459,14 +474,24 @@ export const InventorySection: React.FC<InventorySectionProps> = ({ onToast }) =
                             )}
                           </td>
                           <td className="p-2.5 text-center">
-                            <button
-                              type="button"
-                              onClick={() => setAdjustTarget(p)}
-                              className="px-2.5 py-1 bg-[#EDE9FE] hover:bg-[#DDD6FE] text-[#7C3AED] border border-[#C4B5FD] rounded-lg text-[11px] font-bold cursor-pointer transition-colors active:scale-95"
-                              title={`Adjust stock for ${p.name}`}
-                            >
-                              ± Adjust
-                            </button>
+                            <div className="inline-flex items-center gap-1.5">
+                              <button
+                                type="button"
+                                onClick={() => setBarcodeTarget(p)}
+                                className="px-2 py-1 bg-[#DBEAFE] hover:bg-[#BFDBFE] text-[#1E40AF] border border-[#93C5FD] rounded-lg text-[11px] font-bold cursor-pointer transition-colors active:scale-95 inline-flex items-center gap-1"
+                                title={`Edit barcode for ${p.name}`}
+                              >
+                                <Barcode className="w-3 h-3" /> Barcode
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => setAdjustTarget(p)}
+                                className="px-2.5 py-1 bg-[#EDE9FE] hover:bg-[#DDD6FE] text-[#7C3AED] border border-[#C4B5FD] rounded-lg text-[11px] font-bold cursor-pointer transition-colors active:scale-95"
+                                title={`Adjust stock for ${p.name}`}
+                              >
+                                ± Adjust
+                              </button>
+                            </div>
                           </td>
                         </tr>
                       );
@@ -487,6 +512,11 @@ export const InventorySection: React.FC<InventorySectionProps> = ({ onToast }) =
                         <div className="text-[10px] text-[#64748B] mt-0.5 truncate">
                           {p.category} • <span className="font-mono">Min: {p.minStockLevel} {p.unit}</span>
                         </div>
+                        {p.barcode && (
+                          <div className="text-[10px] font-mono text-[#2563EB] mt-0.5 truncate">
+                            Barcode: {p.barcode}
+                          </div>
+                        )}
                       </div>
                       <div className="text-right shrink-0 flex flex-col items-end gap-1">
                         <div className="text-xs font-mono font-black text-[#172B4D]">
@@ -499,13 +529,22 @@ export const InventorySection: React.FC<InventorySectionProps> = ({ onToast }) =
                         ) : (
                           <span className="text-[9px] min-w-[36px] text-center px-1.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800 font-bold border border-emerald-200">OK</span>
                         )}
-                        <button
-                          type="button"
-                          onClick={() => setAdjustTarget(p)}
-                          className="mt-0.5 px-2 py-0.5 bg-[#EDE9FE] text-[#7C3AED] border border-[#C4B5FD] rounded-md text-[9px] font-bold cursor-pointer active:scale-95"
-                        >
-                          ± Adjust
-                        </button>
+                        <div className="flex items-center gap-1 mt-0.5">
+                          <button
+                            type="button"
+                            onClick={() => setBarcodeTarget(p)}
+                            className="px-2 py-0.5 bg-[#DBEAFE] text-[#1E40AF] border border-[#93C5FD] rounded-md text-[9px] font-bold cursor-pointer active:scale-95"
+                          >
+                            Barcode
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setAdjustTarget(p)}
+                            className="px-2 py-0.5 bg-[#EDE9FE] text-[#7C3AED] border border-[#C4B5FD] rounded-md text-[9px] font-bold cursor-pointer active:scale-95"
+                          >
+                            ± Adjust
+                          </button>
+                        </div>
                       </div>
                     </div>
                   );
@@ -703,6 +742,17 @@ export const InventorySection: React.FC<InventorySectionProps> = ({ onToast }) =
           loadProducts(true);
           loadMovements();
         }}
+        onToast={onToast}
+      />
+
+      {/* Per-Product Barcode Edit Modal */}
+      <ProductBarcodeModal
+        isOpen={!!barcodeTarget}
+        onClose={() => {
+          setBarcodeTarget(null);
+          loadProducts(true);
+        }}
+        product={barcodeTarget}
         onToast={onToast}
       />
     </div>

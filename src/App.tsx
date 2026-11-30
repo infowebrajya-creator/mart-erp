@@ -335,7 +335,7 @@ export function App() {
 
   return (
     <div className="min-h-screen bg-[#F5F9FF] text-[#172B4D] flex flex-col font-sans antialiased">
-      {/* SECTION 3: Compact Horizontal Top Navigation Bar (#123B70) */}
+      {/* Compact Top Header (#123B70) */}
       <header className="no-print bg-[#123B70] text-white shrink-0 border-b border-[#0D2D56] shadow-sm sticky top-0 z-40 px-3 sm:px-4 py-2 flex items-center justify-between safe-area-pt">
         {/* Brand Identity */}
         <div className="flex items-center gap-2">
@@ -388,44 +388,6 @@ export function App() {
             )}
           </div>
         </div>
-
-        {/* Horizontal Navigation Tabs (Desktop only) */}
-        <nav className="hidden md:flex items-center gap-1.5">
-          {navItems.map((item) => {
-            const isActive = activeSection === item.id;
-            return (
-              <button
-                key={item.id}
-                onClick={() => setActiveSection(item.id)}
-                className={`relative flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs font-medium transition-all cursor-pointer ${
-                  isActive
-                    ? 'bg-[#2563EB] text-white shadow-xs font-bold'
-                    : 'text-white/85 hover:bg-white/10 hover:text-white'
-                }`}
-              >
-                <div className="flex items-center gap-1.5">
-                  {item.icon}
-                  <span>{item.label}</span>
-                </div>
-                {item.id === 'billing' && cartItemsCount > 0 && (
-                  <span className="px-1.5 py-0.2 rounded-full bg-[#EF4444] text-white text-[10px] font-mono font-black">
-                    {cartItemsCount}
-                  </span>
-                )}
-                {item.id === 'inventory' && lowStockCount > 0 && (
-                  <span className="px-1.5 py-0.2 rounded-full bg-amber-500 text-white text-[10px] font-mono font-black">
-                    {lowStockCount}
-                  </span>
-                )}
-                {item.shortcut && (
-                  <span className="text-[10px] px-1.5 py-0.2 rounded bg-white/20 text-white font-mono font-bold">
-                    {item.shortcut}
-                  </span>
-                )}
-              </button>
-            );
-          })}
-        </nav>
 
         {/* Right Info: Unified Tools Dropdown & Logout */}
         <div className="flex items-center gap-1.5 sm:gap-2">
@@ -695,36 +657,71 @@ export function App() {
         </div>
       )}
 
-      {/* Main Workspace Area (#F5F9FF background) */}
-      <main className="no-print flex-1 p-2 pb-28 md:p-3 md:pb-4 w-full mx-auto overflow-x-hidden">
-        <Suspense fallback={
-          <div className="flex items-center justify-center min-h-[350px] text-xs font-bold text-[#64748B]">
-            <div className="w-5 h-5 border-2 border-[#2563EB] border-t-transparent rounded-full animate-spin mr-2" />
-            Loading workspace...
-          </div>
-        }>
-          {activeSection === 'billing' && (
-            <BillingSection 
-              onToast={addToast} 
-              onOpenAddProductModal={() => {
-                setActiveSection('products');
-                setIsAddProductOpenFromApp(true);
-              }} 
-            />
-          )}
-          {activeSection === 'products' && (
-            <ProductsSection 
-              onToast={addToast} 
-              isAddModalOpenFromExternal={isAddProductOpenFromApp}
-              onCloseExternalModal={() => setIsAddProductOpenFromApp(false)}
-            />
-          )}
-          {activeSection === 'inventory' && <InventorySection onToast={addToast} />}
-          {activeSection === 'customers' && <CustomersSection onToast={addToast} />}
-          {activeSection === 'sales' && <SalesSection onToast={addToast} onNavigateToBilling={() => setActiveSection('billing')} />}
-          {activeSection === 'settings' && <SettingsSection onToast={addToast} />}
-        </Suspense>
-      </main>
+      {/* Workspace Body: Compact Icon-Only Left Sidebar (Desktop) + Main Content */}
+      <div className="flex-1 flex min-h-0">
+        <aside className="no-print hidden md:flex flex-col items-center w-16 shrink-0 bg-[#123B70] text-white border-r border-[#0D2D56] py-3 px-2 gap-2 sticky top-[52px] h-[calc(100vh-52px)] overflow-y-auto">
+          {navItems.map((item) => {
+            const isActive = activeSection === item.id;
+            const tooltip = item.shortcut ? `${item.label} (${item.shortcut})` : item.label;
+            return (
+              <button
+                key={item.id}
+                onClick={() => setActiveSection(item.id)}
+                title={tooltip}
+                aria-label={item.label}
+                className={`relative w-11 h-11 flex items-center justify-center rounded-xl transition-all cursor-pointer ${
+                  isActive
+                    ? 'bg-[#2563EB] text-white shadow-sm'
+                    : 'text-white/85 hover:bg-white/10 hover:text-white'
+                }`}
+              >
+                {item.icon}
+                {item.id === 'billing' && cartItemsCount > 0 && (
+                  <span className="absolute -top-1 -right-1 min-w-[16px] h-4 px-1 rounded-full bg-[#EF4444] text-white text-[9px] font-mono font-black flex items-center justify-center border border-[#123B70]">
+                    {cartItemsCount}
+                  </span>
+                )}
+                {item.id === 'inventory' && lowStockCount > 0 && (
+                  <span className="absolute -top-1 -right-1 min-w-[16px] h-4 px-1 rounded-full bg-amber-500 text-white text-[9px] font-mono font-black flex items-center justify-center border border-[#123B70]">
+                    {lowStockCount}
+                  </span>
+                )}
+              </button>
+            );
+          })}
+        </aside>
+
+        {/* Main Workspace Area (#F5F9FF background) */}
+        <main className="no-print flex-1 min-w-0 p-2 pb-28 md:p-3 md:pb-4 w-full mx-auto overflow-x-hidden">
+          <Suspense fallback={
+            <div className="flex items-center justify-center min-h-[350px] text-xs font-bold text-[#64748B]">
+              <div className="w-5 h-5 border-2 border-[#2563EB] border-t-transparent rounded-full animate-spin mr-2" />
+              Loading workspace...
+            </div>
+          }>
+            {activeSection === 'billing' && (
+              <BillingSection 
+                onToast={addToast} 
+                onOpenAddProductModal={() => {
+                  setActiveSection('products');
+                  setIsAddProductOpenFromApp(true);
+                }} 
+              />
+            )}
+            {activeSection === 'products' && (
+              <ProductsSection 
+                onToast={addToast} 
+                isAddModalOpenFromExternal={isAddProductOpenFromApp}
+                onCloseExternalModal={() => setIsAddProductOpenFromApp(false)}
+              />
+            )}
+            {activeSection === 'inventory' && <InventorySection onToast={addToast} />}
+            {activeSection === 'customers' && <CustomersSection onToast={addToast} />}
+            {activeSection === 'sales' && <SalesSection onToast={addToast} onNavigateToBilling={() => setActiveSection('billing')} />}
+            {activeSection === 'settings' && <SettingsSection onToast={addToast} />}
+          </Suspense>
+        </main>
+      </div>
 
       {/* Mobile Fixed Bottom Navigation Bar with Safe Area Support */}
       <nav className="md:hidden fixed bottom-0 left-0 right-0 z-40 bg-[#123B70] text-white border-t border-[#0D2D56] flex items-center justify-around py-1.5 px-2 shadow-2xl safe-area-pb">

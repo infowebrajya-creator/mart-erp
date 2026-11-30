@@ -380,14 +380,18 @@ CREATE TABLE IF NOT EXISTS public.store_settings (
   upi_id TEXT DEFAULT '',
   invoice_prefix TEXT NOT NULL DEFAULT 'INV-',
   terms_and_conditions TEXT DEFAULT '1. Goods once sold will not be taken back without bill.\n2. Warranty as per manufacturer guidelines.',
+  print_settings JSONB NOT NULL DEFAULT '{}'::jsonb,
+  billing_settings JSONB NOT NULL DEFAULT '{}'::jsonb,
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
--- Ensure state columns exist if table was previously created
+-- Ensure columns exist if table was previously created
 ALTER TABLE public.store_settings ADD COLUMN IF NOT EXISTS state TEXT DEFAULT 'Madhya Pradesh (23)';
 ALTER TABLE public.store_settings ADD COLUMN IF NOT EXISTS state_code TEXT DEFAULT '23';
 ALTER TABLE public.store_settings ADD COLUMN IF NOT EXISTS state_name TEXT DEFAULT 'Madhya Pradesh';
+ALTER TABLE public.store_settings ADD COLUMN IF NOT EXISTS print_settings JSONB NOT NULL DEFAULT '{}'::jsonb;
+ALTER TABLE public.store_settings ADD COLUMN IF NOT EXISTS billing_settings JSONB NOT NULL DEFAULT '{}'::jsonb;
 
 DROP TRIGGER IF EXISTS trg_store_settings_updated_at ON public.store_settings;
 CREATE TRIGGER trg_store_settings_updated_at
@@ -639,6 +643,14 @@ BEGIN
     WHERE pubname = 'supabase_realtime' AND schemaname = 'public' AND tablename = 'product_serials'
   ) THEN
     ALTER PUBLICATION supabase_realtime ADD TABLE public.product_serials;
+  END IF;
+
+  -- 9. Store Settings (Real-time shop, print & billing settings sync)
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_publication_tables 
+    WHERE pubname = 'supabase_realtime' AND schemaname = 'public' AND tablename = 'store_settings'
+  ) THEN
+    ALTER PUBLICATION supabase_realtime ADD TABLE public.store_settings;
   END IF;
 
 EXCEPTION

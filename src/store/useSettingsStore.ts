@@ -165,6 +165,24 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
             }
             set({ shopProfile: remoteShop });
           }
+
+          if (remoteData?.print_settings && Object.keys(remoteData.print_settings).length > 0) {
+            const remotePrint: PrintSettings = { ...DEFAULT_PRINT_SETTINGS, ...remoteData.print_settings };
+            await db.keyValueSettings.put({ key: 'printSettings', value: remotePrint });
+            if (typeof window !== 'undefined') {
+              localStorage.setItem(LS_PRINT_KEY, JSON.stringify(remotePrint));
+            }
+            set({ printSettings: remotePrint });
+          }
+
+          if (remoteData?.billing_settings && Object.keys(remoteData.billing_settings).length > 0) {
+            const remoteBilling: BillingSettings = { ...DEFAULT_BILLING_SETTINGS, ...remoteData.billing_settings };
+            await db.keyValueSettings.put({ key: 'billingSettings', value: remoteBilling });
+            if (typeof window !== 'undefined') {
+              localStorage.setItem(LS_BILLING_KEY, JSON.stringify(remoteBilling));
+            }
+            set({ billingSettings: remoteBilling });
+          }
         } catch (_) {}
       }
     } catch (err) {
@@ -225,6 +243,21 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
     }
     await db.keyValueSettings.put({ key: 'printSettings', value: printSettings });
     set({ printSettings });
+
+    const client = getSupabaseClient();
+    if (client) {
+      try {
+        const payload = { print_settings: printSettings, updated_at: new Date().toISOString() };
+        const { data: existing } = await client.from('store_settings').select('id').limit(1).maybeSingle();
+        if (existing?.id) {
+          await client.from('store_settings').update(payload).eq('id', existing.id);
+        } else {
+          await client.from('store_settings').insert(payload);
+        }
+      } catch (e) {
+        console.warn('[useSettingsStore] Cloud print_settings sync note:', e);
+      }
+    }
   },
 
   saveBillingSettings: async (billingSettings) => {
@@ -236,6 +269,21 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
     }
     await db.keyValueSettings.put({ key: 'billingSettings', value: billingSettings });
     set({ billingSettings });
+
+    const client = getSupabaseClient();
+    if (client) {
+      try {
+        const payload = { billing_settings: billingSettings, updated_at: new Date().toISOString() };
+        const { data: existing } = await client.from('store_settings').select('id').limit(1).maybeSingle();
+        if (existing?.id) {
+          await client.from('store_settings').update(payload).eq('id', existing.id);
+        } else {
+          await client.from('store_settings').insert(payload);
+        }
+      } catch (e) {
+        console.warn('[useSettingsStore] Cloud billing_settings sync note:', e);
+      }
+    }
   },
 
   saveSupabaseConfig: async (supabaseConfig) => {

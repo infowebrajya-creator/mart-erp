@@ -2,14 +2,16 @@ import React, { useState, useRef, useEffect } from 'react';
 import { 
   Camera, Upload, Sparkles, CheckCircle2, AlertTriangle, 
   X, RefreshCw, Key, Image as ImageIcon, Trash2, Plus, 
-  Package, Check, FileText, ChevronRight, Eye
+  Package, Check, FileText, ChevronRight, Eye,
+  RotateCw, ZoomIn, ZoomOut, ShieldAlert
 } from 'lucide-react';
 import { useProductStore } from '../../store/useProductStore';
 import { usePurchaseStore } from '../../store/usePurchaseStore';
 import { matchCatalogItem } from '../../lib/catalogMatcher';
 import { 
-  preprocessImage, extractBillWithGemini, DEMO_PURCHASE_BILLS, 
-  type ExtractedBill, type ExtractedBillItem 
+  preprocessImage, extractBillWithGemini, rotateImageDataUrl,
+  BillDeclinedError, DEMO_PURCHASE_BILLS, 
+  type ExtractedBill, type ExtractedBillItem, type BillDocumentType
 } from '../../lib/billExtractor';
 import type { PurchaseInvoiceItem, UnitType, GstRate } from '../../types';
 import { formatCurrency } from '../../utils/formatters';
@@ -20,13 +22,15 @@ interface PurchaseBillScannerModalProps {
   onToast: (type: 'success' | 'error' | 'info', title: string, desc?: string) => void;
 }
 
-type ScanStep = 'CAPTURE' | 'PROCESSING' | 'REVIEW' | 'SUCCESS';
+type ScanStep = 'CAPTURE' | 'PROCESSING' | 'DECLINED' | 'REVIEW' | 'SUCCESS';
 
 interface ReviewItemState extends PurchaseInvoiceItem {
   confidence: number;
   matchReason: string;
   previousRate?: number;
   percentChange?: number;
+  mathMismatch?: boolean;
+  caseQty?: number;
 }
 
 export const PurchaseBillScannerModal: React.FC<PurchaseBillScannerModalProps> = ({
@@ -58,6 +62,16 @@ export const PurchaseBillScannerModal: React.FC<PurchaseBillScannerModalProps> =
     totalStockAdded: number;
   } | null>(null);
   const [isGstEnabled, setIsGstEnabled] = useState<boolean>(true);
+  const [declineInfo, setDeclineInfo] = useState<{
+    reasons: string[];
+    stage: 'client' | 'ai';
+    suggestedRotation?: 0 | 90 | 180 | 270;
+  } | null>(null);
+  const [extractedDocumentType, setExtractedDocumentType] = useState<BillDocumentType | null>(null);
+  const [printedGrandTotal, setPrintedGrandTotal] = useState<number | null>(null);
+  const [billAdjustments, setBillAdjustments] = useState<number>(0);
+  const [previewZoom, setPreviewZoom] = useState<number>(1);
+  const [isRotatingPreview, setIsRotatingPreview] = useState<boolean>(false);
 
   // Key configuration toggle
   const [isConfiguringKey, setIsConfiguringKey] = useState(false);
@@ -151,31 +165,87 @@ export const PurchaseBillScannerModal: React.FC<PurchaseBillScannerModalProps> =
     }, 900);
   };
 
-  const processCapturedImage = async (dataUrl: string) => {
+  const processCapturedImage = async (dataUrl: string, options?: { skipQualityGate?: boolean }) => {
     setCapturedImage(dataUrl);
+    setDeclineInfo(null);
+    setPreviewZoom(1);
     setStep('PROCESSING');
-    setProcessingStatus('Enhancing document contrast & perspective...');
+    setProcessingStatus('Checking image clarity & enhancing resolution...');
 
     try {
-      const preprocessed = await preprocessImage(dataUrl, 1600);
+      const preprocessed = await preprocessImage(dataUrl, 2400);
+
+      if (!options?.skipQualityGate && !preprocessed.quality.isAcceptable) {
+        setDeclineInfo({
+          reasons: preprocessed.quality.reasons,
+          stage: 'client'
+        });
+        setStep('DECLINED');
+        return;
+      }
 
       // Check if Gemini API key exists
       if (geminiApiKey.trim()) {
-        setProcessingStatus('Reading invoice lines, rates & GST with Gemini 2.0 Flash Vision...');
-        const extracted = await extractBillWithGemini(preprocessed.base64, preprocessed.mimeType, geminiApiKey.trim());
+        setProcessingStatus('Detecting bill format, reading line items & verifying totals...');
+        const extracted = await extractBillWithGemini(
+          preprocessed.base64,
+          preprocessed.mimeType,
+          geminiApiKey.trim(),
+          { skipQualityGate: options?.skipQualityGate }
+        );
+
+        let displayImage = preprocessed.dataUrl;
+        if (extracted.suggestedRotation) {
+          try {
+            displayImage = await rotateImageDataUrl(preprocessed.dataUrl, extracted.suggestedRotation);
+            setCapturedImage(displayImage);
+          } catch {
+            // Keep original orientation if rotation fails
+          }
+        } else {
+          setCapturedImage(displayImage);
+        }
+
         loadExtractedBillIntoReview(extracted);
       } else {
         onToast('info', 'Gemini API Key Required', 'Please enter your Google Gemini API key in Settings > AI Config to extract purchase bills live.');
         setStep('CAPTURE');
       }
     } catch (err: any) {
+      if (err instanceof BillDeclinedError) {
+        setDeclineInfo({
+          reasons: err.reasons,
+          stage: err.stage,
+          suggestedRotation: err.suggestedRotation
+        });
+        setStep('DECLINED');
+        return;
+      }
       console.error('Extraction error:', err);
       onToast('error', 'AI Extraction Error', err?.message || 'Could not parse bill');
       setStep('CAPTURE');
     }
   };
 
+  const handleRotatePreview = async () => {
+    if (!capturedImage || isRotatingPreview) return;
+    setIsRotatingPreview(true);
+    try {
+      const rotated = await rotateImageDataUrl(capturedImage, 90);
+      setCapturedImage(rotated);
+    } catch (err) {
+      console.warn('Preview rotation failed:', err);
+    } finally {
+      setIsRotatingPreview(false);
+    }
+  };
+
   const loadExtractedBillIntoReview = (bill: ExtractedBill) => {
+    setExtractedDocumentType(bill.documentType || 'TAX_INVOICE');
+    setIsGstEnabled(bill.hasGst !== false);
+    setPrintedGrandTotal(typeof bill.totals?.grandTotal === 'number' ? bill.totals.grandTotal : null);
+    setBillAdjustments(Number(bill.totals?.adjustments || 0));
+
     setSupplierData({
       name: bill.supplier.name,
       mobile: bill.supplier.mobile || '',
@@ -204,21 +274,23 @@ export const PurchaseBillScannerModal: React.FC<PurchaseBillScannerModalProps> =
         productId: match.matchedProduct ? match.matchedProduct.id : undefined,
         rawName: it.rawName,
         matchedProductName: match.matchedProduct ? match.matchedProduct.name : it.rawName,
-        hsnCode: it.hsnCode || match.matchedProduct?.hsnCode || '4820',
+        hsnCode: it.hsnCode || match.matchedProduct?.hsnCode || (bill.hasGst === false ? '' : '4820'),
         qty: it.quantity,
+        caseQty: it.caseQty,
         freeQty: it.freeQuantity || 0,
         unit: it.unit || match.matchedProduct?.unit || 'Pcs',
         purchaseRate: it.purchaseRate,
         mrp: it.mrp || match.matchedProduct?.mrp || Math.round(it.purchaseRate * 1.35),
         saleRate: match.matchedProduct?.saleRate || it.mrp,
         discountPct: it.discountPct || 0,
-        gstRate: it.gstRate,
+        gstRate: bill.hasGst === false ? 0 : it.gstRate,
         totalAmount: it.totalAmount,
         isNewProduct: match.isNewProduct,
         confidence: Math.round(match.confidence * 100),
         matchReason: match.matchReason,
         previousRate: match.rateDifference?.previousRate,
-        percentChange: match.rateDifference?.percentChange
+        percentChange: match.rateDifference?.percentChange,
+        mathMismatch: it.mathMismatch
       };
     });
 
@@ -298,8 +370,7 @@ export const PurchaseBillScannerModal: React.FC<PurchaseBillScannerModalProps> =
 
       const result = await inwardPurchaseInvoice({
         supplier: supplierData,
-        items: itemsToInward,
-        billImageUrl: capturedImage || undefined
+        items: itemsToInward
       });
 
       setInwardResult(result);
@@ -321,6 +392,11 @@ export const PurchaseBillScannerModal: React.FC<PurchaseBillScannerModalProps> =
     stopCamera();
     setStep('CAPTURE');
     setCapturedImage(null);
+    setDeclineInfo(null);
+    setExtractedDocumentType(null);
+    setPrintedGrandTotal(null);
+    setBillAdjustments(0);
+    setPreviewZoom(1);
     setReviewItems([]);
     setInwardResult(null);
     setIsGstEnabled(true);
@@ -332,13 +408,14 @@ export const PurchaseBillScannerModal: React.FC<PurchaseBillScannerModalProps> =
   const totalTax = isGstEnabled
     ? reviewItems.reduce((acc, it) => acc + (Number(it.qty || 0) * Number(it.purchaseRate || 0) * (Number(it.gstRate || 0) / 100)), 0)
     : 0;
-  const totalGrand = Math.round((totalSubtotal + totalTax) * 100) / 100;
+  const totalGrand = Math.round((totalSubtotal + totalTax + billAdjustments) * 100) / 100;
+  const reconciliationDiff = printedGrandTotal !== null ? Math.round((totalGrand - printedGrandTotal) * 100) / 100 : null;
 
   if (!isOpen) return null;
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4 bg-black/75 backdrop-blur-xs font-sans text-[#172B4D] animate-in fade-in duration-200">
-      <div className="bg-white rounded-2xl w-full max-w-4xl max-h-[92vh] flex flex-col shadow-2xl overflow-hidden border border-[#D8E1EC]">
+      <div className={`bg-white rounded-2xl w-full ${step === 'REVIEW' && capturedImage ? 'max-w-6xl' : 'max-w-4xl'} max-h-[92vh] flex flex-col shadow-2xl overflow-hidden border border-[#D8E1EC] transition-all`}>
         {/* Header Bar */}
         <div className="p-3 sm:p-4 bg-[#F5F9FF] border-b border-[#D8E1EC] flex items-center justify-between shrink-0">
           <div className="flex items-center gap-2.5">
@@ -355,6 +432,7 @@ export const PurchaseBillScannerModal: React.FC<PurchaseBillScannerModalProps> =
               <p className="text-[11px] text-[#64748B]">
                 {step === 'CAPTURE' && 'Scan supplier invoice photo to automatically extract and inward stock'}
                 {step === 'PROCESSING' && 'Analyzing bill structure, reading line items & matching catalog'}
+                {step === 'DECLINED' && 'Image quality check failed — please retake or upload a clearer photo'}
                 {step === 'REVIEW' && 'Review extracted supplier bill & verify catalog stock updates'}
                 {step === 'SUCCESS' && 'Purchase bill inwarded and inventory updated'}
               </p>
@@ -578,13 +656,134 @@ export const PurchaseBillScannerModal: React.FC<PurchaseBillScannerModalProps> =
             </div>
           )}
 
-          {/* STEP 3: POKA-YOKE REVIEW SCREEN */}
+          {/* STEP 2.5: IMAGE QUALITY DECLINED SCREEN */}
+          {step === 'DECLINED' && declineInfo && (
+            <div className="py-6 sm:py-8 max-w-xl mx-auto space-y-5">
+              <div className="p-5 bg-rose-50 border border-rose-200 rounded-2xl text-center space-y-3">
+                <div className="w-14 h-14 bg-rose-100 text-rose-600 rounded-full flex items-center justify-center mx-auto">
+                  <ShieldAlert className="w-7 h-7" />
+                </div>
+                <div>
+                  <h3 className="text-base font-black text-rose-900">
+                    Scan Declined — Bill Image Not Clear
+                  </h3>
+                  <p className="text-xs text-rose-700 mt-1">
+                    {declineInfo.stage === 'client'
+                      ? 'Our pre-scan quality check detected issues that would cause inaccurate numbers:'
+                      : 'Vision AI could not reliably read all bill columns:'}
+                  </p>
+                </div>
+
+                <ul className="text-left text-xs text-rose-800 bg-white/80 border border-rose-200 rounded-xl p-3 space-y-1.5">
+                  {declineInfo.reasons.map((reason, i) => (
+                    <li key={i} className="flex items-start gap-2">
+                      <AlertTriangle className="w-3.5 h-3.5 text-rose-600 shrink-0 mt-0.5" />
+                      <span>{reason}</span>
+                    </li>
+                  ))}
+                </ul>
+
+                {capturedImage && (
+                  <div className="pt-2">
+                    <img
+                      src={capturedImage}
+                      alt="Declined bill preview"
+                      className="max-h-48 mx-auto rounded-lg border border-rose-200 object-contain bg-white"
+                    />
+                  </div>
+                )}
+
+                <div className="flex flex-wrap items-center justify-center gap-2.5 pt-2">
+                  <button
+                    type="button"
+                    onClick={handleReset}
+                    className="px-4 py-2.5 bg-[#2563EB] hover:bg-[#1D4ED8] text-white rounded-xl text-xs font-bold flex items-center gap-1.5 cursor-pointer shadow-xs transition-colors"
+                  >
+                    <Camera className="w-4 h-4" /> Retake / Upload Clearer Bill
+                  </button>
+                  {capturedImage && (
+                    <button
+                      type="button"
+                      onClick={() => processCapturedImage(capturedImage, { skipQualityGate: true })}
+                      className="px-4 py-2.5 bg-white hover:bg-rose-100 text-rose-800 border border-rose-300 rounded-xl text-xs font-bold cursor-pointer transition-colors"
+                    >
+                      Force Scan Anyway
+                    </button>
+                  )}
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* STEP 3: POKA-YOKE REVIEW SCREEN (SPLIT-SCREEN WITH IMAGE PREVIEW) */}
           {step === 'REVIEW' && (
-            <div className="space-y-4">
+            <div className={`grid grid-cols-1 ${capturedImage ? 'lg:grid-cols-12' : ''} gap-4`}>
+              {/* Left Pane: Zoomable & Rotatable Bill Preview */}
+              {capturedImage && (
+                <div className="lg:col-span-5 flex flex-col bg-[#F8FAFC] border border-[#D8E1EC] rounded-xl overflow-hidden max-h-[68vh] lg:sticky lg:top-0">
+                  <div className="px-3 py-2 bg-white border-b border-[#D8E1EC] flex items-center justify-between gap-2 shrink-0">
+                    <span className="text-[11px] font-extrabold text-[#172B4D] uppercase tracking-wider flex items-center gap-1.5">
+                      <Eye className="w-3.5 h-3.5 text-[#2563EB]" /> Original Bill
+                    </span>
+                    <div className="flex items-center gap-1">
+                      <button
+                        type="button"
+                        onClick={handleRotatePreview}
+                        disabled={isRotatingPreview}
+                        className="px-2 py-1 bg-[#F1F5F9] hover:bg-[#E2E8F0] text-[#172B4D] rounded text-[11px] font-bold flex items-center gap-1 cursor-pointer transition-colors"
+                        title="Rotate 90° clockwise"
+                      >
+                        <RotateCw className={`w-3 h-3 ${isRotatingPreview ? 'animate-spin' : ''}`} /> Rotate
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setPreviewZoom(z => Math.max(1, Number((z - 0.5).toFixed(1))))}
+                        disabled={previewZoom <= 1}
+                        className="p-1 bg-[#F1F5F9] hover:bg-[#E2E8F0] disabled:opacity-40 text-[#172B4D] rounded cursor-pointer"
+                        title="Zoom Out"
+                      >
+                        <ZoomOut className="w-3.5 h-3.5" />
+                      </button>
+                      <span className="text-[10px] font-mono font-bold px-1 text-[#64748B]">{previewZoom}x</span>
+                      <button
+                        type="button"
+                        onClick={() => setPreviewZoom(z => Math.min(3, Number((z + 0.5).toFixed(1))))}
+                        disabled={previewZoom >= 3}
+                        className="p-1 bg-[#F1F5F9] hover:bg-[#E2E8F0] disabled:opacity-40 text-[#172B4D] rounded cursor-pointer"
+                        title="Zoom In"
+                      >
+                        <ZoomIn className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  </div>
+                  <div className="flex-1 overflow-auto p-2 bg-[#0F172A]/5 flex items-start justify-center">
+                    <img
+                      src={capturedImage}
+                      alt="Scanned purchase bill"
+                      style={{ width: `${previewZoom * 100}%` }}
+                      className="max-w-none rounded-lg shadow-xs object-contain transition-all duration-150"
+                    />
+                  </div>
+                </div>
+              )}
+
+              {/* Right Pane: Supplier Details & Editable Extracted Table */}
+              <div className={`${capturedImage ? 'lg:col-span-7' : ''} space-y-4`}>
               {/* Supplier & Bill Info Card */}
               <div className="p-3 sm:p-4 bg-[#F8FAFC] border border-[#D8E1EC] rounded-xl">
-                <div className="text-xs font-extrabold text-[#172B4D] uppercase tracking-wider mb-2 flex items-center justify-between">
-                  <span>Distributor / Supplier Details</span>
+                <div className="text-xs font-extrabold text-[#172B4D] uppercase tracking-wider mb-2 flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    <span>Distributor / Supplier Details</span>
+                    {extractedDocumentType && (
+                      <span className={`text-[10px] px-2 py-0.5 rounded-full font-bold ${
+                        extractedDocumentType === 'DELIVERY_CHALLAN'
+                          ? 'bg-amber-100 text-amber-800'
+                          : 'bg-[#DBEAFE] text-[#1E40AF]'
+                      }`}>
+                        {extractedDocumentType.replace('_', ' ')}
+                      </span>
+                    )}
+                  </div>
                   <span className="text-[11px] text-[#2563EB] font-mono">Editable</span>
                 </div>
                 <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-2.5 text-xs">
@@ -653,9 +852,11 @@ export const PurchaseBillScannerModal: React.FC<PurchaseBillScannerModalProps> =
                       <div
                         key={item.id}
                         className={`p-3 rounded-xl border transition-all ${
-                          isMatched
-                            ? 'bg-white border-[#D8E1EC] hover:border-[#2563EB]'
-                            : 'bg-[#FAF5FF] border-[#E9D5FF] hover:border-[#A855F7]'
+                          item.mathMismatch
+                            ? 'bg-amber-50/70 border-amber-300 hover:border-amber-500'
+                            : isMatched
+                              ? 'bg-white border-[#D8E1EC] hover:border-[#2563EB]'
+                              : 'bg-[#FAF5FF] border-[#E9D5FF] hover:border-[#A855F7]'
                         }`}
                       >
                         {/* Item Header & Match Status */}
@@ -668,6 +869,16 @@ export const PurchaseBillScannerModal: React.FC<PurchaseBillScannerModalProps> =
                               <span className="text-xs font-bold text-[#172B4D] truncate">
                                 {item.rawName}
                               </span>
+                              {item.caseQty && item.caseQty > 0 && (
+                                <span className="text-[10px] bg-slate-100 text-slate-700 px-1.5 py-0.5 rounded font-mono font-bold">
+                                  {item.caseQty} CS
+                                </span>
+                              )}
+                              {item.mathMismatch && (
+                                <span className="inline-flex items-center gap-1 text-[10px] bg-amber-100 text-amber-900 px-2 py-0.5 rounded-full font-bold">
+                                  <AlertTriangle className="w-3 h-3" /> Check Qty/Rate
+                                </span>
+                              )}
                               {isMatched ? (
                                 <span className="inline-flex items-center gap-1 text-[10px] bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded-full font-bold">
                                   <Check className="w-3 h-3" /> Matched: {item.matchedProductName} ({item.confidence}%)
@@ -813,9 +1024,9 @@ export const PurchaseBillScannerModal: React.FC<PurchaseBillScannerModalProps> =
                 </div>
               </div>
 
-              {/* Bill Totals Summary Bar */}
+              {/* Bill Totals Summary & Reconciliation Bar */}
               <div className="p-3 bg-[#F5F9FF] border border-[#D8E1EC] rounded-xl flex flex-col sm:flex-row items-center justify-between gap-3">
-                <div className="flex items-center gap-4 text-xs font-mono">
+                <div className="flex flex-wrap items-center gap-4 text-xs font-mono">
                   <div>
                     <span className="text-[#64748B] block text-[10px] uppercase font-bold">Total Inward Qty</span>
                     <strong className="text-sm font-black text-[#172B4D]">{totalInwardQty} Units</strong>
@@ -837,9 +1048,34 @@ export const PurchaseBillScannerModal: React.FC<PurchaseBillScannerModalProps> =
                       )}
                     </div>
                   </div>
+                  {billAdjustments !== 0 && (
+                    <div>
+                      <span className="text-[#64748B] block text-[10px] uppercase font-bold">Adj / Returns</span>
+                      <strong className="text-sm text-amber-700">{formatCurrency(billAdjustments)}</strong>
+                    </div>
+                  )}
                 </div>
 
-                <div className="text-right flex items-center gap-3">
+                <div className="text-right flex items-center gap-4">
+                  {printedGrandTotal !== null && (
+                    <div>
+                      <span className="text-[10px] text-[#64748B] block uppercase font-bold">Printed Bill Total</span>
+                      <div className="flex items-center justify-end gap-1.5">
+                        <span className="text-sm font-bold text-[#172B4D] font-mono">
+                          {formatCurrency(printedGrandTotal)}
+                        </span>
+                        {reconciliationDiff !== null && Math.abs(reconciliationDiff) <= 5 ? (
+                          <span className="text-[10px] bg-emerald-100 text-emerald-800 px-1.5 py-0.5 rounded font-bold">
+                            ✓ Match
+                          </span>
+                        ) : (
+                          <span className="text-[10px] bg-amber-100 text-amber-800 px-1.5 py-0.5 rounded font-mono font-bold">
+                            Δ {reconciliationDiff! > 0 ? '+' : ''}{formatCurrency(reconciliationDiff || 0)}
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                  )}
                   <div>
                     <span className="text-[10px] text-[#64748B] block uppercase font-bold">Grand Bill Total</span>
                     <span className="text-lg font-black text-[#15803D] font-mono">
@@ -847,6 +1083,7 @@ export const PurchaseBillScannerModal: React.FC<PurchaseBillScannerModalProps> =
                     </span>
                   </div>
                 </div>
+              </div>
               </div>
             </div>
           )}

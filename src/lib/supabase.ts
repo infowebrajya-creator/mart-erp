@@ -87,6 +87,24 @@ export function resetSupabaseClient() {
   currentClientKey = '';
 }
 
+/**
+ * Online-first guard: ensures internet & Supabase are available for production writes.
+ * Returns null only when cloud sync is explicitly disabled for unit tests.
+ */
+export function requireOnlineSupabase(): SupabaseClient | null {
+  if (isCloudSyncDisabledForTest || (typeof process !== 'undefined' && process.env?.NODE_ENV === 'test')) {
+    return null;
+  }
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+    throw new Error('No internet connection. This online software requires an active connection to save to Supabase.');
+  }
+  const client = getSupabaseClient();
+  if (!client) {
+    throw new Error('Supabase is not configured. Please check your Supabase URL and Key in Settings.');
+  }
+  return client;
+}
+
 export async function testSupabaseConnection(url: string, anonKey: string): Promise<{ success: boolean; message: string }> {
   if (!url || !anonKey) {
     return { success: false, message: 'Supabase URL and Anon Key are required.' };

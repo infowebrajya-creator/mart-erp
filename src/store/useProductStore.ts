@@ -363,9 +363,13 @@ export const useProductStore = create<ProductState>((set, get) => ({
   addProduct: async (prodData) => {
     const now = new Date().toISOString();
     const cleanBarcode = (prodData.barcode || '').trim().replace(/[\s\r\n\t>]+/g, '');
+    const cleanAltBarcodes = (prodData.alternateBarcodes || [])
+      .map(b => b.trim().replace(/[\s\r\n\t>]+/g, ''))
+      .filter(Boolean);
     const newProduct: Product = {
       ...prodData,
       barcode: cleanBarcode,
+      alternateBarcodes: cleanAltBarcodes,
       id: 'prod_' + Date.now() + '_' + Math.random().toString(36).substring(2, 6),
       createdAt: now,
       updatedAt: now,
@@ -388,6 +392,7 @@ export const useProductStore = create<ProductState>((set, get) => ({
           id: newProduct.id,
           sku: newProduct.sku,
           barcode: newProduct.barcode || null,
+          alternate_barcodes: cleanAltBarcodes,
           name: newProduct.name,
           category: newProduct.category || 'General Merchandise',
           pack_info: newProduct.packInfo || '1*1',
@@ -434,12 +439,16 @@ export const useProductStore = create<ProductState>((set, get) => ({
     const cleanBarcode = updates.barcode !== undefined 
       ? (updates.barcode || '').trim().replace(/[\s\r\n\t>]+/g, '')
       : existing.barcode;
+    const cleanAltBarcodes = updates.alternateBarcodes !== undefined
+      ? (updates.alternateBarcodes || []).map(b => b.trim().replace(/[\s\r\n\t>]+/g, '')).filter(Boolean)
+      : existing.alternateBarcodes;
 
     const now = new Date().toISOString();
     const updated: Product = {
       ...existing,
       ...updates,
       barcode: cleanBarcode,
+      alternateBarcodes: cleanAltBarcodes,
       updatedAt: now,
       synced: false
     };
@@ -458,6 +467,7 @@ export const useProductStore = create<ProductState>((set, get) => ({
         if (updates.name !== undefined) payload.name = updates.name;
         if (updates.sku !== undefined) payload.sku = updates.sku;
         if (updates.barcode !== undefined) payload.barcode = cleanBarcode || null;
+        if (updates.alternateBarcodes !== undefined) payload.alternate_barcodes = cleanAltBarcodes || [];
         if (updates.category !== undefined) payload.category = updates.category;
         if (updates.packInfo !== undefined) payload.pack_info = updates.packInfo;
         if (updates.unit !== undefined) payload.unit = updates.unit;

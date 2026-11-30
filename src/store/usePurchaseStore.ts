@@ -1,7 +1,7 @@
 import { create } from 'zustand';
 import type { PurchaseInvoice, PurchaseInvoiceItem, Supplier, Product, StockMovement } from '../types';
 import { db } from '../lib/db';
-import { getSupabaseClient } from '../lib/supabase';
+import { requireOnlineSupabase } from '../lib/supabase';
 import { useProductStore } from './useProductStore';
 import { createSuggestedProduct } from '../lib/catalogMatcher';
 
@@ -72,6 +72,7 @@ export const usePurchaseStore = create<PurchaseState>((set, get) => ({
   },
 
   inwardPurchaseInvoice: async ({ supplier, items, billImageUrl }) => {
+    const client = requireOnlineSupabase();
     const now = new Date().toISOString();
     const invoiceId = `pinv_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
 
@@ -247,83 +248,89 @@ export const usePurchaseStore = create<PurchaseState>((set, get) => ({
     await get().loadPurchases();
     await get().loadSuppliers();
 
-    // Direct Cloud Write Pipeline: Push to Supabase to notify all counters in real-time
-    const client = getSupabaseClient();
+    // Direct Cloud Write Pipeline: Await Supabase storage (online-first, minimal payload)
     if (client) {
-      (async () => {
-        try {
-          await client.from('suppliers').upsert({
-            name: supplier.name,
-            mobile: supplier.mobile || null,
-            gstin: supplier.gstin || null,
-            address: supplier.address || null,
-            updated_at: now
-          }, { onConflict: 'name' });
+      // Never store raw Base64 image data in Postgres; only store short URLs if present
+      const safeCloudImageUrl =
+        billImageUrl && !billImageUrl.startsWith('data:') ? billImageUrl : null;
 
-          await client.from('purchase_invoices').upsert({
-            id: invoiceId,
-            supplier_name: supplier.name,
-            supplier_gstin: supplier.gstin || null,
-            invoice_number: supplier.invoiceNumber,
-            invoice_date: supplier.invoiceDate,
-            total_items: items.length,
-            subtotal: Math.round(subtotal * 100) / 100,
-            total_gst: Math.round(totalGst * 100) / 100,
-            grand_total: Math.round((subtotal + totalGst) * 100) / 100,
-            bill_image_url: billImageUrl || null,
-            status: 'completed',
-            created_at: now,
-            updated_at: now
-          }, { onConflict: 'id' });
+      const { error: supErr } = await client.from('suppliers').upsert({
+        name: supplier.name,
+        mobile: supplier.mobile || null,
+        gstin: supplier.gstin || null,
+        address: supplier.address || null,
+        updated_at: now
+      }, { onConflict: 'name' });
+      if (supErr) throw new Error(`Supabase supplier sync failed: ${supErr.message}`);
 
-          for (const item of processedItems) {
-            const pId = item.productId;
-            if (pId) {
-              const prod = await db.products.get(pId);
-              if (prod) {
-                await client.from('products').upsert({
-                  id: prod.id,
-                  sku: prod.sku,
-                  name: prod.name,
-                  barcode: prod.barcode || null,
-                  category: prod.category,
-                  mrp: prod.mrp,
-                  purchase_rate: prod.purchaseRate,
-                  sale_rate: prod.saleRate,
-                  stock_qty: prod.stockQty,
-                  updated_at: now
-                }, { onConflict: 'id' });
-              }
-            }
+      const { error: invErr } = await client.from('purchase_invoices').upsert({
+        id: invoiceId,
+        supplier_name: supplier.name,
+        supplier_gstin: supplier.gstin || null,
+        invoice_number: supplier.invoiceNumber,
+        invoice_date: supplier.invoiceDate,
+        total_items: items.length,
+        subtotal: Math.round(subtotal * 100) / 100,
+        total_gst: Math.round(totalGst * 100) / 100,
+        grand_total: Math.round((subtotal + totalGst) * 100) / 100,
+        bill_image_url: safeCloudImageUrl,
+        status: 'completed',
+        created_at: now,
+        updated_at: now
+      }, { onConflict: 'id' });
+      if (invErr) throw new Error(`Supabase purchase invoice sync failed: ${invErr.message}`);
+
+      const productsToUpsert = [];
+      for (const item of processedItems) {
+        if (item.productId) {
+          const prod = await db.products.get(item.productId);
+          if (prod) {
+            productsToUpsert.push({
+              id: prod.id,
+              sku: prod.sku,
+              name: prod.name,
+              barcode: prod.barcode || null,
+              category: prod.category,
+              mrp: prod.mrp,
+              purchase_rate: prod.purchaseRate,
+              sale_rate: prod.saleRate,
+              stock_qty: prod.stockQty,
+              updated_at: now
+            });
           }
-
-          // Push purchase stock movements to Supabase for multi-device audit log
-          const movementsToPush = [];
-          for (const item of processedItems) {
-            const totalQty = Number(item.qty || 0) + Number(item.freeQty || 0);
-            if (item.productId) {
-              movementsToPush.push({
-                product_id: item.productId,
-                product_name: item.matchedProductName || item.rawName,
-                type: 'purchase',
-                quantity_change: totalQty,
-                previous_stock: 0,
-                new_stock: totalQty,
-                reason: `Purchase Inward: Bill #${supplier.invoiceNumber} from ${supplier.name}${item.freeQty ? ` (${item.qty} + ${item.freeQty} Free)` : ''}`,
-                reference_id: invoiceId,
-                created_at: now
-              });
-            }
-          }
-          if (movementsToPush.length > 0) {
-            await client.from('stock_movements').insert(movementsToPush);
-          }
-
-          await db.purchaseInvoices.update(invoiceId, { synced: true }).catch(() => {});
-        } catch (cloudErr) {
-          console.warn('[usePurchaseStore] Supabase cloud inward notice:', cloudErr);
         }
-      })();
+      }
+      if (productsToUpsert.length > 0) {
+        const { error: prodErr } = await client
+          .from('products')
+          .upsert(productsToUpsert, { onConflict: 'id' });
+        if (prodErr) throw new Error(`Supabase product stock sync failed: ${prodErr.message}`);
+      }
+
+      // Push purchase stock movements to Supabase for multi-device audit log
+      const movementsToPush = [];
+      for (const item of processedItems) {
+        const totalQty = Number(item.qty || 0) + Number(item.freeQty || 0);
+        if (item.productId) {
+          movementsToPush.push({
+            product_id: item.productId,
+            product_name: item.matchedProductName || item.rawName,
+            type: 'purchase',
+            quantity_change: totalQty,
+            previous_stock: 0,
+            new_stock: totalQty,
+            reason: `Purchase Inward: Bill #${supplier.invoiceNumber} from ${supplier.name}${item.freeQty ? ` (${item.qty} + ${item.freeQty} Free)` : ''}`,
+            reference_id: invoiceId,
+            created_at: now
+          });
+        }
+      }
+      if (movementsToPush.length > 0) {
+        const { error: movErr } = await client.from('stock_movements').insert(movementsToPush);
+        if (movErr) throw new Error(`Supabase stock movement sync failed: ${movErr.message}`);
+      }
+
+      await db.purchaseInvoices.update(invoiceId, { synced: true }).catch(() => {});
     }
 
     return {

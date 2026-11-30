@@ -57,6 +57,7 @@ export function mapSupabaseRowToProduct(row: any): Product {
     id: String(row.id),
     sku: String(row.sku || ''),
     barcode: String(row.barcode || ''),
+    alternateBarcodes: Array.isArray(row.alternate_barcodes) ? row.alternate_barcodes.map(String) : [],
     name: String(row.name || 'Untitled Item'),
     category: String(row.category || 'General'),
     categoryId: row.category_id ? String(row.category_id) : undefined,
