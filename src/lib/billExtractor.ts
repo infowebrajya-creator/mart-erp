@@ -152,9 +152,10 @@ function assessCanvasQuality(
 }
 
 /**
- * Preprocess an image (File or Data URL) on client-side Canvas:
- * Auto-scales down to maxDimension (default 2400px for dense multi-column bills),
- * converts to JPEG 0.90, and runs fast client-side clarity checks.
+ * Preprocess an image or PDF (File or Data URL):
+ * - For PDFs (`application/pdf`), passes through raw base64 directly for Gemini Vision.
+ * - For images, auto-scales down to maxDimension (default 2400px),
+ *   converts to JPEG 0.90, and runs fast client-side clarity checks.
  */
 export async function preprocessImage(
   input: File | string,
@@ -167,9 +168,39 @@ export async function preprocessImage(
   height: number;
   quality: ImageQualityReport;
 }> {
+  const isPdfFile = typeof input !== 'string' && input.type === 'application/pdf';
+  const isPdfDataUrl = typeof input === 'string' && input.startsWith('data:application/pdf');
+
+  if (isPdfFile || isPdfDataUrl) {
+    const dataUrl =
+      typeof input === 'string'
+        ? input
+        : await new Promise<string>((resolve, reject) => {
+            const reader = new FileReader();
+            reader.onload = (e) => resolve(String(e.target?.result || ''));
+            reader.onerror = () => reject(new Error('Failed to read PDF file.'));
+            reader.readAsDataURL(input);
+          });
+    const base64 = dataUrl.replace(/^data:application\/pdf;base64,/, '');
+    return {
+      dataUrl,
+      base64,
+      mimeType: 'application/pdf',
+      width: 0,
+      height: 0,
+      quality: {
+        isAcceptable: true,
+        reasons: [],
+        width: 0,
+        height: 0,
+        meanBrightness: 128,
+        blurScore: 100
+      }
+    };
+  }
+
   return new Promise((resolve, reject) => {
     const img = new Image();
-    img.crossOrigin = 'anonymous';
 
     img.onload = () => {
       const origWidth = img.naturalWidth || img.width;
@@ -208,16 +239,24 @@ export async function preprocessImage(
       resolve({ dataUrl, base64, mimeType, width, height, quality });
     };
 
-    img.onerror = (err) => reject(new Error('Failed to load image: ' + err));
+    img.onerror = () =>
+      reject(
+        new Error(
+          'Could not load this file as an image (e.g. unsupported HEIC or corrupted file). Please upload JPG, PNG, WebP, or PDF.'
+        )
+      );
 
     if (typeof input === 'string') {
+      if (input.startsWith('http://') || input.startsWith('https://')) {
+        img.crossOrigin = 'anonymous';
+      }
       img.src = input;
     } else {
       const reader = new FileReader();
       reader.onload = (e) => {
         img.src = e.target?.result as string;
       };
-      reader.onerror = (err) => reject(err);
+      reader.onerror = () => reject(new Error('Failed to read image file.'));
       reader.readAsDataURL(input);
     }
   });
