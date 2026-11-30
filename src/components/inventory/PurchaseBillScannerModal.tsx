@@ -3,14 +3,15 @@ import {
   Camera, Upload, Sparkles, CheckCircle2, AlertTriangle, 
   X, RefreshCw, Key, Image as ImageIcon, Trash2, Plus, 
   Package, Check, FileText, ChevronRight, Eye,
-  RotateCw, ZoomIn, ZoomOut, ShieldAlert
+  RotateCw, ZoomIn, ZoomOut, ShieldAlert, ExternalLink, Copy
 } from 'lucide-react';
 import { useProductStore } from '../../store/useProductStore';
 import { usePurchaseStore } from '../../store/usePurchaseStore';
 import { matchCatalogItem } from '../../lib/catalogMatcher';
 import { 
   preprocessImage, extractBillWithGemini, rotateImageDataUrl,
-  BillDeclinedError, DEMO_PURCHASE_BILLS, 
+  BillDeclinedError, DEMO_PURCHASE_BILLS,
+  CHATGPT_BILL_PROMPT, parseChatGptBillOutput,
   type ExtractedBill, type ExtractedBillItem, type BillDocumentType
 } from '../../lib/billExtractor';
 import type { PurchaseInvoiceItem, UnitType, GstRate } from '../../types';
@@ -72,6 +73,18 @@ export const PurchaseBillScannerModal: React.FC<PurchaseBillScannerModalProps> =
   const [billAdjustments, setBillAdjustments] = useState<number>(0);
   const [previewZoom, setPreviewZoom] = useState<number>(1);
   const [isRotatingPreview, setIsRotatingPreview] = useState<boolean>(false);
+
+  // ChatGPT Project Bridge State
+  const [isChatGptPanelOpen, setIsChatGptPanelOpen] = useState<boolean>(false);
+  const [chatGptUrl, setChatGptUrl] = useState<string>(() => {
+    if (typeof window !== 'undefined') {
+      return localStorage.getItem('webrajya_chatgpt_project_url') || 'https://chatgpt.com/';
+    }
+    return 'https://chatgpt.com/';
+  });
+  const [chatGptPasteText, setChatGptPasteText] = useState<string>('');
+  const [chatGptError, setChatGptError] = useState<string | null>(null);
+  const [promptCopied, setPromptCopied] = useState<boolean>(false);
 
   // Key configuration toggle
   const [isConfiguringKey, setIsConfiguringKey] = useState(false);
@@ -389,6 +402,36 @@ export const PurchaseBillScannerModal: React.FC<PurchaseBillScannerModalProps> =
     onToast('success', 'Gemini API Key Saved', 'You can now scan custom purchase bills live with Google Vision AI.');
   };
 
+  const handleOpenChatGpt = async () => {
+    const targetUrl = chatGptUrl.trim() || 'https://chatgpt.com/';
+    if (typeof window !== 'undefined') {
+      try {
+        localStorage.setItem('webrajya_chatgpt_project_url', targetUrl);
+      } catch (_) {}
+    }
+    try {
+      await navigator.clipboard.writeText(CHATGPT_BILL_PROMPT);
+      setPromptCopied(true);
+      setTimeout(() => setPromptCopied(false), 3000);
+      onToast('success', 'Prompt Copied', 'Paste (Ctrl/Cmd+V) in ChatGPT, upload bill photo(s), then paste SQL below.');
+    } catch {
+      onToast('info', 'ChatGPT Opened', 'Copy the prompt and upload your bill photo(s) in ChatGPT.');
+    }
+    window.open(targetUrl, '_blank', 'noopener,noreferrer');
+  };
+
+  const handleLoadChatGptOutput = () => {
+    setChatGptError(null);
+    try {
+      const extracted = parseChatGptBillOutput(chatGptPasteText);
+      setCapturedImage(null);
+      loadExtractedBillIntoReview(extracted);
+      onToast('success', 'Bill Loaded from ChatGPT', `Parsed ${extracted.items.length} item(s). Review & click Confirm to save to Supabase.`);
+    } catch (err: any) {
+      setChatGptError(err?.message || 'Could not parse ChatGPT output.');
+    }
+  };
+
   const handleReset = () => {
     stopCamera();
     setStep('CAPTURE');
@@ -578,6 +621,18 @@ export const PurchaseBillScannerModal: React.FC<PurchaseBillScannerModalProps> =
                     >
                       <Upload className="w-4 h-4 text-[#64748B]" /> Upload Photo / PDF
                     </button>
+
+                    <button
+                      type="button"
+                      onClick={() => setIsChatGptPanelOpen((prev) => !prev)}
+                      className={`px-4 py-2 text-xs font-bold rounded-xl shadow-xs flex items-center gap-2 cursor-pointer transition-all border ${
+                        isChatGptPanelOpen
+                          ? 'bg-[#10A37F] text-white border-[#0D8A6B]'
+                          : 'bg-emerald-50 hover:bg-emerald-100 text-emerald-900 border-emerald-200'
+                      }`}
+                    >
+                      <ExternalLink className="w-4 h-4" /> Scan via ChatGPT
+                    </button>
                     <input
                       ref={fileInputRef}
                       type="file"
@@ -585,6 +640,77 @@ export const PurchaseBillScannerModal: React.FC<PurchaseBillScannerModalProps> =
                       onChange={handleFileUpload}
                       className="hidden"
                     />
+                  </div>
+                </div>
+              )}
+
+              {/* ChatGPT Project Bridge Panel */}
+              {isChatGptPanelOpen && !isCameraActive && (
+                <div className="p-4 bg-[#F0FDF4] border border-emerald-200 rounded-2xl space-y-3">
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                    <div>
+                      <h4 className="text-xs font-extrabold text-emerald-950 uppercase tracking-wider flex items-center gap-1.5">
+                        <ExternalLink className="w-3.5 h-3.5 text-[#10A37F]" /> ChatGPT Bill-to-App Bridge
+                      </h4>
+                      <p className="text-[11px] text-emerald-800 mt-0.5">
+                        1. Click <strong>Copy Prompt &amp; Open ChatGPT</strong> → 2. Paste &amp; upload bill photo(s) → 3. Paste ChatGPT’s SQL below to save to Supabase.
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={handleOpenChatGpt}
+                      className="px-3.5 py-2 bg-[#10A37F] hover:bg-[#0D8A6B] text-white rounded-xl text-xs font-bold flex items-center gap-1.5 cursor-pointer shrink-0 shadow-xs"
+                    >
+                      {promptCopied ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
+                      {promptCopied ? 'Prompt Copied! Opening...' : 'Copy Prompt & Open ChatGPT'}
+                    </button>
+                  </div>
+
+                  <div>
+                    <label className="block text-[10px] font-bold text-emerald-900 uppercase mb-1">
+                      Your ChatGPT / Project Link (Optional)
+                    </label>
+                    <input
+                      type="url"
+                      value={chatGptUrl}
+                      onChange={(e) => setChatGptUrl(e.target.value)}
+                      placeholder="https://chatgpt.com/ or your ChatGPT Project URL"
+                      className="w-full px-3 py-1.5 bg-white border border-emerald-200 rounded-lg text-xs font-mono text-[#172B4D] focus:outline-none focus:border-[#10A37F]"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-[10px] font-bold text-emerald-900 uppercase mb-1">
+                      Paste SQL (or JSON) Output from ChatGPT
+                    </label>
+                    <textarea
+                      rows={4}
+                      value={chatGptPasteText}
+                      onChange={(e) => {
+                        setChatGptPasteText(e.target.value);
+                        setChatGptError(null);
+                      }}
+                      placeholder="Paste the DO $$ ... END $$; SQL block from ChatGPT here..."
+                      className="w-full px-3 py-2 bg-white border border-emerald-200 rounded-xl text-xs font-mono text-[#172B4D] focus:outline-none focus:border-[#10A37F]"
+                    />
+                  </div>
+
+                  {chatGptError && (
+                    <div className="p-2.5 bg-rose-50 border border-rose-200 rounded-xl text-xs text-rose-800 flex items-start gap-2">
+                      <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5 text-rose-600" />
+                      <span>{chatGptError}</span>
+                    </div>
+                  )}
+
+                  <div className="flex justify-end">
+                    <button
+                      type="button"
+                      onClick={handleLoadChatGptOutput}
+                      disabled={!chatGptPasteText.trim()}
+                      className="px-4 py-2 bg-[#2563EB] hover:bg-[#1D4ED8] disabled:opacity-50 text-white rounded-xl text-xs font-bold flex items-center gap-1.5 cursor-pointer shadow-xs"
+                    >
+                      <ChevronRight className="w-4 h-4" /> Load &amp; Preview Bill
+                    </button>
                   </div>
                 </div>
               )}

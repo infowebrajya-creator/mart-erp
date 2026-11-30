@@ -628,6 +628,342 @@ export function parseAndSanitizeBillJson(
 }
 
 /**
+ * Prompt template copied to clipboard when the user clicks "Open in ChatGPT".
+ */
+export const CHATGPT_BILL_PROMPT = `You are a Supabase PostgreSQL SQL generator for "Mart ERP" (an Indian FMCG / Retail POS).
+When I upload one or more purchase bill / delivery challan images, extract all valid items and output ONLY a single, ready-to-run PostgreSQL \`DO $$ ... END $$;\` block.
+
+### 1. BILL READING & QUALITY RULES
+- If the image is too blurry, cut off, or unreadable to extract rates/quantities reliably, DO NOT guess. Reply with: "DECLINED: <reason>" and ask for a clearer photo.
+- Bills may be rotated 90°/270° or span multiple pages — read all pages together into one invoice.
+- Tax Invoices (HUL, Nestlé, Marg, Tally, Retail):
+  - Sum CGST% + SGST% into \`gst_rate\` (0, 5, 12, 18, or 28).
+  - If HSN is prefixed inside Product Name (e.g., "33051090 PL SHAMPOO..."), extract HSN into \`hsn_code\` and keep the clean name.
+  - Capture \`UPC\` / \`MNF B.Code\` as \`barcode\`, \`Free\` as \`free_qty\`.
+- Delivery Challans (e.g., NOGA DC) without GST: set \`gst_rate = 0\`, \`total_gst = 0\`, \`hsn_code = NULL\`.
+- Handwritten edits:
+  - Ignore/skip any row struck through with a pen.
+  - If a printed value is crossed out and a handwritten number is written beside it, use the handwritten value.
+
+### 2. SQL GENERATION TEMPLATE (FOLLOW STRICTLY)
+\`\`\`sql
+DO $$
+DECLARE
+  v_invoice_id TEXT := 'pinv_' || replace(gen_random_uuid()::text, '-', '');
+  v_prod_id TEXT;
+  v_prev_stock NUMERIC(12,3);
+  v_add_qty NUMERIC(12,3);
+BEGIN
+  IF EXISTS (
+    SELECT 1 FROM public.purchase_invoices
+    WHERE UPPER(supplier_name) = UPPER('<SUPPLIER_NAME>')
+      AND invoice_number = '<INVOICE_NUMBER>'
+  ) THEN
+    RAISE NOTICE 'Invoice already exists, skipping.';
+    RETURN;
+  END IF;
+
+  INSERT INTO public.suppliers (name, mobile, gstin, address, balance_payable)
+  VALUES ('<SUPPLIER_NAME>', NULLIF('<MOBILE>',''), NULLIF('<GSTIN>',''), NULLIF('<ADDRESS>',''), <GRAND_TOTAL>)
+  ON CONFLICT (name) DO UPDATE SET
+    mobile = COALESCE(EXCLUDED.mobile, public.suppliers.mobile),
+    gstin = COALESCE(EXCLUDED.gstin, public.suppliers.gstin),
+    balance_payable = public.suppliers.balance_payable + EXCLUDED.balance_payable,
+    updated_at = NOW();
+
+  INSERT INTO public.purchase_invoices (
+    id, supplier_name, supplier_gstin, invoice_number, invoice_date,
+    total_items, subtotal, total_gst, grand_total, bill_image_url, status
+  ) VALUES (
+    v_invoice_id, '<SUPPLIER_NAME>', NULLIF('<GSTIN>',''), '<INVOICE_NUMBER>', '<YYYY-MM-DD>',
+    <TOTAL_ITEMS>, <SUBTOTAL>, <TOTAL_GST>, <GRAND_TOTAL>, NULL, 'completed'
+  );
+
+  -- Repeat this block for EACH item row:
+  v_add_qty := <QTY> + <FREE_QTY>;
+  SELECT id, stock_qty INTO v_prod_id, v_prev_stock
+  FROM public.products
+  WHERE (NULLIF('<BARCODE>','') IS NOT NULL AND barcode = '<BARCODE>')
+     OR LOWER(name) = LOWER('<CLEAN_NAME>')
+  LIMIT 1;
+
+  IF v_prod_id IS NULL THEN
+    v_prod_id := 'prod_' || replace(gen_random_uuid()::text, '-', '');
+    v_prev_stock := 0;
+    INSERT INTO public.products (
+      id, sku, barcode, name, category, unit, mrp, purchase_rate, sale_rate,
+      hsn_code, gst_rate, tax_type, stock_qty, min_stock_level, is_active
+    ) VALUES (
+      v_prod_id, '<SKU_OR_BARCODE>', NULLIF('<BARCODE>',''), '<CLEAN_NAME>', 'Grocery & Staples',
+      '<UNIT>', <MRP>, <PURCHASE_RATE>, <MRP>, NULLIF('<HSN>',''), <GST_RATE>, 'inclusive',
+      v_add_qty, 5, TRUE
+    );
+  ELSE
+    UPDATE public.products
+    SET stock_qty = stock_qty + v_add_qty,
+        purchase_rate = <PURCHASE_RATE>,
+        mrp = GREATEST(mrp, <MRP>),
+        barcode = COALESCE(NULLIF(barcode, ''), NULLIF('<BARCODE>','')),
+        updated_at = NOW()
+    WHERE id = v_prod_id;
+  END IF;
+
+  INSERT INTO public.purchase_invoice_items (
+    purchase_invoice_id, product_id, raw_name, matched_product_name,
+    qty, free_qty, unit, purchase_rate, mrp, sale_rate, gst_rate, hsn_code, total_amount
+  ) VALUES (
+    v_invoice_id, v_prod_id, '<RAW_NAME>', '<CLEAN_NAME>',
+    <QTY>, <FREE_QTY>, '<UNIT>', <PURCHASE_RATE>, <MRP>, <MRP>, <GST_RATE>, NULLIF('<HSN>',''), <LINE_TOTAL>
+  );
+
+  INSERT INTO public.stock_movements (
+    product_id, product_name, type, quantity_change, previous_stock, new_stock, reason, reference_id
+  ) VALUES (
+    v_prod_id, '<CLEAN_NAME>', 'purchase', v_add_qty, v_prev_stock, v_prev_stock + v_add_qty,
+    'Purchase Inward: Bill #<INVOICE_NUMBER> from <SUPPLIER_NAME>', v_invoice_id
+  );
+  v_prod_id := NULL;
+END $$;
+\`\`\`
+Escape single quotes in names (e.g. O'Reilly -> O''Reilly).`;
+
+/**
+ * Split a comma-separated SQL VALUES(...) argument list, respecting single-quoted strings and nested parens.
+ */
+function splitSqlArgs(argsStr: string): string[] {
+  const result: string[] = [];
+  let current = '';
+  let inQuote = false;
+  let parenDepth = 0;
+
+  for (let i = 0; i < argsStr.length; i++) {
+    const ch = argsStr[i];
+    if (ch === "'" && inQuote) {
+      if (argsStr[i + 1] === "'") {
+        current += "'";
+        i++;
+      } else {
+        inQuote = false;
+      }
+      continue;
+    }
+    if (ch === "'" && !inQuote) {
+      inQuote = true;
+      continue;
+    }
+    if (!inQuote) {
+      if (ch === '(') parenDepth++;
+      else if (ch === ')') parenDepth = Math.max(0, parenDepth - 1);
+      else if (ch === ',' && parenDepth === 0) {
+        result.push(current.trim());
+        current = '';
+        continue;
+      }
+    }
+    current += ch;
+  }
+  if (current.trim() !== '') result.push(current.trim());
+  return result;
+}
+
+function cleanSqlToken(token: string | undefined): string {
+  if (!token) return '';
+  const t = token.trim();
+  if (/^NULL$/i.test(t)) return '';
+  const nullIfMatch = t.match(/^NULLIF\s*\(\s*([^,]+)\s*,\s*''\s*\)$/i);
+  if (nullIfMatch) {
+    return cleanSqlToken(nullIfMatch[1]);
+  }
+  return t.replace(/^'+|'+$/g, '').trim();
+}
+
+/**
+ * Parse ChatGPT's pasted output (either our `DO $$ ... END $$;` SQL block OR JSON)
+ * into a validated ExtractedBill ready for the Review screen & Supabase inwarding.
+ */
+export function parseChatGptBillOutput(rawInput: string): ExtractedBill {
+  const trimmed = rawInput.trim();
+  if (!trimmed) {
+    throw new Error('Please paste the SQL or JSON output from ChatGPT first.');
+  }
+
+  if (/^DECLINED\s*:/i.test(trimmed)) {
+    throw new Error(trimmed);
+  }
+
+  // 1. If JSON (or ```json fenced), use existing sanitizer
+  if (trimmed.startsWith('{') || /^```json/i.test(trimmed)) {
+    return parseAndSanitizeBillJson(trimmed, { skipQualityGate: true });
+  }
+
+  // 2. Parse SQL DO $$ ... END $$; block
+  const supMatch = trimmed.match(
+    /INSERT\s+INTO\s+(?:public\.)?suppliers\s*\([^)]+\)\s*VALUES\s*\(([\s\S]*?)\)\s*ON\s+CONFLICT/i
+  );
+  const supArgs = supMatch ? splitSqlArgs(supMatch[1]) : [];
+
+  const invMatch = trimmed.match(
+    /INSERT\s+INTO\s+(?:public\.)?purchase_invoices\s*\([^)]+\)\s*VALUES\s*\(([\s\S]*?)\)\s*;/i
+  );
+  if (!invMatch) {
+    throw new Error(
+      'Could not find purchase_invoices VALUES(...) in the pasted SQL. Please paste the full SQL block from ChatGPT.'
+    );
+  }
+  const invArgs = splitSqlArgs(invMatch[1]);
+
+  // Extract static defaults from LOOP's INSERT INTO purchase_invoice_items if present
+  const itemRegex = /INSERT\s+INTO\s+(?:public\.)?purchase_invoice_items\s*\([^)]+\)\s*VALUES\s*\(([\s\S]*?)\)\s*;/gi;
+  const parsedItems: any[] = [];
+
+  // 2A. Support FOR r IN SELECT * FROM (VALUES (...), (...)) AS alias(col1, col2, ...) LOOP
+  const valuesLoopMatch = trimmed.match(
+    /FROM\s*\(\s*VALUES\s*([\s\S]*?)\)\s*AS\s+[a-z_][a-z0-9_]*\s*\(([^)]+)\)/i
+  );
+
+  if (valuesLoopMatch) {
+    const rawTuplesBlock = valuesLoopMatch[1];
+    const colNames = valuesLoopMatch[2].split(',').map((c) => c.trim().toLowerCase());
+
+    // Read static fallback unit/gst/hsn from the LOOP's purchase_invoice_items INSERT
+    const loopItemMatch = itemRegex.exec(trimmed);
+    const loopArgs = loopItemMatch ? splitSqlArgs(loopItemMatch[1]) : [];
+    const fallbackUnit = !loopArgs[6]?.startsWith('r.') ? cleanSqlToken(loopArgs[6]) || 'Pcs' : 'Pcs';
+    const fallbackGst = !loopArgs[10]?.startsWith('r.') ? Number(cleanSqlToken(loopArgs[10])) || 0 : 0;
+    const fallbackHsn = !loopArgs[11]?.startsWith('r.') ? cleanSqlToken(loopArgs[11]) || undefined : undefined;
+
+    // Split top-level (...) tuples in VALUES
+    const tuples: string[] = [];
+    let inQuote = false;
+    let depth = 0;
+    let start = -1;
+    for (let i = 0; i < rawTuplesBlock.length; i++) {
+      const ch = rawTuplesBlock[i];
+      if (ch === "'" && inQuote) {
+        if (rawTuplesBlock[i + 1] === "'") {
+          i++;
+        } else {
+          inQuote = false;
+        }
+        continue;
+      }
+      if (ch === "'" && !inQuote) {
+        inQuote = true;
+        continue;
+      }
+      if (!inQuote) {
+        if (ch === '(') {
+          if (depth === 0) start = i + 1;
+          depth++;
+        } else if (ch === ')') {
+          depth--;
+          if (depth === 0 && start !== -1) {
+            tuples.push(rawTuplesBlock.slice(start, i));
+            start = -1;
+          }
+        }
+      }
+    }
+
+    for (let idx = 0; idx < tuples.length; idx++) {
+      const vals = splitSqlArgs(tuples[idx]);
+      const row: Record<string, string> = {};
+      colNames.forEach((col, cIdx) => {
+        // Strip Postgres type casts like 2::NUMERIC or 'Box'::TEXT
+        const rawVal = (vals[cIdx] || '').replace(/::[a-z0-9_.\s()]+$/i, '').trim();
+        row[col] = cleanSqlToken(rawVal);
+      });
+
+      const qty = Number(row.qty || row.quantity) || 1;
+      const freeQuantity = Number(row.free_qty || row.free || 0);
+      const purchaseRate = Number(row.purchase_rate || row.rate) || 0;
+      const mrp = Number(row.mrp) || purchaseRate;
+      const totalAmount = Number(row.line_total || row.total_amount || row.total) || qty * purchaseRate;
+      const rawName = row.clean_name || row.raw_name || row.name || `Item #${idx + 1}`;
+
+      parsedItems.push({
+        rawName,
+        sku: row.sku || undefined,
+        barcode: row.barcode || undefined,
+        hsnCode: row.hsn_code || row.hsn || fallbackHsn,
+        quantity: qty,
+        freeQuantity,
+        unit: row.unit || fallbackUnit,
+        purchaseRate,
+        mrp,
+        gstRate: row.gst_rate !== undefined ? Number(row.gst_rate) : fallbackGst,
+        totalAmount
+      });
+    }
+  } else {
+    // 2B. Support repeated INSERT INTO purchase_invoice_items blocks
+    const productBarcodes: string[] = [];
+    const prodRegex = /INSERT\s+INTO\s+(?:public\.)?products\s*\([^)]+\)\s*VALUES\s*\(([\s\S]*?)\)\s*;/gi;
+    let pMatch: RegExpExecArray | null;
+    while ((pMatch = prodRegex.exec(trimmed)) !== null) {
+      const pArgs = splitSqlArgs(pMatch[1]);
+      productBarcodes.push(cleanSqlToken(pArgs[2]));
+    }
+
+    let iMatch: RegExpExecArray | null;
+    let itemIdx = 0;
+
+    while ((iMatch = itemRegex.exec(trimmed)) !== null) {
+      const args = splitSqlArgs(iMatch[1]);
+      const rawName = cleanSqlToken(args[2]) || cleanSqlToken(args[3]) || `Item #${itemIdx + 1}`;
+      const qty = Number(cleanSqlToken(args[4])) || 1;
+      const freeQuantity = Number(cleanSqlToken(args[5])) || 0;
+      const unit = cleanSqlToken(args[6]) || 'Pcs';
+      const purchaseRate = Number(cleanSqlToken(args[7])) || 0;
+      const mrp = Number(cleanSqlToken(args[8])) || purchaseRate;
+      const gstRate = Number(cleanSqlToken(args[10])) || 0;
+      const hsnCode = cleanSqlToken(args[11]) || undefined;
+      const totalAmount = Number(cleanSqlToken(args[12])) || qty * purchaseRate;
+      const barcode = productBarcodes[itemIdx] || undefined;
+
+      parsedItems.push({
+        rawName,
+        barcode,
+        hsnCode,
+        quantity: qty,
+        freeQuantity,
+        unit,
+        purchaseRate,
+        mrp,
+        gstRate,
+        totalAmount
+      });
+      itemIdx++;
+    }
+  }
+
+  if (parsedItems.length === 0) {
+    throw new Error('No purchase_invoice_items rows were found in the pasted SQL.');
+  }
+
+  const subtotal = Number(cleanSqlToken(invArgs[6])) || 0;
+  const totalGst = Number(cleanSqlToken(invArgs[7])) || 0;
+  const grandTotal = Number(cleanSqlToken(invArgs[8])) || subtotal + totalGst;
+
+  const syntheticJson = JSON.stringify({
+    documentType: totalGst === 0 ? 'DELIVERY_CHALLAN' : 'TAX_INVOICE',
+    hasGst: totalGst > 0,
+    supplier: {
+      name: cleanSqlToken(invArgs[1]) || cleanSqlToken(supArgs[0]) || 'Wholesale Supplier',
+      mobile: cleanSqlToken(supArgs[1]) || undefined,
+      gstin: cleanSqlToken(invArgs[2]) || cleanSqlToken(supArgs[2]) || undefined,
+      address: cleanSqlToken(supArgs[3]) || undefined,
+      invoiceNumber: cleanSqlToken(invArgs[3]) || `BILL-${Date.now().toString().slice(-5)}`,
+      invoiceDate: cleanSqlToken(invArgs[4]) || new Date().toISOString().slice(0, 10)
+    },
+    items: parsedItems,
+    totals: { subtotal, totalGst, grandTotal }
+  });
+
+  return parseAndSanitizeBillJson(syntheticJson, { skipQualityGate: true });
+}
+
+/**
  * Built-in High-Fidelity Demo Bills:
  * Allows shopkeepers and testing agents to test instant AI bill scanning
  * without needing an active Gemini API key or real paper bill.

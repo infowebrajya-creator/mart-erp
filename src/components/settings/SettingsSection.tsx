@@ -13,7 +13,8 @@ import { useSalesStore } from '../../store/useSalesStore';
 import { useCustomerStore } from '../../store/useCustomerStore';
 import { usePurchaseStore } from '../../store/usePurchaseStore';
 import { ShopProfileSchema } from '../../utils/validation';
-import { PaperSize, PrintEngine, BillingSettings } from '../../types';
+import { PaperSize, PrintEngine, BillingSettings, SilentPrintMode } from '../../types';
+import { checkLocalBridgeHealth, DEFAULT_LOCAL_BRIDGE_URL } from '../../lib/silentPrintManager';
 import { PwaInstallModal } from '../common/PwaInstallModal';
 import { WINDOWS_EXE_URL } from '../../utils/constants';
 import { usePwaInstall } from '../../utils/usePwaInstall';
@@ -78,6 +79,28 @@ export const SettingsSection: React.FC<SettingsSectionProps> = ({ onToast }) => 
   const [isDirty, setIsDirty] = useState(false);
   const [saveStatus, setSaveStatus] = useState<'idle' | 'saving' | 'saved'>('idle');
   const saveTimeoutRef = React.useRef<NodeJS.Timeout | null>(null);
+  const [bridgeStatus, setBridgeStatus] = useState<{
+    checking: boolean;
+    checked: boolean;
+    online: boolean;
+    printers: string[];
+  }>({ checking: false, checked: false, online: false, printers: [] });
+
+  const handleCheckLocalBridge = async () => {
+    setBridgeStatus((prev) => ({ ...prev, checking: true }));
+    const res = await checkLocalBridgeHealth(printForm.localBridgeUrl || DEFAULT_LOCAL_BRIDGE_URL);
+    setBridgeStatus({
+      checking: false,
+      checked: true,
+      online: res.online,
+      printers: res.printers
+    });
+    if (res.online) {
+      onToast('success', 'Print Bridge Online', `Found ${res.printers.length} printer(s) ready for silent printing.`);
+    } else {
+      onToast('info', 'Print Bridge Offline', 'Run "node scripts/print-bridge.mjs" on this PC or use Chrome --kiosk-printing.');
+    }
+  };
 
   useEffect(() => {
     setBillingForm(billingSettings);
@@ -2008,6 +2031,95 @@ export const SettingsSection: React.FC<SettingsSectionProps> = ({ onToast }) => 
                     <div className="text-[11px] text-[#64748B]">Include return policy & jurisdiction terms</div>
                   </div>
                 </label>
+              </div>
+            </div>
+
+            {/* Silent Print Manager (Zero-Dialog Printing) */}
+            <div className="p-4 bg-[#F0FDF4] border border-emerald-200 rounded-xl space-y-3">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                <div>
+                  <h4 className="text-xs font-extrabold text-emerald-950 uppercase tracking-wider flex items-center gap-1.5">
+                    <Zap className="w-4 h-4 text-emerald-600" /> Silent Print Manager (No Dialog / No Enter)
+                  </h4>
+                  <p className="text-[11px] text-emerald-800 mt-0.5">
+                    Print directly on 1 tap without OS print dialog or repeated USB permission prompts.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={handleCheckLocalBridge}
+                  disabled={bridgeStatus.checking}
+                  className="px-3 py-1.5 bg-white hover:bg-emerald-100 text-emerald-900 border border-emerald-300 rounded-lg text-xs font-bold cursor-pointer shrink-0 transition-colors"
+                >
+                  {bridgeStatus.checking ? 'Checking...' : 'Check Print Bridge'}
+                </button>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+                <div>
+                  <label className="block text-[10px] font-bold text-emerald-900 uppercase mb-1">
+                    Silent Print Mode
+                  </label>
+                  <select
+                    value={printForm.silentPrintMode || 'auto'}
+                    onChange={(e) => setPrintForm({ ...printForm, silentPrintMode: e.target.value as SilentPrintMode })}
+                    className="w-full px-2.5 py-1.5 bg-white border border-emerald-200 rounded-lg text-xs font-bold text-[#172B4D]"
+                  >
+                    <option value="auto">Auto (Local Bridge → WebUSB → Browser)</option>
+                    <option value="local_bridge">Local Print Bridge (127.0.0.1:9191)</option>
+                    <option value="webusb">WebUSB Auto-Reconnect (Thermal)</option>
+                    <option value="electron">Desktop App (Electron Silent)</option>
+                    <option value="browser">Browser Print / Chrome Kiosk</option>
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block text-[10px] font-bold text-emerald-900 uppercase mb-1">
+                    Local Bridge URL
+                  </label>
+                  <input
+                    type="url"
+                    value={printForm.localBridgeUrl || DEFAULT_LOCAL_BRIDGE_URL}
+                    onChange={(e) => setPrintForm({ ...printForm, localBridgeUrl: e.target.value })}
+                    className="w-full px-2.5 py-1.5 bg-white border border-emerald-200 rounded-lg text-xs font-mono text-[#172B4D]"
+                  />
+                </div>
+              </div>
+
+              {bridgeStatus.checked && (
+                <div className="text-[11px] font-mono flex flex-wrap items-center gap-2">
+                  <span className={`px-2 py-0.5 rounded-full font-bold ${bridgeStatus.online ? 'bg-emerald-200 text-emerald-900' : 'bg-amber-100 text-amber-900'}`}>
+                    Bridge: {bridgeStatus.online ? 'ONLINE' : 'OFFLINE'}
+                  </span>
+                  {bridgeStatus.online && bridgeStatus.printers.length > 0 && (
+                    <select
+                      value={printForm.preferredPrinterName || ''}
+                      onChange={(e) => setPrintForm({ ...printForm, preferredPrinterName: e.target.value })}
+                      className="px-2 py-1 bg-white border border-emerald-300 rounded-lg text-xs font-sans font-bold text-[#172B4D]"
+                    >
+                      <option value="">OS Default Printer</option>
+                      {bridgeStatus.printers.map((pr) => (
+                        <option key={pr} value={pr}>{pr}</option>
+                      ))}
+                    </select>
+                  )}
+                </div>
+              )}
+
+              <div className="p-2.5 bg-white/80 border border-emerald-200 rounded-lg text-[11px] text-[#475569] space-y-1">
+                <div>
+                  <strong>Zero-Install Chrome Shortcut:</strong> Launch Chrome with{' '}
+                  <code className="px-1.5 py-0.5 bg-slate-100 rounded font-mono text-[10px] text-[#0F172A]">
+                    --kiosk-printing
+                  </code>{' '}
+                  for instant silent prints on any PC.
+                </div>
+                <div>
+                  <strong>Local Bridge Command (Normal Tabs):</strong>{' '}
+                  <code className="px-1.5 py-0.5 bg-slate-100 rounded font-mono text-[10px] text-[#0F172A]">
+                    node scripts/print-bridge.mjs
+                  </code>
+                </div>
               </div>
             </div>
 

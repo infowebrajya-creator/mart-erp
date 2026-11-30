@@ -75,6 +75,9 @@ export const DEFAULT_SHOP_PROFILE: ShopProfile = {
 export const DEFAULT_PRINT_SETTINGS: PrintSettings = {
   paperSize: 'A5',
   printEngine: 'auto',
+  silentPrintMode: 'auto',
+  localBridgeUrl: 'http://127.0.0.1:9191',
+  preferredPrinterName: '',
   autoCutPaper: true,
   openCashDrawer: false,
   showGstBreakdown: true,

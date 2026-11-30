@@ -2,6 +2,7 @@ import { Invoice, ShopProfile, PrintSettings, PrintCopyType } from '../types';
 import { numberToWordsIndian } from '../utils/numberToWords';
 import { printInvoiceSilentUsb, isUsbPrinterConnected } from './usbPrinter';
 import { printInvoiceSilentBluetooth, isBluetoothPrinterConnected } from './bluetoothPrinter';
+import { ensureSilentPrintersReady, tryLocalBridgePrint } from './silentPrintManager';
 
 export { numberToWordsIndian };
 
@@ -26,7 +27,7 @@ export async function triggerInvoicePrint(invoice: Invoice, shop: ShopProfile, p
   return triggerA5Print(invoice, shop, printSettings, copyType);
 }
 
-export function triggerA5Print(invoice: Invoice, shop: ShopProfile, printSettings?: PrintSettings, copyType?: PrintCopyType) {
+export async function triggerA5Print(invoice: Invoice, shop: ShopProfile, printSettings?: PrintSettings, copyType?: PrintCopyType) {
   if (printSettings?.paperSize === '58mm') {
     return trigger58mmPrint(invoice, shop, printSettings);
   }
@@ -35,7 +36,11 @@ export function triggerA5Print(invoice: Invoice, shop: ShopProfile, printSetting
   }
   const isA4 = printSettings?.paperSize === 'A4';
   const html = generateA5ReceiptHtml(invoice, shop, printSettings, copyType);
+  if (await tryLocalBridgePrint(html, printSettings)) {
+    return { success: true, method: 'local_bridge' as const };
+  }
   executeBrowserPrint(html, isA4 ? 900 : 800, 950);
+  return { success: true, method: 'browser' as const };
 }
 
 export function generateA5ReceiptHtml(invoice: Invoice, shop: ShopProfile, printSettings?: PrintSettings, copyType?: PrintCopyType): string {
@@ -1024,6 +1029,9 @@ export async function trigger80mmPrint(invoice: Invoice, shop: ShopProfile, prin
     }
   }
 
+  // Silently auto-reconnect any previously paired WebUSB thermal printer
+  await ensureSilentPrintersReady();
+
   // Check if WebUSB silent printing should be attempted
   const shouldTryUsb = printSettings?.printEngine === 'usb' || (printSettings?.printEngine === 'auto' && isUsbPrinterConnected());
   if (shouldTryUsb) {
@@ -1038,8 +1046,13 @@ export async function trigger80mmPrint(invoice: Invoice, shop: ShopProfile, prin
     }
   }
 
-  // Fallback to browser print (which is silent when Chrome --kiosk-printing or Electron is active)
+  // Try Local Silent Print Bridge if running on counter PC
   const html = generate80mmReceiptHtml(invoice, shop, printSettings, copyType);
+  if (await tryLocalBridgePrint(html, printSettings)) {
+    return { success: true, method: 'local_bridge' as const };
+  }
+
+  // Fallback to browser print (which is silent when Chrome --kiosk-printing or Electron is active)
   executeBrowserPrint(html, 420, 720, true);
   return { success: true, method: (typeof window !== 'undefined' && window.electronAPI?.isElectron) ? ('electron' as const) : ('browser' as const) };
 }
@@ -1135,6 +1148,9 @@ export async function trigger58mmPrint(invoice: Invoice, shop: ShopProfile, prin
     }
   }
 
+  // Silently auto-reconnect any previously paired WebUSB thermal printer
+  await ensureSilentPrintersReady();
+
   // Check if WebUSB silent printing should be attempted
   const shouldTryUsb = printSettings?.printEngine === 'usb' || (printSettings?.printEngine === 'auto' && isUsbPrinterConnected());
   if (shouldTryUsb) {
@@ -1150,6 +1166,9 @@ export async function trigger58mmPrint(invoice: Invoice, shop: ShopProfile, prin
   }
 
   const html = generate58mmReceiptHtml(invoice, shop, printSettings);
+  if (await tryLocalBridgePrint(html, printSettings)) {
+    return { success: true, method: 'local_bridge' as const };
+  }
   executeBrowserPrint(html, 320, 600, true);
   return { success: true, method: (typeof window !== 'undefined' && window.electronAPI?.isElectron) ? ('electron' as const) : ('browser' as const) };
 }

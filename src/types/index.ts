@@ -188,9 +188,14 @@ export interface ShopProfile {
 export type PaperSize = '80mm' | '58mm' | 'A5' | 'A4' | 'Thermal';
 export type PrintEngine = 'auto' | 'usb' | 'bluetooth' | 'browser';
 
+export type SilentPrintMode = 'auto' | 'local_bridge' | 'webusb' | 'electron' | 'browser';
+
 export interface PrintSettings {
   paperSize: PaperSize;
   printEngine: PrintEngine;
+  silentPrintMode?: SilentPrintMode;
+  localBridgeUrl?: string;
+  preferredPrinterName?: string;
   autoCutPaper: boolean;
   openCashDrawer: boolean;
   showGstBreakdown: boolean;

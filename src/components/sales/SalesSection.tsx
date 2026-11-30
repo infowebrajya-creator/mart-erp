@@ -602,23 +602,23 @@ export const SalesSection: React.FC<SalesSectionProps> = ({ onToast, onNavigateT
         </div>
 
         {/* 2. DESKTOP DENSE TABLE VIEW (Visible on >= 768px) */}
-        <div className="hidden md:flex flex-1 overflow-x-auto overflow-y-auto">
+        <div className="hidden md:block flex-1 overflow-x-auto overflow-y-auto bg-white rounded-lg border border-[#E2E8F0]">
           <table className="w-full text-left border-collapse text-xs">
-            <thead className="bg-[#F1F5F9] text-[#172B4D] font-bold uppercase sticky top-0 border-b border-[#D8E1EC] text-[11px]">
+            <thead className="bg-[#F8FAFC] text-[#475569] font-bold uppercase sticky top-0 border-b border-[#E2E8F0] text-[11px] z-10">
               <tr>
-                <th className="p-3">Invoice #</th>
-                <th className="p-3">Bill Type</th>
-                <th className="p-3">Date & Time</th>
-                <th className="p-3">Customer Details</th>
-                <th className="p-3">Remark</th>
-                <th className="p-3 text-center">Payment Mode</th>
-                <th className="p-3 text-right">Items</th>
-                <th className="p-3 text-right">Net Amount</th>
-                <th className="p-3 text-center">Status</th>
-                <th className="p-3 text-center">Actions</th>
+                <th className="py-2.5 px-3">Invoice #</th>
+                <th className="py-2.5 px-3">Bill Type</th>
+                <th className="py-2.5 px-3">Date & Time</th>
+                <th className="py-2.5 px-3">Customer Details</th>
+                <th className="py-2.5 px-3">Remark</th>
+                <th className="py-2.5 px-3 text-center">Payment Mode</th>
+                <th className="py-2.5 px-3 text-right">Items</th>
+                <th className="py-2.5 px-3 text-right">Net Amount</th>
+                <th className="py-2.5 px-3 text-center">Status</th>
+                <th className="py-2.5 px-3 text-center">Actions</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-[#E2E8F0]">
+            <tbody className="divide-y divide-[#F1F5F9]">
               {filteredInvoices.length === 0 ? (
                 <tr>
                   <td colSpan={10} className="py-16 text-center text-[#64748B]">
@@ -628,7 +628,7 @@ export const SalesSection: React.FC<SalesSectionProps> = ({ onToast, onNavigateT
                 </tr>
               ) : (
                 paginatedInvoices.map((inv) => (
-                  <tr key={inv.id} className="hover:bg-[#F0F6FF] transition-colors">
+                  <tr key={inv.id} className="odd:bg-white even:bg-[#F8FAFC] hover:bg-[#EFF6FF] transition-colors">
                     <td className="p-3 font-mono font-bold text-[#2563EB]">{inv.invoiceNumber}</td>
                     <td className="p-3 font-mono uppercase text-[11px]">
                       <span className={`px-2 py-0.5 rounded font-bold ${

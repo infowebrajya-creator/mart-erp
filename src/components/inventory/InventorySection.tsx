@@ -1,9 +1,11 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { 
   Boxes, AlertTriangle, TrendingUp, IndianRupee, 
-  RefreshCw, PackageCheck, Camera, FileText, SlidersHorizontal, Trash2, ShieldCheck, Barcode
+  RefreshCw, PackageCheck, Camera, FileText, SlidersHorizontal, Trash2, ShieldCheck, Barcode,
+  Zap, Search, Plus, Minus, ChevronDown
 } from 'lucide-react';
 import { useProductStore } from '../../store/useProductStore';
+import { useSalesStore } from '../../store/useSalesStore';
 import { db } from '../../lib/db';
 import { getSupabaseClient } from '../../lib/supabase';
 import { auditAndReconcileAllStock } from '../../lib/stockAuditEngine';
@@ -17,6 +19,7 @@ import { ReorderAssistantModal } from './ReorderAssistantModal';
 import { StockAdjustmentModal } from './StockAdjustmentModal';
 import { StockTakeModal } from './StockTakeModal';
 import { ProductBarcodeModal } from './ProductBarcodeModal';
+import { QuickRestockModal } from './QuickRestockModal';
 import { useSettingsStore } from '../../store/useSettingsStore';
 
 interface InventorySectionProps {
@@ -24,11 +27,15 @@ interface InventorySectionProps {
 }
 
 export const InventorySection: React.FC<InventorySectionProps> = ({ onToast }) => {
-  const { products, loadProducts } = useProductStore();
+  const { products, loadProducts, adjustStock } = useProductStore();
+  const { invoices, loadInvoices } = useSalesStore();
   const { shopProfile, loadSettings } = useSettingsStore();
-  const [stockFilter, setStockFilter] = useState<'all' | 'low' | 'out'>('all');
+  const [stockFilter, setStockFilter] = useState<'all' | 'low' | 'out' | 'dead'>('all');
+  const [searchQuery, setSearchQuery] = useState('');
+  const [categoryFilter, setCategoryFilter] = useState('ALL');
   const [movements, setMovements] = useState<StockMovement[]>([]);
   const [isScannerOpen, setIsScannerOpen] = useState(false);
+  const [isQuickRestockOpen, setIsQuickRestockOpen] = useState(false);
   const [isInvoicesModalOpen, setIsInvoicesModalOpen] = useState(false);
   const [isReorderOpen, setIsReorderOpen] = useState(false);
   const [adjustTarget, setAdjustTarget] = useState<Product | null>(null);
@@ -36,9 +43,25 @@ export const InventorySection: React.FC<InventorySectionProps> = ({ onToast }) =
   const [isStockTakeOpen, setIsStockTakeOpen] = useState(false);
   const [inventoryTab, setInventoryTab] = useState<'stock' | 'valuation'>('stock');
   const [isAuditing, setIsAuditing] = useState(false);
+  const [inlineEditingId, setInlineEditingId] = useState<string | null>(null);
+  const [inlineQtyInput, setInlineQtyInput] = useState('');
+  const [savingRowId, setSavingRowId] = useState<string | null>(null);
+  const [openMenu, setOpenMenu] = useState<'add' | 'audit' | null>(null);
+  const menuContainerRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const handleClickOutside = (e: MouseEvent) => {
+      if (menuContainerRef.current && !menuContainerRef.current.contains(e.target as Node)) {
+        setOpenMenu(null);
+      }
+    };
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => document.removeEventListener('mousedown', handleClickOutside);
+  }, []);
 
   useEffect(() => {
     loadProducts(true);
+    loadInvoices();
     loadMovements();
     loadSettings();
     // Auto-heal any potential drift between stock balances and movements logs
@@ -213,12 +236,75 @@ export const InventorySection: React.FC<InventorySectionProps> = ({ onToast }) =
   const lowStockItems = products.filter(p => p.stockQty > 0 && p.stockQty <= p.minStockLevel);
   const outOfStockItems = products.filter(p => p.stockQty <= 0);
 
+  // Dead Stock calculation: active stock > 0 with no sale in the last 30 days
+  const thirtyDaysAgoMs = Date.now() - 30 * 24 * 60 * 60 * 1000;
+  const lastSoldMap = new Map<string, number>();
+  for (const inv of invoices) {
+    if (inv.status === 'cancelled' || inv.invoiceType === 'quotation') continue;
+    const invTime = new Date(inv.createdAt || inv.date).getTime();
+    if (!Number.isFinite(invTime)) continue;
+    for (const item of inv.items || []) {
+      const prev = lastSoldMap.get(item.productId) || 0;
+      if (invTime > prev) lastSoldMap.set(item.productId, invTime);
+    }
+  }
+  const deadStockItems = products.filter(p => {
+    if (p.stockQty <= 0) return false;
+    const lastSold = lastSoldMap.get(p.id);
+    return !lastSold || lastSold < thirtyDaysAgoMs;
+  });
+
+  const categories = Array.from(new Set(products.map(p => p.category).filter(Boolean))).sort();
+
+  const handleInlineStep = async (product: Product, delta: number) => {
+    if (savingRowId === product.id) return;
+    if (product.stockQty + delta < 0) return;
+    setSavingRowId(product.id);
+    try {
+      await adjustStock(product.id, delta, 'Inline quick stock edit');
+      loadMovements();
+    } catch (err: any) {
+      onToast('error', 'Update Failed', err?.message || 'Could not update stock');
+    } finally {
+      setSavingRowId(null);
+    }
+  };
+
+  const handleInlineDirectSave = async (product: Product) => {
+    const parsed = parseFloat(inlineQtyInput);
+    setInlineEditingId(null);
+    if (!Number.isFinite(parsed) || parsed < 0 || parsed === product.stockQty) return;
+    setSavingRowId(product.id);
+    try {
+      await adjustStock(product.id, parsed - product.stockQty, 'Inline quick stock edit');
+      loadMovements();
+    } catch (err: any) {
+      onToast('error', 'Update Failed', err?.message || 'Could not update stock');
+    } finally {
+      setSavingRowId(null);
+    }
+  };
+
   const totalCostValuation = products.reduce((acc, p) => acc + (p.purchaseRate * p.stockQty), 0);
   const totalMrpValuation = products.reduce((acc, p) => acc + (p.mrp * p.stockQty), 0);
 
   const filteredProducts = products.filter(p => {
-    if (stockFilter === 'low') return p.stockQty > 0 && p.stockQty <= p.minStockLevel;
-    if (stockFilter === 'out') return p.stockQty <= 0;
+    if (stockFilter === 'low' && !(p.stockQty > 0 && p.stockQty <= p.minStockLevel)) return false;
+    if (stockFilter === 'out' && p.stockQty > 0) return false;
+    if (stockFilter === 'dead') {
+      if (p.stockQty <= 0) return false;
+      const lastSold = lastSoldMap.get(p.id);
+      if (lastSold && lastSold >= thirtyDaysAgoMs) return false;
+    }
+    if (categoryFilter !== 'ALL' && p.category !== categoryFilter) return false;
+    if (searchQuery.trim()) {
+      const q = searchQuery.trim().toLowerCase();
+      const matchName = p.name.toLowerCase().includes(q);
+      const matchSku = p.sku.toLowerCase().includes(q);
+      const matchBarcode = (p.barcode || '').toLowerCase().includes(q);
+      const matchAlt = (p.alternateBarcodes || []).some(b => b.toLowerCase().includes(q));
+      if (!matchName && !matchSku && !matchBarcode && !matchAlt) return false;
+    }
     return true;
   });
 
@@ -235,10 +321,14 @@ export const InventorySection: React.FC<InventorySectionProps> = ({ onToast }) =
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
+        <div ref={menuContainerRef} className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
+          {/* 1. Ordering Alert */}
           <button
             type="button"
-            onClick={() => setIsReorderOpen(true)}
+            onClick={() => {
+              setOpenMenu(null);
+              setIsReorderOpen(true);
+            }}
             className="flex-1 sm:flex-initial px-3 py-2 sm:py-1.5 bg-[#FEF3C7] hover:bg-[#FDE68A] text-[#B45309] border border-[#FCD34D] rounded-lg text-xs font-bold flex items-center justify-center gap-1.5 shadow-2xs cursor-pointer active:scale-95 transition-all"
             title="Open Smart Low-Stock Reorder PO Assistant"
           >
@@ -251,50 +341,124 @@ export const InventorySection: React.FC<InventorySectionProps> = ({ onToast }) =
             )}
           </button>
 
-          <button
-            type="button"
-            onClick={() => setIsInvoicesModalOpen(true)}
-            className="flex-1 sm:flex-initial px-3 py-2 sm:py-1.5 bg-white hover:bg-[#F5F9FF] text-[#172B4D] border border-[#D8E1EC] rounded-lg text-xs font-bold flex items-center justify-center gap-1.5 shadow-2xs cursor-pointer active:scale-95 transition-all"
-          >
-            <FileText className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-[#64748B]" /> Inward Bills
-          </button>
+          {/* 2. Add Stock / Purchase Dropdown */}
+          <div className="relative flex-1 sm:flex-initial">
+            <button
+              type="button"
+              onClick={() => setOpenMenu((prev) => (prev === 'add' ? null : 'add'))}
+              className="w-full px-3.5 py-2 sm:py-1.5 bg-[#2563EB] hover:bg-[#1D4ED8] text-white rounded-lg text-xs font-bold flex items-center justify-center gap-1.5 shadow-xs cursor-pointer active:scale-95 transition-all"
+            >
+              <Plus className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
+              <span>Add Stock</span>
+              <ChevronDown className={`w-3.5 h-3.5 transition-transform ${openMenu === 'add' ? 'rotate-180' : ''}`} />
+            </button>
+            {openMenu === 'add' && (
+              <div className="absolute right-0 top-full mt-1.5 w-56 bg-white border border-[#D8E1EC] rounded-xl shadow-xl p-1.5 z-30 space-y-1">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setOpenMenu(null);
+                    setIsScannerOpen(true);
+                  }}
+                  className="w-full px-3 py-2 rounded-lg text-left hover:bg-[#EFF6FF] flex items-center gap-2.5 text-xs cursor-pointer"
+                >
+                  <Camera className="w-4 h-4 text-[#2563EB] shrink-0" />
+                  <div>
+                    <div className="font-bold text-[#172B4D]">Scan Purchase Bill</div>
+                    <div className="text-[10px] text-[#64748B]">Camera, PDF, or ChatGPT SQL</div>
+                  </div>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setOpenMenu(null);
+                    setIsQuickRestockOpen(true);
+                  }}
+                  className="w-full px-3 py-2 rounded-lg text-left hover:bg-[#ECFDF5] flex items-center gap-2.5 text-xs cursor-pointer"
+                >
+                  <Zap className="w-4 h-4 text-[#059669] shrink-0" />
+                  <div>
+                    <div className="font-bold text-[#172B4D]">Quick Restock</div>
+                    <div className="text-[10px] text-[#64748B]">Fast barcode batch (no bill)</div>
+                  </div>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setOpenMenu(null);
+                    setIsInvoicesModalOpen(true);
+                  }}
+                  className="w-full px-3 py-2 rounded-lg text-left hover:bg-[#F8FAFC] flex items-center gap-2.5 text-xs cursor-pointer"
+                >
+                  <FileText className="w-4 h-4 text-[#64748B] shrink-0" />
+                  <div>
+                    <div className="font-bold text-[#172B4D]">Inward Bills</div>
+                    <div className="text-[10px] text-[#64748B]">View saved purchase history</div>
+                  </div>
+                </button>
+              </div>
+            )}
+          </div>
 
-          <button
-            type="button"
-            onClick={() => setIsScannerOpen(true)}
-            className="flex-1 sm:flex-initial px-3.5 py-2 sm:py-1.5 bg-[#2563EB] hover:bg-[#1D4ED8] text-white rounded-lg text-xs font-bold flex items-center justify-center gap-1.5 shadow-xs cursor-pointer active:scale-95 transition-all"
-          >
-            <Camera className="w-3.5 h-3.5 sm:w-4 sm:h-4" /> Scan Purchase Bill
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setAdjustTarget(filteredProducts[0] ?? null)}
-            className="flex-1 sm:flex-initial px-3 py-2 sm:py-1.5 bg-[#7C3AED] hover:bg-[#6D28D9] text-white rounded-lg text-xs font-bold flex items-center justify-center gap-1.5 shadow-xs cursor-pointer active:scale-95 transition-all"
-            title="Manually add or remove stock"
-          >
-            <SlidersHorizontal className="w-3.5 h-3.5 sm:w-4 sm:h-4" /> Adjust Stock
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setIsStockTakeOpen(true)}
-            className="flex-1 sm:flex-initial px-3 py-2 sm:py-1.5 bg-[#0F766E] hover:bg-[#0D6960] text-white rounded-lg text-xs font-bold flex items-center justify-center gap-1.5 shadow-xs cursor-pointer active:scale-95 transition-all"
-            title="Physical count sheet and audit"
-          >
-            <PackageCheck className="w-3.5 h-3.5 sm:w-4 sm:h-4" /> Stock Take
-          </button>
-
-          <button
-            type="button"
-            onClick={handleAuditAndReconcile}
-            disabled={isAuditing}
-            className="flex-1 sm:flex-initial px-3 py-2 sm:py-1.5 bg-[#0284C7] hover:bg-[#0369A1] text-white rounded-lg text-xs font-bold flex items-center justify-center gap-1.5 shadow-xs cursor-pointer active:scale-95 transition-all disabled:opacity-50"
-            title="Auto-verify and reconcile all stock quantities with movements log"
-          >
-            <ShieldCheck className={`w-3.5 h-3.5 sm:w-4 sm:h-4 ${isAuditing ? 'animate-spin' : ''}`} />
-            {isAuditing ? 'Auditing...' : 'Reconcile Stock'}
-          </button>
+          {/* 3. Stock Audit & Corrections Dropdown */}
+          <div className="relative flex-1 sm:flex-initial">
+            <button
+              type="button"
+              onClick={() => setOpenMenu((prev) => (prev === 'audit' ? null : 'audit'))}
+              className="w-full px-3.5 py-2 sm:py-1.5 bg-[#0F766E] hover:bg-[#0D6960] text-white rounded-lg text-xs font-bold flex items-center justify-center gap-1.5 shadow-xs cursor-pointer active:scale-95 transition-all"
+            >
+              <ShieldCheck className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
+              <span>Stock Audit</span>
+              <ChevronDown className={`w-3.5 h-3.5 transition-transform ${openMenu === 'audit' ? 'rotate-180' : ''}`} />
+            </button>
+            {openMenu === 'audit' && (
+              <div className="absolute right-0 top-full mt-1.5 w-56 bg-white border border-[#D8E1EC] rounded-xl shadow-xl p-1.5 z-30 space-y-1">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setOpenMenu(null);
+                    setAdjustTarget(filteredProducts[0] ?? null);
+                  }}
+                  className="w-full px-3 py-2 rounded-lg text-left hover:bg-[#F5F3FF] flex items-center gap-2.5 text-xs cursor-pointer"
+                >
+                  <SlidersHorizontal className="w-4 h-4 text-[#7C3AED] shrink-0" />
+                  <div>
+                    <div className="font-bold text-[#172B4D]">Adjust Stock</div>
+                    <div className="text-[10px] text-[#64748B]">Single-item +/- with reason</div>
+                  </div>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setOpenMenu(null);
+                    setIsStockTakeOpen(true);
+                  }}
+                  className="w-full px-3 py-2 rounded-lg text-left hover:bg-[#F0FDFA] flex items-center gap-2.5 text-xs cursor-pointer"
+                >
+                  <PackageCheck className="w-4 h-4 text-[#0F766E] shrink-0" />
+                  <div>
+                    <div className="font-bold text-[#172B4D]">Stock Take</div>
+                    <div className="text-[10px] text-[#64748B]">Physical shelf count audit</div>
+                  </div>
+                </button>
+                <button
+                  type="button"
+                  disabled={isAuditing}
+                  onClick={() => {
+                    setOpenMenu(null);
+                    handleAuditAndReconcile();
+                  }}
+                  className="w-full px-3 py-2 rounded-lg text-left hover:bg-[#F0F9FF] disabled:opacity-50 flex items-center gap-2.5 text-xs cursor-pointer"
+                >
+                  <ShieldCheck className={`w-4 h-4 text-[#0284C7] shrink-0 ${isAuditing ? 'animate-spin' : ''}`} />
+                  <div>
+                    <div className="font-bold text-[#172B4D]">{isAuditing ? 'Auditing...' : 'Reconcile Stock'}</div>
+                    <div className="text-[10px] text-[#64748B]">Auto-fix stock balance drift</div>
+                  </div>
+                </button>
+              </div>
+            )}
+          </div>
         </div>
       </div>
 
@@ -403,7 +567,7 @@ export const InventorySection: React.FC<InventorySectionProps> = ({ onToast }) =
             </div>
 
             {inventoryTab === 'stock' && (
-              <div className="flex items-center gap-1 bg-white p-0.5 rounded-lg border border-[#D8E1EC] text-[11px] self-stretch sm:self-auto justify-between">
+              <div className="flex flex-wrap items-center gap-1 bg-white p-0.5 rounded-lg border border-[#D8E1EC] text-[11px] self-stretch sm:self-auto justify-between">
                 <button
                   onClick={() => setStockFilter('all')}
                   className={`px-2 py-1 rounded transition-colors font-bold cursor-pointer text-center flex-1 sm:flex-initial ${stockFilter === 'all' ? 'bg-[#2563EB] text-white' : 'text-[#64748B] hover:text-[#172B4D]'}`}
@@ -422,9 +586,42 @@ export const InventorySection: React.FC<InventorySectionProps> = ({ onToast }) =
                 >
                   Out ({outOfStockItems.length})
                 </button>
+                <button
+                  onClick={() => setStockFilter('dead')}
+                  className={`px-2 py-1 rounded transition-colors font-bold cursor-pointer text-center flex-1 sm:flex-initial ${stockFilter === 'dead' ? 'bg-[#475569] text-white' : 'text-[#64748B] hover:text-[#172B4D]'}`}
+                  title="Items in stock with zero sales in the last 30 days"
+                >
+                  Dead 30d+ ({deadStockItems.length})
+                </button>
               </div>
             )}
           </div>
+
+          {/* Search & Category Filter Bar */}
+          {inventoryTab === 'stock' && (
+            <div className="px-3 py-2 bg-[#F8FAFC] border-b border-[#D8E1EC] flex flex-col sm:flex-row items-stretch sm:items-center gap-2 shrink-0">
+              <div className="relative flex-1">
+                <Search className="w-3.5 h-3.5 text-[#64748B] absolute left-2.5 top-1/2 -translate-y-1/2" />
+                <input
+                  type="text"
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  placeholder="Search item name, SKU, or scan barcode..."
+                  className="w-full pl-8 pr-3 py-1.5 bg-white border border-[#D8E1EC] rounded-lg text-xs text-[#172B4D] focus:outline-none focus:border-[#2563EB]"
+                />
+              </div>
+              <select
+                value={categoryFilter}
+                onChange={(e) => setCategoryFilter(e.target.value)}
+                className="px-2.5 py-1.5 bg-white border border-[#D8E1EC] rounded-lg text-xs font-semibold text-[#172B4D] focus:outline-none focus:border-[#2563EB]"
+              >
+                <option value="ALL">All Categories ({categories.length})</option>
+                {categories.map((cat) => (
+                  <option key={cat} value={cat}>{cat}</option>
+                ))}
+              </select>
+            </div>
+          )}
 
           {inventoryTab === 'stock' ? (
             <>
@@ -441,28 +638,86 @@ export const InventorySection: React.FC<InventorySectionProps> = ({ onToast }) =
                       <th className="p-2.5 text-center">Actions</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-[#E2E8F0]">
+                      <tbody className="divide-y divide-[#E2E8F0]">
                     {filteredProducts.map((p) => {
                       const isOut = p.stockQty <= 0;
                       const isLow = p.stockQty > 0 && p.stockQty <= p.minStockLevel;
+                      const lastSoldTs = lastSoldMap.get(p.id);
+                      const daysSinceSale = lastSoldTs ? Math.floor((Date.now() - lastSoldTs) / (24 * 60 * 60 * 1000)) : null;
+                      const isSavingRow = savingRowId === p.id;
                       return (
                         <tr key={p.id} className="hover:bg-[#F0F6FF] transition-colors">
                           <td className="p-2.5 font-semibold text-[#172B4D]">
                             <div>{p.name}</div>
-                            {p.barcode && (
-                              <div className="text-[10px] font-mono text-[#64748B] flex items-center gap-1 mt-0.5">
-                                <Barcode className="w-3 h-3 text-[#2563EB]" />
-                                <span>{p.barcode}</span>
-                                {p.alternateBarcodes && p.alternateBarcodes.length > 0 && (
-                                  <span className="text-[9px] bg-[#DBEAFE] text-[#1E40AF] px-1 rounded font-bold">
-                                    +{p.alternateBarcodes.length}
-                                  </span>
-                                )}
-                              </div>
-                            )}
+                            <div className="flex flex-wrap items-center gap-2 mt-0.5">
+                              {p.barcode && (
+                                <div className="text-[10px] font-mono text-[#64748B] flex items-center gap-1">
+                                  <Barcode className="w-3 h-3 text-[#2563EB]" />
+                                  <span>{p.barcode}</span>
+                                  {p.alternateBarcodes && p.alternateBarcodes.length > 0 && (
+                                    <span className="text-[9px] bg-[#DBEAFE] text-[#1E40AF] px-1 rounded font-bold">
+                                      +{p.alternateBarcodes.length}
+                                    </span>
+                                  )}
+                                </div>
+                              )}
+                              {stockFilter === 'dead' && (
+                                <span className="text-[10px] font-mono bg-slate-100 text-slate-700 px-1.5 py-0.2 rounded font-bold">
+                                  {daysSinceSale !== null ? `${daysSinceSale}d no sale` : 'Never sold'} • Value {formatCurrency(p.purchaseRate * p.stockQty)}
+                                </span>
+                              )}
+                            </div>
                           </td>
                           <td className="p-2.5 text-[#64748B] text-[11px]">{p.category}</td>
-                          <td className="p-2.5 text-right font-mono font-bold text-[#172B4D]">{p.stockQty} {p.unit}</td>
+                          <td className="p-2.5 text-right font-mono font-bold text-[#172B4D]">
+                            <div className="inline-flex items-center justify-end gap-1">
+                              <button
+                                type="button"
+                                disabled={isSavingRow || p.stockQty <= 0}
+                                onClick={() => handleInlineStep(p, -1)}
+                                className="w-6 h-6 rounded bg-[#F1F5F9] hover:bg-[#E2E8F0] disabled:opacity-40 flex items-center justify-center cursor-pointer"
+                                title="Decrease by 1"
+                              >
+                                <Minus className="w-3 h-3" />
+                              </button>
+                              {inlineEditingId === p.id ? (
+                                <input
+                                  type="number"
+                                  min={0}
+                                  autoFocus
+                                  value={inlineQtyInput}
+                                  onChange={(e) => setInlineQtyInput(e.target.value)}
+                                  onBlur={() => handleInlineDirectSave(p)}
+                                  onKeyDown={(e) => {
+                                    if (e.key === 'Enter') handleInlineDirectSave(p);
+                                    if (e.key === 'Escape') setInlineEditingId(null);
+                                  }}
+                                  className="w-16 px-1.5 py-0.5 text-right font-mono text-xs font-black border border-[#2563EB] rounded bg-white"
+                                />
+                              ) : (
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setInlineEditingId(p.id);
+                                    setInlineQtyInput(String(p.stockQty));
+                                  }}
+                                  className="min-w-[44px] px-1.5 py-0.5 rounded hover:bg-[#DBEAFE] text-right cursor-pointer"
+                                  title="Click to type exact stock quantity"
+                                >
+                                  {p.stockQty} <span className="font-sans font-normal text-[10px] text-[#64748B]">{p.unit}</span>
+                                </button>
+                              )}
+                              <button
+                                type="button"
+                                disabled={isSavingRow}
+                                onClick={() => handleInlineStep(p, 1)}
+                                className="w-6 h-6 rounded bg-[#F1F5F9] hover:bg-[#E2E8F0] disabled:opacity-40 flex items-center justify-center cursor-pointer"
+                                title="Increase by 1"
+                              >
+                                <Plus className="w-3 h-3" />
+                              </button>
+                            </div>
+                          </td>
                           <td className="p-2.5 text-right font-mono text-[#64748B]">{p.minStockLevel} {p.unit}</td>
                           <td className="p-2.5 text-center font-mono">
                             {isOut ? (
@@ -753,6 +1008,17 @@ export const InventorySection: React.FC<InventorySectionProps> = ({ onToast }) =
           loadProducts(true);
         }}
         product={barcodeTarget}
+        onToast={onToast}
+      />
+
+      {/* Quick Scan-to-Restock Batch Modal */}
+      <QuickRestockModal
+        isOpen={isQuickRestockOpen}
+        onClose={() => {
+          setIsQuickRestockOpen(false);
+          loadProducts(true);
+          loadMovements();
+        }}
         onToast={onToast}
       />
     </div>

@@ -659,7 +659,7 @@ export function App() {
 
       {/* Workspace Body: Compact Icon-Only Left Sidebar (Desktop) + Main Content */}
       <div className="flex-1 flex min-h-0">
-        <aside className="no-print hidden md:flex flex-col items-center w-16 shrink-0 bg-[#123B70] text-white border-r border-[#0D2D56] py-3 px-2 gap-2 sticky top-[52px] h-[calc(100vh-52px)] overflow-y-auto">
+        <aside className="no-print hidden md:flex flex-col items-center w-[72px] shrink-0 bg-[#123B70] text-white border-r border-[#0D2D56] py-3.5 px-2 gap-2.5 sticky top-[52px] h-[calc(100vh-52px)] overflow-y-auto">
           {navItems.map((item) => {
             const isActive = activeSection === item.id;
             const tooltip = item.shortcut ? `${item.label} (${item.shortcut})` : item.label;
@@ -669,10 +669,10 @@ export function App() {
                 onClick={() => setActiveSection(item.id)}
                 title={tooltip}
                 aria-label={item.label}
-                className={`relative w-11 h-11 flex items-center justify-center rounded-xl transition-all cursor-pointer ${
+                className={`relative w-12 h-12 flex items-center justify-center rounded-2xl transition-all cursor-pointer [&>svg]:w-6 [&>svg]:h-6 [&>svg]:stroke-[2.1] ${
                   isActive
-                    ? 'bg-[#2563EB] text-white shadow-sm'
-                    : 'text-white/85 hover:bg-white/10 hover:text-white'
+                    ? 'bg-[#2563EB] text-white shadow-md ring-1 ring-white/25 scale-[1.03]'
+                    : 'text-white/80 hover:bg-white/12 hover:text-white active:scale-95'
                 }`}
               >
                 {item.icon}

@@ -22,6 +22,7 @@ interface ProductState {
   toggleProductActiveStatus: (id: string) => Promise<void>;
   deleteProduct: (id: string) => Promise<void>;
   adjustStock: (productId: string, quantityChange: number, reason: string) => Promise<void>;
+  batchRestock: (items: { productId: string; qtyToAdd: number }[], reason: string) => Promise<number>;
   updateProductStockInMemory: (productId: string, newStock: number) => void;
   upsertProductFromCloud: (product: Product) => Promise<void>;
   removeProductFromCloud: (id: string) => Promise<void>;
@@ -589,6 +590,96 @@ export const useProductStore = create<ProductState>((set, get) => ({
     }
 
     get().syncWithSupabase().catch(() => {});
+  },
+
+  batchRestock: async (items, reason) => {
+    const validItems = items.filter((it) => it.qtyToAdd > 0);
+    if (validItems.length === 0) return 0;
+
+    const now = new Date().toISOString();
+    const updatedProducts: Product[] = [];
+    const movements: StockMovement[] = [];
+
+    await db.transaction('rw', db.products, db.stockMovements, async () => {
+      for (const item of validItems) {
+        const product = await db.products.get(item.productId);
+        if (!product) continue;
+
+        const previousStock = product.stockQty;
+        const newStock = Math.max(0, previousStock + item.qtyToAdd);
+
+        const updated: Product = {
+          ...product,
+          stockQty: newStock,
+          updatedAt: now,
+          synced: false
+        };
+        await db.products.put(updated);
+        updatedProducts.push(updated);
+
+        const movement: StockMovement = {
+          id: `sm_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`,
+          productId: product.id,
+          productName: product.name,
+          type: 'purchase',
+          quantityChange: item.qtyToAdd,
+          previousStock,
+          newStock,
+          reason: reason || 'Quick Scan Restock',
+          createdAt: now
+        };
+        await db.stockMovements.put(movement);
+        movements.push(movement);
+      }
+    });
+
+    if (updatedProducts.length === 0) return 0;
+
+    const updatedMap = new Map(updatedProducts.map((p) => [p.id, p]));
+    set((state) => ({
+      products: state.products.map((p) => updatedMap.get(p.id) || p)
+    }));
+
+    const client = getSupabaseClient();
+    if (client) {
+      try {
+        const prodPayloads = updatedProducts.map((p) => ({
+          id: p.id,
+          sku: p.sku,
+          name: p.name,
+          barcode: p.barcode || null,
+          category: p.category,
+          mrp: p.mrp,
+          purchase_rate: p.purchaseRate,
+          sale_rate: p.saleRate,
+          stock_qty: p.stockQty,
+          stock_quantity: p.stockQty,
+          updated_at: now
+        }));
+        const { error: prodErr } = await client
+          .from('products')
+          .upsert(prodPayloads, { onConflict: 'id' });
+        if (prodErr) throw new Error(prodErr.message);
+
+        const movPayloads = movements.map((m) => ({
+          product_id: m.productId,
+          product_name: m.productName,
+          type: m.type,
+          quantity_change: m.quantityChange,
+          previous_stock: m.previousStock,
+          new_stock: m.newStock,
+          reason: m.reason,
+          created_at: m.createdAt
+        }));
+        const { error: movErr } = await client.from('stock_movements').insert(movPayloads);
+        if (movErr) console.warn('[batchRestock] stock_movements sync note:', movErr.message);
+      } catch (err) {
+        console.warn('[batchRestock] Supabase sync error:', err);
+        throw err;
+      }
+    }
+
+    return updatedProducts.length;
   },
 
   upsertProductFromCloud: async (product: Product) => {
