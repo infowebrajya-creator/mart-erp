@@ -18,7 +18,7 @@ export const ToastContainer: React.FC<ToastProps> = ({ toasts, onDismiss }) => {
   if (toasts.length === 0) return null;
 
   return (
-    <div className="fixed top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 z-[100] flex flex-col gap-2 w-[92vw] max-w-md pointer-events-none">
+    <div className="fixed top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 z-[100] flex flex-col gap-3 w-[92vw] max-w-lg pointer-events-none">
       {toasts.map((toast) => (
         <ToastItem key={toast.id} toast={toast} onDismiss={onDismiss} />
       ))}
@@ -35,37 +35,37 @@ const ToastItem: React.FC<{ toast: ToastMessage; onDismiss: (id: string) => void
   }, [toast.id, onDismiss]);
 
   const icons = {
-    success: <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />,
-    error: <AlertCircle className="w-4 h-4 text-red-600 shrink-0" />,
-    info: <Info className="w-4 h-4 text-blue-600 shrink-0" />,
+    success: <CheckCircle2 className="w-7 h-7 text-emerald-600 shrink-0" />,
+    error: <AlertCircle className="w-7 h-7 text-red-600 shrink-0" />,
+    info: <Info className="w-7 h-7 text-blue-600 shrink-0" />,
   };
 
   const borderStyles = {
-    success: 'border-l-4 border-l-emerald-500 border-y-slate-200/90 border-r-slate-200/90',
-    error: 'border-l-4 border-l-red-500 border-y-slate-200/90 border-r-slate-200/90',
-    info: 'border-l-4 border-l-blue-500 border-y-slate-200/90 border-r-slate-200/90',
+    success: 'border-2 border-emerald-500 border-l-8 border-l-emerald-600',
+    error: 'border-2 border-red-500 border-l-8 border-l-red-600',
+    info: 'border-2 border-blue-500 border-l-8 border-l-blue-600',
   };
 
   const badgeBg = {
-    success: 'bg-emerald-50',
-    error: 'bg-red-50',
-    info: 'bg-blue-50',
+    success: 'bg-emerald-100',
+    error: 'bg-red-100',
+    info: 'bg-blue-100',
   };
 
   return (
     <div
       className={clsx(
-        'pointer-events-auto flex items-start gap-2.5 p-3 rounded-xl border bg-white/95 backdrop-blur-md shadow-xl shadow-slate-900/10 transition-all transform animate-in fade-in slide-in-from-top-2 duration-200',
+        'pointer-events-auto flex items-start gap-4 p-5 rounded-2xl bg-white shadow-2xl shadow-slate-900/25 transition-all transform animate-in fade-in zoom-in-95 duration-200',
         borderStyles[toast.type]
       )}
     >
-      <div className={clsx('p-1 rounded-lg shrink-0 mt-0.5', badgeBg[toast.type])}>
+      <div className={clsx('p-2 rounded-xl shrink-0', badgeBg[toast.type])}>
         {icons[toast.type]}
       </div>
       <div className="flex-1 min-w-0 pr-1">
-        <h4 className="text-xs font-bold text-[#172B4D] leading-snug">{toast.title}</h4>
+        <h4 className="text-lg font-black text-[#0F172A] leading-snug">{toast.title}</h4>
         {toast.description && (
-          <p className="text-[11px] text-[#64748B] mt-0.5 leading-snug break-words">
+          <p className="text-sm font-bold text-[#334155] mt-1 leading-snug break-words">
             {toast.description}
           </p>
         )}
@@ -73,10 +73,10 @@ const ToastItem: React.FC<{ toast: ToastMessage; onDismiss: (id: string) => void
       <button
         type="button"
         onClick={() => onDismiss(toast.id)}
-        className="text-[#94A3B8] hover:text-[#172B4D] p-1 rounded-md hover:bg-slate-100 transition-colors cursor-pointer shrink-0"
+        className="text-[#64748B] hover:text-[#0F172A] p-1.5 rounded-lg hover:bg-slate-100 transition-colors cursor-pointer shrink-0"
         title="Dismiss"
       >
-        <X className="w-3.5 h-3.5" />
+        <X className="w-5 h-5" />
       </button>
     </div>
   );
