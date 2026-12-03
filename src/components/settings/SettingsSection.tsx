@@ -4,8 +4,11 @@ import {
   Printer, Receipt, FileText, CheckCircle2, Usb, Scissors, Zap, DollarSign, Info, Monitor,
   Volume2, VolumeX, Bluetooth, ShoppingBag, MessageCircle, Image as ImageIcon,
   ArrowLeft, ChevronRight, Settings, Sparkles, Key, Eye, EyeOff, ExternalLink, Keyboard,
-  ScanBarcode, Barcode, Tag
+  ScanBarcode, Barcode, Tag, Lock
 } from 'lucide-react';
+import { Modal } from '../common/Modal';
+import { PinUnlockModal } from '../common/PinUnlockModal';
+import { hashPassword, constantTimeEqual } from '../../utils/sanitize';
 import { BarcodeGeneratorModal } from '../products/BarcodeGeneratorModal';
 import { useSettingsStore } from '../../store/useSettingsStore';
 import { useProductStore } from '../../store/useProductStore';
@@ -50,6 +53,12 @@ export const SettingsSection: React.FC<SettingsSectionProps> = ({ onToast }) => 
 
   const [activeTab, setActiveTab] = useState<'general' | 'shop' | 'billing' | 'print' | 'hardware' | 'backup' | 'sound' | 'ai' | 'shortcuts' | null>(null);
   const [soundOn, setSoundOn] = useState<boolean>(() => isSoundEnabled());
+  const [isSetPinModalOpen, setIsSetPinModalOpen] = useState(false);
+  const [currentPinInput, setCurrentPinInput] = useState('');
+  const [newPinInput, setNewPinInput] = useState('');
+  const [confirmPinInput, setConfirmPinInput] = useState('');
+  const [pinFormError, setPinFormError] = useState('');
+  const [pendingPinDisable, setPendingPinDisable] = useState(false);
   const [isBarcodeModalOpen, setIsBarcodeModalOpen] = useState(false);
   const [hardwareScanInput, setHardwareScanInput] = useState('');
   const [lastHardwareScan, setLastHardwareScan] = useState<{
@@ -914,6 +923,71 @@ export const SettingsSection: React.FC<SettingsSectionProps> = ({ onToast }) => 
             </div>
 
             <div className="bg-white border border-[#D8E1EC] rounded-xl divide-y divide-[#E2E8F0] shadow-2xs overflow-hidden">
+              {/* PIN Lock Protection Row */}
+              <div className="px-4 py-3.5 flex flex-wrap items-center justify-between gap-4 bg-[#F5F9FF]/70">
+                <div className="min-w-0">
+                  <div className="flex items-center gap-2">
+                    <Lock className="w-4 h-4 text-[#2563EB] shrink-0" />
+                    <span className="text-sm font-extrabold text-[#172B4D]">
+                      PIN Lock (Products, Stock & Settings)
+                    </span>
+                    <span className={`text-[10px] px-2 py-0.5 rounded-full font-bold uppercase ${
+                      billingForm.pinLockEnabled && billingForm.adminPinHash
+                        ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                        : 'bg-slate-100 text-slate-600 border border-slate-200'
+                    }`}>
+                      {billingForm.pinLockEnabled && billingForm.adminPinHash ? 'ON (Locked)' : 'OFF'}
+                    </span>
+                  </div>
+                  <p className="text-xs text-[#64748B] mt-0.5">
+                    Require your admin PIN every time someone opens Products, Stock, or Settings.
+                  </p>
+                </div>
+                <div className="flex items-center gap-2.5 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setCurrentPinInput('');
+                      setNewPinInput('');
+                      setConfirmPinInput('');
+                      setPinFormError('');
+                      setIsSetPinModalOpen(true);
+                    }}
+                    className="px-3 py-1.5 rounded-lg text-xs font-extrabold bg-white border border-[#CBD5E1] text-[#172B4D] hover:bg-slate-50 cursor-pointer"
+                  >
+                    {billingForm.adminPinHash ? 'Change PIN' : 'Set PIN'}
+                  </button>
+                  <label className="relative inline-flex items-center cursor-pointer shrink-0">
+                    <input
+                      type="checkbox"
+                      checked={Boolean(billingForm.pinLockEnabled && billingForm.adminPinHash)}
+                      onChange={(e) => {
+                        const nextChecked = e.target.checked;
+                        if (nextChecked) {
+                          if (!billingForm.adminPinHash) {
+                            setCurrentPinInput('');
+                            setNewPinInput('');
+                            setConfirmPinInput('');
+                            setPinFormError('');
+                            setIsSetPinModalOpen(true);
+                            return;
+                          }
+                          handleToggleBillingSetting('pinLockEnabled', true);
+                        } else {
+                          if (billingForm.adminPinHash) {
+                            setPendingPinDisable(true);
+                          } else {
+                            handleToggleBillingSetting('pinLockEnabled', false);
+                          }
+                        }
+                      }}
+                      className="sr-only peer"
+                    />
+                    <div className="w-11 h-6 bg-gray-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-[#2563EB]"></div>
+                  </label>
+                </div>
+              </div>
+
               {[
                 {
                   key: 'restrictZeroStockBilling' as const,
@@ -3061,6 +3135,131 @@ export const SettingsSection: React.FC<SettingsSectionProps> = ({ onToast }) => 
         products={products}
         shopProfile={shopProfile}
         onToast={onToast}
+      />
+
+      {/* Set / Change Admin PIN Modal */}
+      <Modal
+        isOpen={isSetPinModalOpen}
+        onClose={() => setIsSetPinModalOpen(false)}
+        title={billingForm.adminPinHash ? 'Change Admin PIN' : 'Set Admin PIN'}
+        subtitle="Protects Products, Stock, and Settings every time they are opened"
+        maxWidth="sm"
+      >
+        <form
+          onSubmit={async (e) => {
+            e.preventDefault();
+            setPinFormError('');
+            if (billingForm.adminPinHash) {
+              if (!currentPinInput.trim()) {
+                setPinFormError('Please enter your current PIN.');
+                return;
+              }
+              const currentHash = await hashPassword(currentPinInput.trim());
+              if (!constantTimeEqual(currentHash.toLowerCase(), billingForm.adminPinHash.toLowerCase())) {
+                setPinFormError('Current PIN is incorrect.');
+                return;
+              }
+            }
+            const cleanNew = newPinInput.trim();
+            if (!/^\d{4,6}$/.test(cleanNew)) {
+              setPinFormError('PIN must be 4 to 6 digits (numbers only).');
+              return;
+            }
+            if (cleanNew !== confirmPinInput.trim()) {
+              setPinFormError('New PIN and Confirm PIN do not match.');
+              return;
+            }
+            const newHash = await hashPassword(cleanNew);
+            const updated: BillingSettings = {
+              ...billingForm,
+              adminPinHash: newHash,
+              pinLockEnabled: true
+            };
+            setBillingForm(updated);
+            await saveBillingSettings(updated);
+            setIsSetPinModalOpen(false);
+            onToast('success', 'PIN Saved & Enabled', 'Products, Stock, and Settings are now PIN protected.');
+          }}
+          className="space-y-3.5 font-sans text-[#172B4D]"
+        >
+          {billingForm.adminPinHash && (
+            <div>
+              <label className="block text-xs font-bold uppercase text-[#475569] mb-1">
+                Current PIN
+              </label>
+              <input
+                type="password"
+                inputMode="numeric"
+                autoFocus
+                maxLength={6}
+                value={currentPinInput}
+                onChange={(e) => setCurrentPinInput(e.target.value.replace(/\D/g, ''))}
+                placeholder="••••"
+                className="w-full h-10 px-3 bg-white border border-[#CBD5E1] rounded-lg text-center font-mono font-black tracking-[0.35em] focus:border-[#2563EB] focus:outline-none"
+              />
+            </div>
+          )}
+          <div>
+            <label className="block text-xs font-bold uppercase text-[#475569] mb-1">
+              New PIN (4–6 Digits)
+            </label>
+            <input
+              type="password"
+              inputMode="numeric"
+              autoFocus={!billingForm.adminPinHash}
+              maxLength={6}
+              value={newPinInput}
+              onChange={(e) => setNewPinInput(e.target.value.replace(/\D/g, ''))}
+              placeholder="••••"
+              className="w-full h-10 px-3 bg-white border border-[#CBD5E1] rounded-lg text-center font-mono font-black tracking-[0.35em] focus:border-[#2563EB] focus:outline-none"
+            />
+          </div>
+          <div>
+            <label className="block text-xs font-bold uppercase text-[#475569] mb-1">
+              Confirm New PIN
+            </label>
+            <input
+              type="password"
+              inputMode="numeric"
+              maxLength={6}
+              value={confirmPinInput}
+              onChange={(e) => setConfirmPinInput(e.target.value.replace(/\D/g, ''))}
+              placeholder="••••"
+              className="w-full h-10 px-3 bg-white border border-[#CBD5E1] rounded-lg text-center font-mono font-black tracking-[0.35em] focus:border-[#2563EB] focus:outline-none"
+            />
+          </div>
+          {pinFormError && (
+            <p className="text-xs font-bold text-[#DC2626]">{pinFormError}</p>
+          )}
+          <div className="flex justify-end gap-2 pt-2 border-t border-[#E2E8F0]">
+            <button
+              type="button"
+              onClick={() => setIsSetPinModalOpen(false)}
+              className="px-4 py-2 rounded-lg text-xs font-bold text-[#475569] bg-slate-100 hover:bg-slate-200 cursor-pointer"
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              className="px-4 py-2 rounded-lg text-xs font-extrabold text-white bg-[#2563EB] hover:bg-[#1D4ED8] cursor-pointer"
+            >
+              Save & Enable PIN
+            </button>
+          </div>
+        </form>
+      </Modal>
+
+      {/* Verify Current PIN before Disabling PIN Lock */}
+      <PinUnlockModal
+        isOpen={pendingPinDisable}
+        title="Disable PIN Lock"
+        subtitle="Enter your current PIN to turn off PIN protection"
+        expectedPinHash={billingForm.adminPinHash || ''}
+        onClose={() => setPendingPinDisable(false)}
+        onSuccess={() => {
+          setPendingPinDisable(false);
+          handleToggleBillingSetting('pinLockEnabled', false);
+        }}
       />
     </div>
   );

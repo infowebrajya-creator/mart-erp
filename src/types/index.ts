@@ -219,6 +219,8 @@ export interface BillingSettings {
   quickSearchAdd?: boolean;
   restrictZeroStockBilling?: boolean;
   updateSpFromSalesCart?: boolean;
+  pinLockEnabled?: boolean;
+  adminPinHash?: string;
 }
 
 export interface SupabaseConfig {

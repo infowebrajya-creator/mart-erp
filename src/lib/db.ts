@@ -97,7 +97,9 @@ export const DEFAULT_BILLING_SETTINGS: BillingSettings = {
   whatsappPdfStyle: 'a5',
   quickSearchAdd: true,
   restrictZeroStockBilling: false,
-  updateSpFromSalesCart: false
+  updateSpFromSalesCart: false,
+  pinLockEnabled: false,
+  adminPinHash: ''
 };
 
 export const DEFAULT_SUPABASE_CONFIG: SupabaseConfig = {
