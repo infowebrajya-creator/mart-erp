@@ -31,7 +31,10 @@ export function getSupabaseClient(url?: string, anonKey?: string): SupabaseClien
       const stored = localStorage.getItem('webrajya_supabase_config');
       if (stored) {
         const parsed = JSON.parse(stored);
-        if (parsed?.url && parsed?.anonKey && parsed.url.trim() !== '' && parsed.anonKey.trim() !== '') {
+        if (parsed?.url?.includes('qgkbkkodosgcvqvaouxf.supabase.co')) {
+          // Purge retired project credentials so browser automatically switches to new project
+          localStorage.removeItem('webrajya_supabase_config');
+        } else if (parsed?.url && parsed?.anonKey && parsed.url.trim() !== '' && parsed.anonKey.trim() !== '') {
           targetUrl = targetUrl || parsed.url.trim();
           targetKey = targetKey || parsed.anonKey.trim();
         }
@@ -45,7 +48,13 @@ export function getSupabaseClient(url?: string, anonKey?: string): SupabaseClien
       (typeof process !== 'undefined' && process.env && process.env.NEXT_PUBLIC_SUPABASE_URL) ||
       (typeof import.meta !== 'undefined' && import.meta && import.meta.env && import.meta.env.VITE_SUPABASE_URL);
 
-    const envUrl = (rawEnvUrl && !rawEnvUrl.includes('your-supabase-url') && !rawEnvUrl.includes('example.com') && rawEnvUrl.trim() !== '')
+    const envUrl = (
+      rawEnvUrl &&
+      !rawEnvUrl.includes('your-supabase-url') &&
+      !rawEnvUrl.includes('example.com') &&
+      !rawEnvUrl.includes('qgkbkkodosgcvqvaouxf.supabase.co') &&
+      rawEnvUrl.trim() !== ''
+    )
       ? rawEnvUrl.trim()
       : '';
 
@@ -53,7 +62,12 @@ export function getSupabaseClient(url?: string, anonKey?: string): SupabaseClien
       (typeof process !== 'undefined' && process.env && (process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY)) ||
       (typeof import.meta !== 'undefined' && import.meta && import.meta.env && (import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY || import.meta.env.VITE_SUPABASE_ANON_KEY));
 
-    const envKey = (rawEnvKey && !rawEnvKey.includes('your-supabase-anon-key') && rawEnvKey.trim() !== '')
+    const envKey = (
+      rawEnvKey &&
+      !rawEnvKey.includes('your-supabase-anon-key') &&
+      !rawEnvKey.includes('sb_publishable_5wp7W3kttM0chFtGkVp6bQ_vJl1m7HN') &&
+      rawEnvKey.trim() !== ''
+    )
       ? rawEnvKey.trim()
       : '';
 

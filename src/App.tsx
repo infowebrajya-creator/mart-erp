@@ -18,7 +18,6 @@ import { useSettingsStore } from './store/useSettingsStore';
 import { useChatbotStore } from './store/useChatbotStore';
 import { initializeRealtimeLiveSync, useRealtimeStore } from './lib/realtimeSync';
 import { db } from './lib/db';
-import { getSupabaseClient } from './lib/supabase';
 
 import { LoginPage } from './components/auth/LoginPage';
 
@@ -134,10 +133,13 @@ export function App() {
   const isSyncingRef = useRef(false);
 
   useEffect(() => {
-    // Complete Clean Slate for New Client: Purge any old stock movements (Img 3), old demo products, old invoices, and cart
-    if (typeof window !== 'undefined' && !localStorage.getItem('sukhyamart_clean_client_v1')) {
-      (async () => {
+    let cancelled = false;
+
+    const initializeAppData = async () => {
+      // Clear stale local IndexedDB cache once when switching to the new Supabase project
+      if (typeof window !== 'undefined' && localStorage.getItem('webrajya_supabase_project_ref') !== 'ymzmnfqovoxwydfadmrq') {
         try {
+          localStorage.removeItem('webrajya_supabase_config');
           await db.transaction('rw', [
             db.products, db.invoices, db.drafts, db.stockMovements,
             db.customers, db.suppliers, db.purchaseInvoices, db.keyValueSettings
@@ -151,45 +153,24 @@ export function App() {
             await db.customers.clear();
             await db.keyValueSettings.delete('activeBillingCart');
           });
-
-          // Reset cart in state
           useBillingStore.getState().clearBill();
-
-          // Reset backup date so orange safety banner is dismissed
           localStorage.setItem('webrajya_last_backup_date', new Date().toISOString());
           sessionStorage.setItem('webrajya_backup_banner_dismissed', 'true');
-          localStorage.setItem('sukhyamart_clean_client_v1', 'true');
-
-          // Wipe old records from Supabase Cloud (leaving API keys & store settings intact!)
-          const client = getSupabaseClient();
-          if (client) {
-            try {
-              await client.from('stock_movements').delete().neq('id', 'keep_none');
-              await client.from('invoice_items').delete().neq('id', 'keep_none');
-              await client.from('invoices').delete().neq('id', 'keep_none');
-              await client.from('purchase_invoice_items').delete().neq('id', 'keep_none');
-              await client.from('purchase_invoices').delete().neq('id', 'keep_none');
-              await client.from('products').delete().neq('id', 'keep_none');
-              await client.from('suppliers').delete().neq('id', 'keep_none');
-              await client.from('customers').delete().neq('id', 'cust_default_cash');
-            } catch (_) {}
-          }
-
-          await Promise.allSettled([
-            loadProducts(true),
-            loadCustomers(true),
-            loadInvoices(true)
-          ]);
+          localStorage.setItem('webrajya_supabase_project_ref', 'ymzmnfqovoxwydfadmrq');
         } catch (_) {}
-      })();
-    }
+      }
 
-    // Initial data load on mount
-    loadProducts();
-    loadCustomers();
-    loadInvoices();
-    loadSettings();
-    initializeRealtimeLiveSync();
+      if (cancelled) return;
+
+      // Initial data load from new Supabase Realtime project
+      loadProducts(true);
+      loadCustomers(true);
+      loadInvoices(true);
+      loadSettings();
+      initializeRealtimeLiveSync();
+    };
+
+    initializeAppData();
 
     // Event-driven & adaptive background synchronization with Mutex
     const runSilentSync = async () => {
@@ -225,6 +206,7 @@ export function App() {
     document.addEventListener('visibilitychange', handleVisibilityChange);
 
     return () => {
+      cancelled = true;
       clearInterval(heartbeatInterval);
       window.removeEventListener('online', runSilentSync);
       window.removeEventListener('focus', handleVisibilityChange);
