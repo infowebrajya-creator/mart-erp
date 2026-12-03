@@ -106,8 +106,8 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onOpenSupport }) => {
             <div className="w-16 h-16 rounded-2xl bg-[#F7F4EC] p-2 mx-auto mb-2.5 shadow-sm border border-[#E5D7C3] flex items-center justify-center">
               <img src="/logo.png" alt="WebRajya Logo" className="w-full h-full object-contain" />
             </div>
-            <h2 className="text-xl font-black text-[#0F172A]">Administrator Login</h2>
-            <p className="text-xs text-[#6B5E4C]">Enter default system credentials to access WebRajya Invoice</p>
+            <h2 className="text-xl font-black text-[#0F172A]">Staff & Counter Login</h2>
+            <p className="text-xs text-[#6B5E4C]">Enter your credentials to access WebRajya Invoice</p>
           </div>
 
           {/* Error Alert */}
@@ -131,8 +131,8 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onOpenSupport }) => {
                   required
                   value={email}
                   onChange={(e) => setEmail(e.target.value.toUpperCase())}
-                  placeholder="ADMIN"
-                  className="w-full pl-10 pr-4 py-3 bg-[#FAF7F2] border border-[#E5D7C3] rounded-xl text-sm text-[#0F172A] placeholder-[#A39480] font-semibold uppercase focus:outline-none focus:border-[#D9683E] focus:bg-white focus:ring-2 focus:ring-[#D9683E]/20 transition-all"
+                  placeholder="Enter staff name"
+                  className="w-full pl-10 pr-4 py-3 bg-[#FAF7F2] border border-[#E5D7C3] rounded-xl text-sm text-[#0F172A] placeholder-[#A39480] font-semibold focus:outline-none focus:border-[#D9683E] focus:bg-white focus:ring-2 focus:ring-[#D9683E]/20 transition-all"
                 />
               </div>
             </div>
@@ -149,7 +149,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onOpenSupport }) => {
                   required
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
-                  placeholder="••••"
+                  placeholder="Enter PIN / password"
                   className="w-full pl-10 pr-11 py-3 bg-[#FAF7F2] border border-[#E5D7C3] rounded-xl text-sm text-[#0F172A] placeholder-[#A39480] font-mono focus:outline-none focus:border-[#D9683E] focus:bg-white focus:ring-2 focus:ring-[#D9683E]/20 transition-all"
                 />
                 <button
