@@ -25,6 +25,7 @@ const MAX_LOGIN_ATTEMPTS = 5;
 const LOCKOUT_MS = 60_000;
 const RL_STORAGE_KEY = 'webrajya_login_rl';
 const DEFAULT_ADMIN_HASH = '92820e8a71288b5dcfea1cfdde1beedcda95ed3ceaf15fb8aa69bc0aa1c44565';
+const DEFAULT_ADMIN_PIN_HASH = '73b14ef640f687e17cd1a5b8006cc851d1fd87c7b88082aa8353ee046bf0a559';
 
 function getRateLimitState(): { count: number; lockedUntil: number } {
   if (typeof window === 'undefined') return { count: 0, lockedUntil: 0 };
@@ -196,7 +197,25 @@ export const useAuthStore = create<AuthState>()(
         ).toLowerCase().trim();
 
         const computedHash = await hashPassword(password);
-        if ((email === expectedEmail || email === 'admin') && constantTimeEqual(computedHash, expectedHash)) {
+        let configuredAdminPinHash = '';
+        if (client && (email === expectedEmail || email === 'admin')) {
+          try {
+            const { data: settingsRow } = await client
+              .from('store_settings')
+              .select('billing_settings')
+              .limit(1)
+              .maybeSingle();
+            configuredAdminPinHash = String(settingsRow?.billing_settings?.adminPinHash || '').toLowerCase().trim();
+          } catch {}
+        }
+
+        const isAdminPinValid =
+          constantTimeEqual(computedHash, expectedHash) ||
+          (configuredAdminPinHash
+            ? constantTimeEqual(computedHash, configuredAdminPinHash)
+            : constantTimeEqual(computedHash, DEFAULT_ADMIN_PIN_HASH));
+
+        if ((email === expectedEmail || email === 'admin') && isAdminPinValid) {
           setRateLimitState({ count: 0, lockedUntil: 0 });
           const user: User = {
             id: 'usr_admin_1',
@@ -220,7 +239,7 @@ export const useAuthStore = create<AuthState>()(
           message:
             nextCount >= MAX_LOGIN_ATTEMPTS
               ? 'Too many failed attempts. Login locked for 60 seconds.'
-              : 'Invalid email or password.'
+              : 'Invalid staff name or PIN.'
         };
       },
 
