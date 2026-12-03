@@ -589,19 +589,62 @@ export const useSalesStore = create<SalesState>((set, get) => ({
     if (client) {
       (async () => {
         try {
-          if (touchedCustomerId) {
+          const custToSync = touchedCustomerId
+            ? await db.customers.get(touchedCustomerId).catch(() => null)
+            : null;
+          const customerPayload = custToSync ? toSupabaseCustomerPayload(custToSync) : null;
+
+          await ensureProductsExistInSupabase(client, resultInvoice.items);
+          const { invoiceRow, itemRows } = mapLocalInvoiceToRemote(resultInvoice);
+
+          const stockUpdates: any[] = [];
+          const movementsToInsert: any[] = [];
+          for (const m of localMovements) {
+            const p = await db.products.get(m.productId);
+            if (p) {
+              stockUpdates.push({
+                id: p.id,
+                stock_qty: p.stockQty,
+                updated_at: now.toISOString()
+              });
+              movementsToInsert.push({
+                id: m.id,
+                product_id: m.productId,
+                product_name: m.productName,
+                type: m.type,
+                quantity_change: m.quantityChange,
+                previous_stock: m.previousStock,
+                new_stock: m.newStock,
+                reason: m.reason,
+                reference_id: m.referenceId,
+                created_at: m.createdAt
+              });
+            }
+          }
+
+          // Primary Path: Single-RPC Atomic Checkout (1 API Gateway call instead of 10-30)
+          const { error: rpcErr } = await client.rpc('complete_sale_atomic', {
+            p_invoice: invoiceRow,
+            p_items: itemRows,
+            p_stock_updates: stockUpdates,
+            p_movements: movementsToInsert,
+            p_customer: customerPayload
+          });
+
+          if (!rpcErr) {
+            await db.invoices.update(resultInvoice.id, { synced: true });
+            return;
+          }
+
+          // Graceful Fallback if RPC is not yet deployed in Supabase
+          if (customerPayload) {
             try {
-              const custToSync = await db.customers.get(touchedCustomerId);
-              if (custToSync) {
-                await client.from('customers').upsert([toSupabaseCustomerPayload(custToSync)], { onConflict: 'id' });
-              }
+              await client.from('customers').upsert([customerPayload], { onConflict: 'id' });
             } catch (custErr) {
               console.warn('[useSalesStore] Background customer sync warning:', custErr);
             }
           }
 
-          await ensureProductsExistInSupabase(client, resultInvoice.items);
-          const { invoiceRow, itemRows } = mapLocalInvoiceToRemote(resultInvoice);
           const res = await client.from('invoices').upsert(invoiceRow, { onConflict: 'id' });
           if (!res.error) {
             if (itemRows.length > 0) {
@@ -613,30 +656,12 @@ export const useSalesStore = create<SalesState>((set, get) => ({
             }
             await db.invoices.update(resultInvoice.id, { synced: true });
 
-            // Push live stock deduction to Supabase so other connected devices update in real-time
-            const movementsToInsert: any[] = [];
-            for (const m of localMovements) {
-              const p = await db.products.get(m.productId);
-              if (p) {
-                await client.from('products').update({
-                  stock_qty: p.stockQty,
-                  stock_quantity: p.stockQty,
-                  updated_at: now.toISOString()
-                }).eq('id', p.id);
-
-                movementsToInsert.push({
-                  id: m.id, // Re-use the EXACT same ID so Supabase and Dexie match
-                  product_id: m.productId,
-                  product_name: m.productName,
-                  type: m.type,
-                  quantity_change: m.quantityChange,
-                  previous_stock: m.previousStock,
-                  new_stock: m.newStock,
-                  reason: m.reason,
-                  reference_id: m.referenceId,
-                  created_at: m.createdAt
-                });
-              }
+            for (const st of stockUpdates) {
+              await client.from('products').update({
+                stock_qty: st.stock_qty,
+                stock_quantity: st.stock_qty,
+                updated_at: st.updated_at
+              }).eq('id', st.id);
             }
             if (movementsToInsert.length > 0) {
               await client.from('stock_movements').upsert(movementsToInsert, { onConflict: 'id' });

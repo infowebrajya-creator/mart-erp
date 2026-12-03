@@ -19,6 +19,7 @@ import { useBillingStore } from './store/useBillingStore';
 import { useSettingsStore } from './store/useSettingsStore';
 import { useChatbotStore } from './store/useChatbotStore';
 import { initializeRealtimeLiveSync, useRealtimeStore } from './lib/realtimeSync';
+import { getSupabaseClient } from './lib/supabase';
 import { db } from './lib/db';
 
 import { LoginPage } from './components/auth/LoginPage';
@@ -203,6 +204,24 @@ export function App() {
       loadInvoices(true);
       loadSettings();
       initializeRealtimeLiveSync();
+
+      // Phase 4: Weekly automatic storage retention (prunes >45d audit_logs, >90d drafts, >180d stock_movements)
+      try {
+        const lastPrune = Number(localStorage.getItem('webrajya_last_db_prune') || 0);
+        const SEVEN_DAYS_MS = 7 * 24 * 60 * 60 * 1000;
+        if (Date.now() - lastPrune > SEVEN_DAYS_MS) {
+          const sb = getSupabaseClient();
+          if (sb) {
+            Promise.resolve(sb.rpc('prune_old_records'))
+              .then(({ error }) => {
+                if (!error) {
+                  localStorage.setItem('webrajya_last_db_prune', String(Date.now()));
+                }
+              })
+              .catch(() => {});
+          }
+        }
+      } catch (_) {}
     };
 
     initializeAppData();
