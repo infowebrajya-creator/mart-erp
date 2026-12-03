@@ -2,7 +2,7 @@ import React, { useState, useRef, useEffect, useMemo, Suspense, lazy } from 'rea
 import { 
   Search, Plus, Trash2, ShoppingBag, User, Phone, FileText, StickyNote,
   Save, AlertTriangle, Wifi, WifiOff, CheckCircle2, Printer, Download,
-  IndianRupee, QrCode, Keyboard, X
+  IndianRupee, QrCode, Keyboard, X, RotateCcw
 } from 'lucide-react';
 import { WINDOWS_EXE_URL } from '../../utils/constants';
 import { useBillingStore } from '../../store/useBillingStore';
@@ -45,11 +45,11 @@ export const BillingSection: React.FC<BillingSectionProps> = ({ onToast, onOpenA
     addItemByProduct, updateItemQty, updateItemFreeQty, updateItemRate, updateItemRemark,
     updateItemSchemeDiscount, updateItemAddlDiscount, removeItem, clearBill,
     restoreActiveCartFromIndexedDB,
-    carts, activeCartId, switchCart, addNewCart, closeCart
+    isReturnMode, carts, activeCartId, switchCart, addNewCart, closeCart
   } = useBillingStore();
 
-  const { products, isLoading: isCatalogLoading, loadProducts, updateProduct } = useProductStore();
-  const { customers, findOrCreateCustomer } = useCustomerStore();
+  const { products, isLoading: isCatalogLoading, loadProducts, updateProduct, adjustStock } = useProductStore();
+  const { customers, findOrCreateCustomer, updateCustomer } = useCustomerStore();
   const { createCompletedInvoice } = useSalesStore();
   const { shopProfile, printSettings, billingSettings } = useSettingsStore();
   const currentUser = useAuthStore((state) => state.user);
@@ -88,6 +88,7 @@ export const BillingSection: React.FC<BillingSectionProps> = ({ onToast, onOpenA
   const [onlineTenderedInput, setOnlineTenderedInput] = useState<string>('');
   const [keepChangeInWallet, setKeepChangeInWallet] = useState<boolean>(false);
   const [autoApplyWallet, setAutoApplyWallet] = useState<boolean>(true);
+  const [returnRefundMode, setReturnRefundMode] = useState<'cash' | 'wallet'>('cash');
   const [isHoldDraftsOpen, setIsHoldDraftsOpen] = useState(false);
   const [isQuickPayOpen, setIsQuickPayOpen] = useState(false);
   const [isNewBillModalOpen, setIsNewBillModalOpen] = useState(false);
@@ -655,11 +656,68 @@ export const BillingSection: React.FC<BillingSectionProps> = ({ onToast, onOpenA
     return true;
   };
 
+  const handleProcessReturnCart = async (): Promise<boolean> => {
+    if (returnRefundMode === 'wallet') {
+      const cleanName = customerName.trim();
+      const cleanMobileDigits = customerMobile.replace(/\D/g, '');
+      if (cleanName.length < 2 || cleanName.toLowerCase() === 'cash customer' || cleanMobileDigits.length < 10) {
+        playError();
+        onToast('error', 'Invalid Customer Data', 'Please enter Customer Name and 10-digit Mobile to add refund to Khata Wallet.');
+        return false;
+      }
+    }
+
+    setIsSubmitting(true);
+    try {
+      for (const item of items) {
+        if (!item.id.startsWith('custom_item_') && item.productId) {
+          const restoreQty = item.qty + (item.freeQty || 0);
+          await adjustStock(item.productId, restoreQty, 'Customer Return (Return Cart)');
+        }
+      }
+
+      if (returnRefundMode === 'wallet' && totals.netPayable > 0) {
+        const cust = await findOrCreateCustomer(customerName.trim(), customerMobile.trim(), customerGstin.trim() || undefined, customerAddress.trim() || undefined);
+        if (cust) {
+          await updateCustomer(cust.id, {
+            walletBalance: Number(((cust.walletBalance || 0) + totals.netPayable).toFixed(2))
+          });
+        }
+      }
+
+      const itemCount = items.length;
+      const refundAmt = totals.netPayable;
+      clearBill();
+      setCashTenderedInput('');
+      setOnlineTenderedInput('');
+      playCashChime();
+      onToast(
+        'success',
+        'Return Completed!',
+        returnRefundMode === 'wallet'
+          ? `Restored stock for ${itemCount} item(s) • Added ₹${refundAmt.toFixed(2)} to Khata Wallet.`
+          : `Restored stock for ${itemCount} item(s) • Cash Refund: ₹${refundAmt.toFixed(2)}`
+      );
+      setTimeout(() => barcodeInputRef.current?.focus(), 150);
+      return true;
+    } catch (err: any) {
+      playError();
+      onToast('error', 'Return Failed', err?.message || 'Could not process return.');
+      return false;
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
   const handleConfirmSaveBill = async (receivedAmount: number, shouldPrint: boolean, upiRef?: string) => {
     if (isSubmitting) return;
     if (items.length === 0) {
       onToast('error', 'Empty Bill', 'Cannot save bill without items.');
       return;
+    }
+    if (isReturnMode) {
+      await handleProcessReturnCart();
+      return null;
     }
     const resolved = resolveInlinePayment();
     if (!validateCustomerForKhataOrWallet(resolved.mode)) return;
@@ -746,6 +804,10 @@ export const BillingSection: React.FC<BillingSectionProps> = ({ onToast, onOpenA
     if (items.length === 0) {
       onToast('error', 'Empty Bill', 'Cannot save bill without items.');
       return;
+    }
+    if (isReturnMode) {
+      await handleProcessReturnCart();
+      return null;
     }
     const resolved = resolveInlinePayment();
     if (!validateCustomerForKhataOrWallet(resolved.mode)) return;
@@ -1067,26 +1129,37 @@ export const BillingSection: React.FC<BillingSectionProps> = ({ onToast, onOpenA
           const isActive = cart.id === activeCartId;
           const count = isActive ? items.length : cart.items.length;
           const displayCustomer = isActive ? customerName : cart.customerName;
+          const isRet = Boolean(cart.isReturn);
           return (
             <div
               key={cart.id}
               onClick={() => switchCart(cart.id)}
               className={`group flex items-center gap-2.5 px-5 py-2.5 rounded-t-xl border-2 text-sm font-black cursor-pointer transition-all shrink-0 select-none ${
                 isActive
-                  ? 'bg-amber-100 text-[#92400E] border-amber-400 shadow-sm'
+                  ? isRet
+                    ? 'bg-rose-100 text-[#9F1239] border-rose-400 shadow-sm'
+                    : 'bg-amber-100 text-[#92400E] border-amber-400 shadow-sm'
+                  : isRet
+                  ? 'bg-rose-50/70 text-[#BE123C] border-rose-200 hover:bg-rose-100/70'
                   : 'bg-white text-[#1E293B] border-[#CBD5E1] hover:bg-[#F5F9FF] hover:border-[#94A3B8]'
               }`}
             >
-              <ShoppingBag className={`w-4 h-4 ${isActive ? 'text-[#B45309]' : 'text-[#475569]'}`} />
+              {isRet ? (
+                <RotateCcw className={`w-4 h-4 ${isActive ? 'text-[#BE123C]' : 'text-[#E11D48]'}`} />
+              ) : (
+                <ShoppingBag className={`w-4 h-4 ${isActive ? 'text-[#B45309]' : 'text-[#475569]'}`} />
+              )}
               <span>{displayCustomer ? `${cart.label} (${displayCustomer})` : cart.label}</span>
               {count > 0 && (
                 <span className={`px-2 py-0.5 rounded-full text-xs font-mono font-black ${
-                  isActive ? 'bg-[#B45309] text-white' : 'bg-[#2563EB] text-white'
+                  isActive
+                    ? isRet ? 'bg-[#BE123C] text-white' : 'bg-[#B45309] text-white'
+                    : 'bg-[#2563EB] text-white'
                 }`}>
                   {count}
                 </span>
               )}
-              {carts.length > 1 && (
+              {carts.length > 1 && !isRet && (
                 <button
                   type="button"
                   onClick={(e) => {
@@ -1920,13 +1993,23 @@ export const BillingSection: React.FC<BillingSectionProps> = ({ onToast, onOpenA
               </div>
             )}
 
-            {/* Grand Net Payable Highlight */}
-            <div className="p-4 bg-[#DBEAFE] border-2 border-[#93C5FD] rounded-xl text-center my-3 shadow-xs">
-              <span className="text-xs font-black uppercase text-[#123B70] tracking-wider">
-                {walletAppliedAmount > 0 ? 'Net Payable (After Wallet)' : 'Net Payable Grand Total'}
+            {/* Grand Net Payable / Return Refund Highlight */}
+            <div className={`p-4 border-2 rounded-xl text-center my-3 shadow-xs ${
+              isReturnMode ? 'bg-rose-50 border-rose-300' : 'bg-[#DBEAFE] border-[#93C5FD]'
+            }`}>
+              <span className={`text-xs font-black uppercase tracking-wider ${
+                isReturnMode ? 'text-[#9F1239]' : 'text-[#123B70]'
+              }`}>
+                {isReturnMode
+                  ? 'Total Return Refund'
+                  : walletAppliedAmount > 0
+                  ? 'Net Payable (After Wallet)'
+                  : 'Net Payable Grand Total'}
               </span>
-              <div className="text-3xl lg:text-4xl font-black text-[#123B70] font-mono mt-1 tracking-tight">
-                {formatCurrency(finalPayableAfterWallet)}
+              <div className={`text-3xl lg:text-4xl font-black font-mono mt-1 tracking-tight ${
+                isReturnMode ? 'text-[#BE123C]' : 'text-[#123B70]'
+              }`}>
+                {formatCurrency(isReturnMode ? totals.netPayable : finalPayableAfterWallet)}
               </div>
             </div>
 
@@ -1943,7 +2026,46 @@ export const BillingSection: React.FC<BillingSectionProps> = ({ onToast, onOpenA
 
           {/* Action Buttons */}
           <div className="space-y-2.5 pt-3 border-t border-[#D8E1EC]">
-
+            {isReturnMode ? (
+              <div className="p-3 bg-rose-50 border border-rose-200 rounded-xl space-y-2.5">
+                <div className="text-[11px] font-extrabold text-[#9F1239] uppercase tracking-wider">
+                  Return Settlement Mode
+                </div>
+                <div className="grid grid-cols-2 gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setReturnRefundMode('cash')}
+                    className={`py-2 rounded-lg text-xs font-black border-2 cursor-pointer transition-all ${
+                      returnRefundMode === 'cash'
+                        ? 'bg-[#BE123C] text-white border-[#BE123C]'
+                        : 'bg-white text-[#9F1239] border-rose-300 hover:bg-rose-100/50'
+                    }`}
+                  >
+                    Cash Refund
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setReturnRefundMode('wallet')}
+                    className={`py-2 rounded-lg text-xs font-black border-2 cursor-pointer transition-all ${
+                      returnRefundMode === 'wallet'
+                        ? 'bg-[#2563EB] text-white border-[#2563EB]'
+                        : 'bg-white text-[#1D4ED8] border-blue-300 hover:bg-blue-50'
+                    }`}
+                  >
+                    Add to Khata Wallet
+                  </button>
+                </div>
+                <button
+                  type="button"
+                  onClick={handleOnlySaveBill}
+                  disabled={items.length === 0 || isSubmitting}
+                  className="w-full py-3.5 bg-[#BE123C] hover:bg-[#9F1239] active:scale-[0.99] disabled:opacity-50 text-white rounded-xl text-sm font-black flex items-center justify-center gap-2 transition-all shadow-md cursor-pointer"
+                >
+                  <RotateCcw className="w-4 h-4" /> Complete Return & Restore Stock [F7]
+                </button>
+              </div>
+            ) : (
+            <>
             {/* ── EDITABLE CASH + ONLINE PAYMENT BOX (WITH AUTO CHANGE & CREDIT) ── */}
             <div className="p-3 bg-[#F8FAFC] border border-[#CBD5E1] rounded-xl space-y-2">
               <div className="flex items-center justify-between text-[11px] font-extrabold text-[#172B4D] uppercase tracking-wider">
@@ -2094,6 +2216,8 @@ export const BillingSection: React.FC<BillingSectionProps> = ({ onToast, onOpenA
             >
               <Save className="w-3.5 h-3.5 text-[#B45309]" /> Hold Draft [F10]
             </button>
+            </>
+            )}
           </div>
         </div>
       </div>

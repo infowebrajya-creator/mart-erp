@@ -6,6 +6,7 @@ import { db } from '../lib/db';
 export interface BillingCartSlot {
   id: string;
   label: string;
+  isReturn?: boolean;
   customerName: string;
   customerMobile: string;
   customerGstin: string;
@@ -39,6 +40,7 @@ interface BillingState {
   idempotencyKey: string;
   restrictZeroStockBilling: boolean;
   defaultInvoiceType: InvoiceType;
+  isReturnMode: boolean;
   carts: BillingCartSlot[];
   activeCartId: string;
 
@@ -81,9 +83,10 @@ interface BillingState {
 }
 
 const generateIdemKey = () => 'idem_' + Date.now() + '_' + Math.random().toString(36).substring(2, 6);
-const createEmptyCartSlot = (id: string, label: string, defaultInvoiceType: InvoiceType = 'simple'): BillingCartSlot => ({
+const createEmptyCartSlot = (id: string, label: string, defaultInvoiceType: InvoiceType = 'simple', isReturn = false): BillingCartSlot => ({
   id,
   label,
+  isReturn,
   customerName: '',
   customerMobile: '',
   customerGstin: '',
@@ -103,7 +106,8 @@ const createEmptyCartSlot = (id: string, label: string, defaultInvoiceType: Invo
 const INITIAL_CARTS: BillingCartSlot[] = [
   createEmptyCartSlot('cart_1', 'Billing Cart 1', 'simple'),
   createEmptyCartSlot('cart_2', 'Billing Cart 2', 'simple'),
-  createEmptyCartSlot('cart_3', 'Billing Cart 3', 'simple')
+  createEmptyCartSlot('cart_3', 'Billing Cart 3', 'simple'),
+  createEmptyCartSlot('return_cart', 'Return Cart', 'simple', true)
 ];
 let persistCartTimer: any = null;
 
@@ -124,6 +128,7 @@ export const useBillingStore = create<BillingState>((set, get) => ({
   idempotencyKey: generateIdemKey(),
   restrictZeroStockBilling: false,
   defaultInvoiceType: 'simple',
+  isReturnMode: false,
   carts: INITIAL_CARTS,
   activeCartId: 'cart_1',
   drafts: [],
@@ -159,6 +164,7 @@ export const useBillingStore = create<BillingState>((set, get) => ({
     set({
       carts: updatedCarts,
       activeCartId: target.id,
+      isReturnMode: Boolean(target.isReturn),
       customerName: target.customerName,
       customerMobile: target.customerMobile,
       customerGstin: target.customerGstin,
@@ -208,6 +214,7 @@ export const useBillingStore = create<BillingState>((set, get) => ({
     set({
       carts: [...updatedCarts, newSlot],
       activeCartId: newId,
+      isReturnMode: false,
       customerName: '',
       customerMobile: '',
       customerGstin: '',
@@ -238,6 +245,7 @@ export const useBillingStore = create<BillingState>((set, get) => ({
       set({
         carts: remaining,
         activeCartId: nextActive.id,
+        isReturnMode: Boolean(nextActive.isReturn),
         customerName: nextActive.customerName,
         customerMobile: nextActive.customerMobile,
         customerGstin: nextActive.customerGstin,
@@ -318,10 +326,10 @@ export const useBillingStore = create<BillingState>((set, get) => ({
   },
 
   addItemByProduct: (product, qty = 1, schemeDiscPct = 0, addlDiscPct = 0, freeQty = 0, remark = '', serialNumber = '') => {
-    const { items, isInterstate, restrictZeroStockBilling } = get();
+    const { items, isInterstate, restrictZeroStockBilling, isReturnMode } = get();
     const existingIndex = items.findIndex(i => i.productId === product.id);
 
-    if (restrictZeroStockBilling) {
+    if (restrictZeroStockBilling && !isReturnMode) {
       if (product.stockQty <= 0) {
         return {
           added: false,
@@ -451,8 +459,8 @@ export const useBillingStore = create<BillingState>((set, get) => ({
       get().removeItem(itemId);
       return true;
     }
-    const { items, isInterstate, restrictZeroStockBilling } = get();
-    if (restrictZeroStockBilling) {
+    const { items, isInterstate, restrictZeroStockBilling, isReturnMode } = get();
+    if (restrictZeroStockBilling && !isReturnMode) {
       const target = items.find(item => item.id === itemId);
       if (target && !target.id.startsWith('custom_item_') && (qty + (target.freeQty || 0)) > target.availableStock) {
         return false;
@@ -471,9 +479,9 @@ export const useBillingStore = create<BillingState>((set, get) => ({
   },
 
   updateItemFreeQty: (itemId, freeQty) => {
-    const { items, restrictZeroStockBilling } = get();
+    const { items, restrictZeroStockBilling, isReturnMode } = get();
     const cleanFreeQty = Math.max(0, freeQty);
-    if (restrictZeroStockBilling) {
+    if (restrictZeroStockBilling && !isReturnMode) {
       const target = items.find(item => item.id === itemId);
       if (target && !target.id.startsWith('custom_item_') && (target.qty + cleanFreeQty) > target.availableStock) {
         return false;
@@ -540,7 +548,7 @@ export const useBillingStore = create<BillingState>((set, get) => ({
     const defaultType = state.defaultInvoiceType || 'simple';
     const freshKey = generateIdemKey();
     const updatedCarts = state.carts.map((c) =>
-      c.id === state.activeCartId ? createEmptyCartSlot(c.id, c.label, defaultType) : c
+      c.id === state.activeCartId ? createEmptyCartSlot(c.id, c.label, defaultType, Boolean(c.isReturn)) : c
     );
     set({
       carts: updatedCarts,
