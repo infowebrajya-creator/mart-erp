@@ -87,7 +87,7 @@ export const DEFAULT_PRINT_SETTINGS: PrintSettings = {
 };
 
 export const DEFAULT_BILLING_SETTINGS: BillingSettings = {
-  defaultInvoiceType: 'gst',
+  defaultInvoiceType: 'simple',
   showAdvancedModes: false,
   enableBos: false,
   enableChallan: false,
@@ -99,7 +99,8 @@ export const DEFAULT_BILLING_SETTINGS: BillingSettings = {
   restrictZeroStockBilling: false,
   updateSpFromSalesCart: false,
   pinLockEnabled: false,
-  adminPinHash: ''
+  adminPinHash: '',
+  showQuickSettleButton: false
 };
 
 export const DEFAULT_SUPABASE_CONFIG: SupabaseConfig = {

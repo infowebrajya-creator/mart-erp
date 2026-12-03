@@ -1732,14 +1732,16 @@ export const BillingSection: React.FC<BillingSectionProps> = ({ onToast, onOpenA
               <Printer className="w-5 h-5" /> Save & Print {paperFormatLabel} [F9]
             </button>
 
-            <button
-              type="button"
-              onClick={() => setIsQuickPayOpen(true)}
-              disabled={items.length === 0 || isSubmitting}
-              className="w-full py-2.5 bg-[#2563EB] hover:bg-[#1D4ED8] active:scale-[0.99] disabled:opacity-50 text-white rounded-xl text-xs sm:text-sm font-black flex items-center justify-center gap-2 transition-all shadow-sm cursor-pointer hover:shadow-md"
-            >
-              <CheckCircle2 className="w-4 h-4" /> Quick Settle [F8]
-            </button>
+            {billingSettings?.showQuickSettleButton === true && (
+              <button
+                type="button"
+                onClick={() => setIsQuickPayOpen(true)}
+                disabled={items.length === 0 || isSubmitting}
+                className="w-full py-2.5 bg-[#2563EB] hover:bg-[#1D4ED8] active:scale-[0.99] disabled:opacity-50 text-white rounded-xl text-xs sm:text-sm font-black flex items-center justify-center gap-2 transition-all shadow-sm cursor-pointer hover:shadow-md"
+              >
+                <CheckCircle2 className="w-4 h-4" /> Quick Settle [F8]
+              </button>
+            )}
 
             <button
               type="button"

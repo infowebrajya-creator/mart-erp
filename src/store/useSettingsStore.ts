@@ -61,9 +61,11 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
         supabaseConfig: supaRec ? supaRec.value : DEFAULT_SUPABASE_CONFIG,
         isLoading: false
       });
-      useBillingStore.setState({
-        restrictZeroStockBilling: currentBilling.restrictZeroStockBilling === true
-      });
+      useBillingStore.setState((prev) => ({
+        restrictZeroStockBilling: currentBilling.restrictZeroStockBilling === true,
+        defaultInvoiceType: currentBilling.defaultInvoiceType || 'simple',
+        invoiceType: prev.items.length === 0 ? (currentBilling.defaultInvoiceType || 'simple') : prev.invoiceType
+      }));
 
       // 3. Non-blocking Cloud Sync: Fetch Shop Profile from Supabase
       const client = getSupabaseClient();
@@ -106,9 +108,11 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
             const remoteBilling: BillingSettings = { ...DEFAULT_BILLING_SETTINGS, ...remoteData.billing_settings };
             await db.keyValueSettings.put({ key: 'billingSettings', value: remoteBilling });
             set({ billingSettings: remoteBilling });
-            useBillingStore.setState({
-              restrictZeroStockBilling: remoteBilling.restrictZeroStockBilling === true
-            });
+            useBillingStore.setState((prev) => ({
+              restrictZeroStockBilling: remoteBilling.restrictZeroStockBilling === true,
+              defaultInvoiceType: remoteBilling.defaultInvoiceType || 'simple',
+              invoiceType: prev.items.length === 0 ? (remoteBilling.defaultInvoiceType || 'simple') : prev.invoiceType
+            }));
           }
         } catch (_) {}
       }
@@ -188,9 +192,11 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
     }
     await db.keyValueSettings.put({ key: 'billingSettings', value: billingSettings });
     set({ billingSettings });
-    useBillingStore.setState({
-      restrictZeroStockBilling: billingSettings.restrictZeroStockBilling === true
-    });
+    useBillingStore.setState((prev) => ({
+      restrictZeroStockBilling: billingSettings.restrictZeroStockBilling === true,
+      defaultInvoiceType: billingSettings.defaultInvoiceType || 'simple',
+      invoiceType: prev.items.length === 0 ? (billingSettings.defaultInvoiceType || 'simple') : prev.invoiceType
+    }));
 
     const client = getSupabaseClient();
     if (client) {

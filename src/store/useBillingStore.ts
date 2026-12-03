@@ -19,6 +19,7 @@ interface BillingState {
   notes: string;
   idempotencyKey: string;
   restrictZeroStockBilling: boolean;
+  defaultInvoiceType: InvoiceType;
 
   // Actions
   setCustomerInfo: (name: string, mobile: string, gstin?: string, address?: string) => void;
@@ -63,7 +64,7 @@ export const useBillingStore = create<BillingState>((set, get) => ({
   customerMobile: '',
   customerGstin: '',
   customerAddress: '',
-  invoiceType: 'gst',
+  invoiceType: 'simple',
   items: [],
   paymentMode: 'cash',
   paidAmount: 0,
@@ -74,6 +75,7 @@ export const useBillingStore = create<BillingState>((set, get) => ({
   notes: '',
   idempotencyKey: generateIdemKey(),
   restrictZeroStockBilling: false,
+  defaultInvoiceType: 'simple',
   drafts: [],
 
   setCustomerInfo: (customerName, customerMobile, customerGstin = '', customerAddress = '') => {
@@ -358,7 +360,7 @@ export const useBillingStore = create<BillingState>((set, get) => ({
       customerMobile: '',
       customerGstin: '',
       customerAddress: '',
-      invoiceType: 'gst',
+      invoiceType: get().defaultInvoiceType || 'simple',
       items: [],
       paymentMode: 'cash',
       paidAmount: 0,
@@ -502,7 +504,7 @@ export const useBillingStore = create<BillingState>((set, get) => ({
           customerMobile: val.customerMobile || '',
           customerGstin: val.customerGstin || '',
           customerAddress: val.customerAddress || '',
-          invoiceType: val.invoiceType || 'gst',
+          invoiceType: val.invoiceType || get().defaultInvoiceType || 'simple',
           items: val.items || [],
           paymentMode: val.paymentMode || 'cash',
           paidAmount: val.paidAmount || 0,

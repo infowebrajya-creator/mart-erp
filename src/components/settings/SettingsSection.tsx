@@ -1024,6 +1024,14 @@ export const SettingsSection: React.FC<SettingsSectionProps> = ({ onToast }) => 
                   offLabel: 'OFF'
                 },
                 {
+                  key: 'showQuickSettleButton' as const,
+                  title: 'Show Quick Settle [F8] Button',
+                  desc: 'Show the Quick Settle [F8] modal button in the billing summary panel.',
+                  checked: billingForm.showQuickSettleButton === true,
+                  onLabel: 'ON',
+                  offLabel: 'OFF'
+                },
+                {
                   key: 'showAdvancedModes' as const,
                   title: 'Show Specialized Document Modes',
                   desc: 'Display Bill of Supply, Delivery Challan, and Estimate tabs on the counter toolbar.',

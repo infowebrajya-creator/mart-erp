@@ -221,6 +221,7 @@ export interface BillingSettings {
   updateSpFromSalesCart?: boolean;
   pinLockEnabled?: boolean;
   adminPinHash?: string;
+  showQuickSettleButton?: boolean;
 }
 
 export type UserRole = 'admin' | 'manager' | 'salesperson' | 'cashier';
