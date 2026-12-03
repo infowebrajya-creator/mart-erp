@@ -223,6 +223,35 @@ export interface BillingSettings {
   adminPinHash?: string;
 }
 
+export type UserRole = 'admin' | 'manager' | 'salesperson' | 'cashier';
+
+export interface RolePermissions {
+  billing: boolean;
+  products: boolean;
+  inventory: boolean;
+  customers: boolean;
+  sales: boolean;
+  settings: boolean;
+  staffAdmin: boolean;
+  canEditPrice: boolean;
+  canGiveDiscount: boolean;
+  canCancelInvoice: boolean;
+  canAdjustStock: boolean;
+  canExportData: boolean;
+}
+
+export interface StaffUser {
+  id: string;
+  name: string;
+  email: string;
+  role: UserRole;
+  roleLabel?: string;
+  permissions: RolePermissions;
+  isActive: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
 export interface SupabaseConfig {
   url: string;
   anonKey: string;

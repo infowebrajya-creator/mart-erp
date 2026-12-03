@@ -10,6 +10,7 @@ import { ToastContainer, ToastMessage } from './components/common/Toast';
 import { PinUnlockModal } from './components/common/PinUnlockModal';
 import { usePwaInstall } from './utils/usePwaInstall';
 import { useAuthStore } from './store/useAuthStore';
+import { ROLE_PERMISSION_PRESETS } from './store/useStaffStore';
 import { useKeyboardShortcuts } from './utils/keyboard';
 import { useProductStore, isDemoStationeryProduct } from './store/useProductStore';
 import { useCustomerStore } from './store/useCustomerStore';
@@ -314,7 +315,8 @@ export function App() {
     }
   });
 
-  const isAdmin = user?.role === 'admin';
+  const isAdmin = user?.role === 'admin' || Boolean(user?.permissions?.settings) || Boolean(user?.permissions?.staffAdmin);
+  const effectivePermissions = user?.permissions || ROLE_PERMISSION_PRESETS[user?.role || 'admin'];
 
   const allNavItems: { id: MainSection; label: string; icon: React.ReactNode; shortcut: string; adminOnly?: boolean }[] = [
     { id: 'billing', label: 'Invoicing', icon: <ShoppingBag className="w-4 h-4 text-white" />, shortcut: 'F2' },
@@ -324,7 +326,7 @@ export function App() {
     { id: 'sales', label: 'Sales History', icon: <Receipt className="w-4 h-4 text-white" />, shortcut: '' },
     { id: 'settings', label: 'Settings', icon: <Settings className="w-4 h-4 text-white" />, shortcut: '', adminOnly: true },
   ];
-  const navItems = allNavItems.filter((item) => !item.adminOnly || isAdmin);
+  const navItems = allNavItems.filter((item) => effectivePermissions[item.id] !== false);
 
   // Render Login Page if user is not authenticated
   if (!isAuthenticated) {

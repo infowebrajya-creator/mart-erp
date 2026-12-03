@@ -2,12 +2,16 @@ import { create } from 'zustand';
 import { persist, createJSONStorage, StateStorage } from 'zustand/middleware';
 import { getSupabaseClient } from '../lib/supabase';
 import { hashPassword, constantTimeEqual, sanitizeText } from '../utils/sanitize';
+import { ROLE_PERMISSION_PRESETS } from './useStaffStore';
+import type { RolePermissions, UserRole } from '../types';
 
 export interface User {
   id: string;
   email: string;
   name: string;
-  role: 'admin' | 'cashier';
+  role: UserRole;
+  roleLabel?: string;
+  permissions?: RolePermissions;
 }
 
 interface AuthState {
@@ -107,19 +111,71 @@ export const useAuthStore = create<AuthState>()(
           };
         }
 
-        // 1. Try Supabase Auth first when available
+        // 1. Check custom Staff / Role users in Supabase staff_users table
         const client = getSupabaseClient();
         if (client) {
+          try {
+            const { data: staffRow } = await client
+              .from('staff_users')
+              .select('id, name, email, password_hash, role, role_label, permissions, is_active')
+              .ilike('email', email)
+              .limit(1)
+              .maybeSingle();
+
+            if (staffRow) {
+              if (staffRow.is_active === false) {
+                return {
+                  success: false,
+                  message: 'This staff account is deactivated. Contact your Administrator.'
+                };
+              }
+              const computedStaffHash = await hashPassword(password);
+              if (constantTimeEqual(computedStaffHash.toLowerCase(), String(staffRow.password_hash || '').toLowerCase())) {
+                setRateLimitState({ count: 0, lockedUntil: 0 });
+                const staffRole = (['admin', 'manager', 'salesperson', 'cashier'].includes(staffRow.role)
+                  ? staffRow.role
+                  : 'salesperson') as UserRole;
+                const staffUser: User = {
+                  id: staffRow.id,
+                  email: staffRow.email,
+                  name: sanitizeText(staffRow.name || 'Staff User', 80),
+                  role: staffRole,
+                  roleLabel: staffRow.role_label || undefined,
+                  permissions: {
+                    ...ROLE_PERMISSION_PRESETS[staffRole],
+                    ...(staffRow.permissions || {})
+                  }
+                };
+                set({ isAuthenticated: true, user: staffUser });
+                return { success: true };
+              }
+              // Password mismatch for known staff user
+              const nextCount = rl.count + 1;
+              setRateLimitState({
+                count: nextCount >= MAX_LOGIN_ATTEMPTS ? 0 : nextCount,
+                lockedUntil: nextCount >= MAX_LOGIN_ATTEMPTS ? now + LOCKOUT_MS : 0
+              });
+              return {
+                success: false,
+                message: 'Invalid email or password.'
+              };
+            }
+          } catch {
+            // Fall through if staff_users table is not yet created
+          }
+
+          // 2. Try Supabase Auth
           try {
             const { data, error } = await client.auth.signInWithPassword({ email, password });
             if (!error && data?.user) {
               setRateLimitState({ count: 0, lockedUntil: 0 });
-              const appRole = data.user.app_metadata?.role === 'cashier' ? 'cashier' : 'admin';
+              const appRole = (data.user.app_metadata?.role === 'cashier' ? 'cashier' : 'admin') as UserRole;
               const user: User = {
                 id: data.user.id,
                 email: data.user.email || email,
                 name: sanitizeText(data.user.user_metadata?.name || 'Store User', 80),
-                role: appRole
+                role: appRole,
+                permissions: ROLE_PERMISSION_PRESETS[appRole]
               };
               set({ isAuthenticated: true, user });
               return { success: true };
@@ -129,7 +185,7 @@ export const useAuthStore = create<AuthState>()(
           }
         }
 
-        // 2. Hashed local verification (no plaintext passwords in bundle)
+        // 3. Hashed local verification (no plaintext passwords in bundle)
         const expectedEmail = (
           (typeof import.meta !== 'undefined' && import.meta.env?.VITE_ADMIN_EMAIL) ||
           'admin@gmail.com'
@@ -146,7 +202,8 @@ export const useAuthStore = create<AuthState>()(
             id: 'usr_admin_1',
             email: expectedEmail,
             name: 'WebRajya Administrator',
-            role: 'admin'
+            role: 'admin',
+            permissions: ROLE_PERMISSION_PRESETS.admin
           };
           set({ isAuthenticated: true, user });
           return { success: true };

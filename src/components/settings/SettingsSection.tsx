@@ -8,6 +8,7 @@ import {
 } from 'lucide-react';
 import { Modal } from '../common/Modal';
 import { PinUnlockModal } from '../common/PinUnlockModal';
+import { StaffRolesPanel } from './StaffRolesPanel';
 import { hashPassword, constantTimeEqual } from '../../utils/sanitize';
 import { BarcodeGeneratorModal } from '../products/BarcodeGeneratorModal';
 import { useSettingsStore } from '../../store/useSettingsStore';
@@ -51,7 +52,7 @@ export const SettingsSection: React.FC<SettingsSectionProps> = ({ onToast }) => 
   const { syncWithSupabase: syncProducts } = useProductStore();
   const { syncInvoicesWithSupabase: syncInvoices } = useSalesStore();
 
-  const [activeTab, setActiveTab] = useState<'general' | 'shop' | 'billing' | 'print' | 'hardware' | 'backup' | 'sound' | 'ai' | 'shortcuts' | null>(null);
+  const [activeTab, setActiveTab] = useState<'general' | 'staff' | 'shop' | 'billing' | 'print' | 'hardware' | 'backup' | 'sound' | 'ai' | 'shortcuts' | null>(null);
   const [soundOn, setSoundOn] = useState<boolean>(() => isSoundEnabled());
   const [isSetPinModalOpen, setIsSetPinModalOpen] = useState(false);
   const [currentPinInput, setCurrentPinInput] = useState('');
@@ -651,6 +652,14 @@ export const SettingsSection: React.FC<SettingsSectionProps> = ({ onToast }) => 
       meta: 'All Toggles'
     },
     {
+      id: 'staff' as const,
+      title: 'Staff & Roles (Admin Panel)',
+      subtitle: 'Add & edit Manager, Salesperson, Cashier roles and control per-user permissions',
+      icon: <ShieldCheck className="w-5 h-5 text-[#7C3AED]" />,
+      iconBg: 'bg-purple-50 text-[#7C3AED] border-purple-200',
+      meta: 'RBAC Admin'
+    },
+    {
       id: 'shop' as const,
       title: 'Shop Profile & Header',
       subtitle: 'Store name, address, GSTIN, phone, bank details & invoice tagline',
@@ -896,6 +905,7 @@ export const SettingsSection: React.FC<SettingsSectionProps> = ({ onToast }) => 
             <div className="flex items-center gap-2">
               <span className="text-xs font-extrabold text-[#172B4D] uppercase tracking-wider flex items-center gap-1.5">
                 {activeTab === 'general' && <><Settings className="w-4 h-4 text-[#2563EB]" /> General Settings</>}
+                {activeTab === 'staff' && <><ShieldCheck className="w-4 h-4 text-[#7C3AED]" /> Staff & Roles (Admin Panel)</>}
                 {activeTab === 'shop' && <><Store className="w-4 h-4 text-[#2563EB]" /> Shop Profile</>}
                 {activeTab === 'billing' && <><Receipt className="w-4 h-4 text-[#16A34A]" /> Invoice & Tax Modes</>}
                 {activeTab === 'print' && <><Printer className="w-4 h-4 text-[#D97706]" /> Print & Paper</>}
@@ -1169,6 +1179,10 @@ export const SettingsSection: React.FC<SettingsSectionProps> = ({ onToast }) => 
               </div>
             </div>
           </div>
+        )}
+
+        {activeTab === 'staff' && (
+          <StaffRolesPanel onToast={onToast} />
         )}
 
         {activeTab === 'shop' && (

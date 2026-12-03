@@ -10,6 +10,7 @@ import { useProductStore } from '../../store/useProductStore';
 import { useSalesStore } from '../../store/useSalesStore';
 import { useSettingsStore } from '../../store/useSettingsStore';
 import { useCustomerStore } from '../../store/useCustomerStore';
+import { useAuthStore } from '../../store/useAuthStore';
 import { calculateInvoiceTotals } from '../../lib/taxCalculator';
 import { ProductPickerModal } from './ProductPickerModal';
 import { QuickAddProductModal } from './QuickAddProductModal';
@@ -49,6 +50,9 @@ export const BillingSection: React.FC<BillingSectionProps> = ({ onToast, onOpenA
   const { customers, findOrCreateCustomer } = useCustomerStore();
   const { createCompletedInvoice } = useSalesStore();
   const { shopProfile, printSettings, billingSettings } = useSettingsStore();
+  const currentUser = useAuthStore((state) => state.user);
+  const canEditPrice = currentUser?.permissions?.canEditPrice !== false;
+  const canGiveDiscount = currentUser?.permissions?.canGiveDiscount !== false;
 
   const paperFormatLabel = printSettings?.paperSize === '80mm' || printSettings?.paperSize === 'Thermal'
     ? '80mm'
@@ -1452,6 +1456,7 @@ export const BillingSection: React.FC<BillingSectionProps> = ({ onToast, onOpenA
                           <input
                             type="number"
                             step="0.01"
+                            disabled={!canEditPrice}
                             value={item.unitRate}
                             onChange={(e) => updateItemRate(item.id, parseFloat(e.target.value) || 0)}
                             onBlur={(e) => void handleSyncProductSp(item.id, item.productId, item.productName, parseFloat(e.target.value) || 0)}
@@ -1460,8 +1465,8 @@ export const BillingSection: React.FC<BillingSectionProps> = ({ onToast, onOpenA
                                 (e.target as HTMLInputElement).blur();
                               }
                             }}
-                            title={billingSettings?.updateSpFromSalesCart ? 'Editing SP will also update master product SP' : 'Selling rate for this bill'}
-                            className="w-24 h-9 px-2 py-1 bg-white border-2 border-[#CBD5E1] rounded-lg text-right text-[#0F172A] text-base font-black font-mono shadow-2xs focus:border-[#2563EB] focus:outline-none"
+                            title={!canEditPrice ? 'Price editing disabled for your role' : billingSettings?.updateSpFromSalesCart ? 'Editing SP will also update master product SP' : 'Selling rate for this bill'}
+                            className="w-24 h-9 px-2 py-1 bg-white border-2 border-[#CBD5E1] rounded-lg text-right text-[#0F172A] text-base font-black font-mono shadow-2xs focus:border-[#2563EB] focus:outline-none disabled:bg-slate-100 disabled:text-[#64748B] disabled:cursor-not-allowed"
                           />
                         </td>
 
@@ -1474,9 +1479,11 @@ export const BillingSection: React.FC<BillingSectionProps> = ({ onToast, onOpenA
                             type="number"
                             min={0}
                             max={100}
+                            disabled={!canGiveDiscount}
                             value={item.addlDiscountPct}
                             onChange={(e) => updateItemAddlDiscount(item.id, parseFloat(e.target.value) || 0)}
-                            className="w-14 h-9 px-1 py-1 bg-white border-2 border-[#CBD5E1] rounded-lg text-center text-[#B45309] text-sm font-black font-mono shadow-2xs focus:border-[#2563EB] focus:ring-2 focus:ring-[#2563EB]/20 focus:outline-none"
+                            title={!canGiveDiscount ? 'Discount editing disabled for your role' : 'Additional discount %'}
+                            className="w-14 h-9 px-1 py-1 bg-white border-2 border-[#CBD5E1] rounded-lg text-center text-[#B45309] text-sm font-black font-mono shadow-2xs focus:border-[#2563EB] focus:ring-2 focus:ring-[#2563EB]/20 focus:outline-none disabled:bg-slate-100 disabled:text-[#64748B] disabled:cursor-not-allowed"
                           />
                         </td>
 
