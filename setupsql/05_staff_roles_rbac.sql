@@ -6,7 +6,7 @@
 CREATE TABLE IF NOT EXISTS public.staff_users (
   id TEXT PRIMARY KEY DEFAULT ('usr_' || gen_random_uuid()),
   name TEXT NOT NULL,
-  email TEXT UNIQUE NOT NULL,
+  email TEXT,
   password_hash TEXT NOT NULL,
   role TEXT NOT NULL DEFAULT 'salesperson',
   role_label TEXT,
@@ -16,6 +16,9 @@ CREATE TABLE IF NOT EXISTS public.staff_users (
   updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
+ALTER TABLE public.staff_users ALTER COLUMN email DROP NOT NULL;
+
+CREATE UNIQUE INDEX IF NOT EXISTS idx_staff_users_name_unique ON public.staff_users (LOWER(name));
 CREATE INDEX IF NOT EXISTS idx_staff_users_email ON public.staff_users (LOWER(email));
 CREATE INDEX IF NOT EXISTS idx_staff_users_role ON public.staff_users (role);
 

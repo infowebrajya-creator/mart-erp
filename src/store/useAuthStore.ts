@@ -118,7 +118,7 @@ export const useAuthStore = create<AuthState>()(
             const { data: staffRow } = await client
               .from('staff_users')
               .select('id, name, email, password_hash, role, role_label, permissions, is_active')
-              .ilike('email', email)
+              .or(`name.ilike.${email},email.ilike.${email}`)
               .limit(1)
               .maybeSingle();
 
@@ -137,7 +137,7 @@ export const useAuthStore = create<AuthState>()(
                   : 'salesperson') as UserRole;
                 const staffUser: User = {
                   id: staffRow.id,
-                  email: staffRow.email,
+                  email: staffRow.email || staffRow.name,
                   name: sanitizeText(staffRow.name || 'Staff User', 80),
                   role: staffRole,
                   roleLabel: staffRow.role_label || undefined,
@@ -157,7 +157,7 @@ export const useAuthStore = create<AuthState>()(
               });
               return {
                 success: false,
-                message: 'Invalid email or password.'
+                message: 'Invalid name or PIN.'
               };
             }
           } catch {
@@ -196,7 +196,7 @@ export const useAuthStore = create<AuthState>()(
         ).toLowerCase().trim();
 
         const computedHash = await hashPassword(password);
-        if (email === expectedEmail && constantTimeEqual(computedHash, expectedHash)) {
+        if ((email === expectedEmail || email === 'admin') && constantTimeEqual(computedHash, expectedHash)) {
           setRateLimitState({ count: 0, lockedUntil: 0 });
           const user: User = {
             id: 'usr_admin_1',

@@ -243,7 +243,7 @@ export interface RolePermissions {
 export interface StaffUser {
   id: string;
   name: string;
-  email: string;
+  email?: string;
   role: UserRole;
   roleLabel?: string;
   permissions: RolePermissions;

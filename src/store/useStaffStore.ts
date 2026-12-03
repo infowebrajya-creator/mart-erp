@@ -69,8 +69,7 @@ interface StaffState {
   loadStaff: () => Promise<void>;
   addStaff: (input: {
     name: string;
-    email: string;
-    password: string;
+    pin: string;
     role: UserRole;
     roleLabel?: string;
     permissions: RolePermissions;
@@ -80,8 +79,7 @@ interface StaffState {
     id: string,
     updates: {
       name?: string;
-      email?: string;
-      password?: string;
+      pin?: string;
       role?: UserRole;
       roleLabel?: string;
       permissions?: RolePermissions;
@@ -98,7 +96,7 @@ const mapStaffRow = (row: any): StaffUser => {
   return {
     id: row.id,
     name: row.name,
-    email: row.email,
+    email: row.email || undefined,
     role,
     roleLabel: row.role_label || undefined,
     permissions: {
@@ -141,19 +139,19 @@ export const useStaffStore = create<StaffState>((set, get) => ({
     }
   },
 
-  addStaff: async ({ name, email, password, role, roleLabel, permissions, isActive = true }) => {
+  addStaff: async ({ name, pin, role, roleLabel, permissions, isActive = true }) => {
     const client = requireOnlineSupabase();
     if (!client) throw new Error('Supabase connection required to add staff.');
 
-    const cleanEmail = email.trim().toLowerCase();
-    const passwordHash = await hashPassword(password.trim());
+    const cleanName = name.trim();
+    const passwordHash = await hashPassword(pin.trim());
     const now = new Date().toISOString();
     const id = 'usr_' + Date.now() + '_' + Math.random().toString(36).substring(2, 6);
 
     const payload = {
       id,
-      name: name.trim(),
-      email: cleanEmail,
+      name: cleanName,
+      email: null,
       password_hash: passwordHash,
       role,
       role_label: roleLabel?.trim() || null,
@@ -171,7 +169,7 @@ export const useStaffStore = create<StaffState>((set, get) => ({
 
     if (error) {
       if (error.message?.toLowerCase().includes('duplicate') || error.code === '23505') {
-        throw new Error(`Email "${cleanEmail}" is already registered.`);
+        throw new Error(`Staff name "${cleanName}" is already registered.`);
       }
       throw new Error(error.message);
     }
@@ -189,13 +187,12 @@ export const useStaffStore = create<StaffState>((set, get) => ({
       updated_at: new Date().toISOString()
     };
     if (updates.name !== undefined) payload.name = updates.name.trim();
-    if (updates.email !== undefined) payload.email = updates.email.trim().toLowerCase();
     if (updates.role !== undefined) payload.role = updates.role;
     if (updates.roleLabel !== undefined) payload.role_label = updates.roleLabel.trim() || null;
     if (updates.permissions !== undefined) payload.permissions = updates.permissions;
     if (updates.isActive !== undefined) payload.is_active = updates.isActive;
-    if (updates.password && updates.password.trim()) {
-      payload.password_hash = await hashPassword(updates.password.trim());
+    if (updates.pin && updates.pin.trim()) {
+      payload.password_hash = await hashPassword(updates.pin.trim());
     }
 
     const { data, error } = await client

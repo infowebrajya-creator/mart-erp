@@ -39,8 +39,7 @@ export const StaffRolesPanel: React.FC<StaffRolesPanelProps> = ({ onToast }) => 
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingUser, setEditingUser] = useState<StaffUser | null>(null);
   const [name, setName] = useState('');
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
+  const [pin, setPin] = useState('');
   const [role, setRole] = useState<UserRole>('salesperson');
   const [roleLabel, setRoleLabel] = useState('');
   const [permissions, setPermissions] = useState<RolePermissions>(ROLE_PERMISSION_PRESETS.salesperson);
@@ -54,8 +53,7 @@ export const StaffRolesPanel: React.FC<StaffRolesPanelProps> = ({ onToast }) => 
   const openAddModal = () => {
     setEditingUser(null);
     setName('');
-    setEmail('');
-    setPassword('');
+    setPin('');
     setRole('salesperson');
     setRoleLabel('');
     setPermissions({ ...ROLE_PERMISSION_PRESETS.salesperson });
@@ -66,8 +64,7 @@ export const StaffRolesPanel: React.FC<StaffRolesPanelProps> = ({ onToast }) => 
   const openEditModal = (u: StaffUser) => {
     setEditingUser(u);
     setName(u.name);
-    setEmail(u.email);
-    setPassword('');
+    setPin('');
     setRole(u.role);
     setRoleLabel(u.roleLabel || '');
     setPermissions({ ...ROLE_PERMISSION_PRESETS[u.role], ...u.permissions });
@@ -92,12 +89,12 @@ export const StaffRolesPanel: React.FC<StaffRolesPanelProps> = ({ onToast }) => 
       onToast('error', 'Name Required', 'Please enter staff member name.');
       return;
     }
-    if (!email.trim() || !email.includes('@')) {
-      onToast('error', 'Valid Email Required', 'Please enter a valid login email.');
+    if (!editingUser && !/^\d{4,6}$/.test(pin.trim())) {
+      onToast('error', 'PIN Required', 'PIN must be 4 to 6 digits (numbers only).');
       return;
     }
-    if (!editingUser && password.trim().length < 4) {
-      onToast('error', 'Password Required', 'Password must be at least 4 characters.');
+    if (editingUser && pin.trim() && !/^\d{4,6}$/.test(pin.trim())) {
+      onToast('error', 'Invalid PIN', 'PIN must be 4 to 6 digits (numbers only).');
       return;
     }
 
@@ -106,8 +103,7 @@ export const StaffRolesPanel: React.FC<StaffRolesPanelProps> = ({ onToast }) => 
       if (editingUser) {
         await updateStaff(editingUser.id, {
           name,
-          email,
-          password: password.trim() || undefined,
+          pin: pin.trim() || undefined,
           role,
           roleLabel,
           permissions,
@@ -117,8 +113,7 @@ export const StaffRolesPanel: React.FC<StaffRolesPanelProps> = ({ onToast }) => 
       } else {
         await addStaff({
           name,
-          email,
-          password,
+          pin,
           role,
           roleLabel,
           permissions,
@@ -210,7 +205,6 @@ export const StaffRolesPanel: React.FC<StaffRolesPanelProps> = ({ onToast }) => 
                       </span>
                     )}
                   </div>
-                  <div className="text-xs text-[#64748B] font-mono">{u.email}</div>
                   <div className="text-[11px] text-[#475569]">
                     <span className="font-bold">Access:</span> {enabledPages.length > 0 ? enabledPages.join(' • ') : 'None'}
                   </div>
@@ -262,40 +256,32 @@ export const StaffRolesPanel: React.FC<StaffRolesPanelProps> = ({ onToast }) => 
         <form onSubmit={handleSave} className="space-y-4 font-sans text-[#172B4D]">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
-              <label className="block text-xs font-bold uppercase text-[#475569] mb-1">Full Name *</label>
+              <label className="block text-xs font-bold uppercase text-[#475569] mb-1">Staff Name *</label>
               <input
                 type="text"
                 value={name}
                 onChange={(e) => setName(e.target.value)}
-                placeholder="e.g. Rahul Sharma"
+                placeholder="e.g. Rahul"
                 className="w-full h-10 px-3 bg-white border border-[#CBD5E1] rounded-lg text-sm font-semibold focus:border-[#2563EB] focus:outline-none"
               />
             </div>
             <div>
-              <label className="block text-xs font-bold uppercase text-[#475569] mb-1">Login Email *</label>
+              <label className="block text-xs font-bold uppercase text-[#475569] mb-1">
+                {editingUser ? 'New PIN (Optional)' : 'PIN (4–6 Digits) *'}
+              </label>
               <input
-                type="email"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                placeholder="e.g. rahul@mart.com"
-                className="w-full h-10 px-3 bg-white border border-[#CBD5E1] rounded-lg text-sm font-mono focus:border-[#2563EB] focus:outline-none"
+                type="password"
+                inputMode="numeric"
+                maxLength={6}
+                value={pin}
+                onChange={(e) => setPin(e.target.value.replace(/\D/g, ''))}
+                placeholder={editingUser ? 'Leave blank to keep' : '••••'}
+                className="w-full h-10 px-3 bg-white border border-[#CBD5E1] rounded-lg text-sm font-mono font-bold tracking-[0.25em] focus:border-[#2563EB] focus:outline-none"
               />
             </div>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-            <div>
-              <label className="block text-xs font-bold uppercase text-[#475569] mb-1">
-                {editingUser ? 'New Password (Optional)' : 'Password *'}
-              </label>
-              <input
-                type="password"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                placeholder={editingUser ? 'Leave blank to keep' : 'Min 4 chars'}
-                className="w-full h-10 px-3 bg-white border border-[#CBD5E1] rounded-lg text-sm focus:border-[#2563EB] focus:outline-none"
-              />
-            </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <label className="block text-xs font-bold uppercase text-[#475569] mb-1">Role Preset</label>
               <select

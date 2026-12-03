@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { 
-  KeyRound, Mail, Eye, EyeOff, LogIn, Globe, Package, 
+  KeyRound, User as UserIcon, Eye, EyeOff, LogIn, Globe, Package, 
   Receipt, ShoppingBag, ShieldCheck, Headphones, AlertCircle, ArrowRight, Sparkles, Download
 } from 'lucide-react';
 import { useAuthStore, isMobileAppVersion } from '../../store/useAuthStore';
@@ -122,33 +122,34 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onOpenSupport }) => {
           <form onSubmit={handleSubmit} className="space-y-4">
             <div>
               <label className="block text-xs font-bold text-[#0F172A] mb-1.5 uppercase tracking-wider">
-                Email Address / ID
+                Staff Name
               </label>
               <div className="relative flex items-center">
-                <Mail className="w-4 h-4 absolute left-3.5 text-[#8C7C68] pointer-events-none" />
+                <UserIcon className="w-4 h-4 absolute left-3.5 text-[#8C7C68] pointer-events-none" />
                 <input
-                  type="email"
+                  type="text"
                   required
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
-                  placeholder="admin@gmail.com"
-                  className="w-full pl-10 pr-4 py-3 bg-[#FAF7F2] border border-[#E5D7C3] rounded-xl text-sm text-[#0F172A] placeholder-[#A39480] font-mono focus:outline-none focus:border-[#D9683E] focus:bg-white focus:ring-2 focus:ring-[#D9683E]/20 transition-all"
+                  placeholder="Enter your name (e.g. admin)"
+                  className="w-full pl-10 pr-4 py-3 bg-[#FAF7F2] border border-[#E5D7C3] rounded-xl text-sm text-[#0F172A] placeholder-[#A39480] font-semibold focus:outline-none focus:border-[#D9683E] focus:bg-white focus:ring-2 focus:ring-[#D9683E]/20 transition-all"
                 />
               </div>
             </div>
 
             <div>
               <label className="block text-xs font-bold text-[#0F172A] mb-1.5 uppercase tracking-wider">
-                Password
+                PIN / Password
               </label>
               <div className="relative flex items-center">
                 <KeyRound className="w-4 h-4 absolute left-3.5 text-[#8C7C68] pointer-events-none" />
                 <input
                   type={showPassword ? 'text' : 'password'}
+                  inputMode="numeric"
                   required
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
-                  placeholder="••••••••"
+                  placeholder="••••"
                   className="w-full pl-10 pr-11 py-3 bg-[#FAF7F2] border border-[#E5D7C3] rounded-xl text-sm text-[#0F172A] placeholder-[#A39480] font-mono focus:outline-none focus:border-[#D9683E] focus:bg-white focus:ring-2 focus:ring-[#D9683E]/20 transition-all"
                 />
                 <button
