@@ -142,112 +142,20 @@ export const useProductStore = create<ProductState>((set, get) => ({
     }));
   },
 
-  loadProducts: async (force = false) => {
-    // 1. Instant 0ms Load from Local Dexie Cache (filter out any legacy demo stationery items)
-    let localProducts: Product[] = await db.products.toArray().catch(() => [] as Product[]);
-    const demoItems = localProducts.filter(isDemoStationeryProduct);
-    if (demoItems.length > 0) {
-      await db.products.bulkDelete(demoItems.map(d => d.id)).catch(() => {});
-      localProducts = localProducts.filter(p => !isDemoStationeryProduct(p));
-    }
+  loadProducts: async (_force = false) => {
+    const client = getSupabaseClient();
 
-    // Auto-Heal: Recover legitimate products inwarded from purchase bills if affected by legacy demo filters
-    try {
-      const purchaseInvoices = await db.purchaseInvoices.toArray().catch(() => []);
-      const movements = await db.stockMovements.where('type').equals('purchase').toArray().catch(() => []);
-      if (purchaseInvoices.length > 0 || movements.length > 0) {
-        const prodIdSet = new Set(localProducts.map(p => p.id));
-        const prodNameSet = new Set(localProducts.map(p => p.name.trim().toLowerCase()));
-        let healedAny = false;
-
-        for (const pi of purchaseInvoices) {
-          if (Array.isArray(pi.items)) {
-            for (const item of pi.items) {
-              const nameKey = (item.matchedProductName || item.rawName || '').trim().toLowerCase();
-              if (nameKey && (!item.productId || !prodIdSet.has(item.productId)) && !prodNameSet.has(nameKey)) {
-                const totalQty = Number(item.qty || 0) + Number(item.freeQty || 0);
-                const restoredProd: Product = {
-                  id: item.productId || `prod_heal_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`,
-                  sku: `${nameKey.slice(0, 3).toUpperCase()}-${Date.now().toString().slice(-4)}`,
-                  barcode: '',
-                  name: item.matchedProductName || item.rawName,
-                  category: 'General Supplies',
-                  packInfo: '1 Pcs',
-                  unit: item.unit || 'Pcs',
-                  mrp: item.mrp || (item.purchaseRate ? Math.round(item.purchaseRate * 1.35) : 50),
-                  purchaseRate: item.purchaseRate || 0,
-                  saleRate: item.saleRate || (item.purchaseRate ? Math.round(item.purchaseRate * 1.25) : 45),
-                  hsnCode: item.hsnCode || '4820',
-                  gstRate: (item.gstRate as any) || 12,
-                  taxType: 'inclusive',
-                  stockQty: totalQty,
-                  minStockLevel: 10,
-                  isActive: true,
-                  createdAt: pi.createdAt || new Date().toISOString(),
-                  updatedAt: new Date().toISOString(),
-                  synced: false
-                };
-                await db.products.put(restoredProd);
-                localProducts.push(restoredProd);
-                prodIdSet.add(restoredProd.id);
-                prodNameSet.add(nameKey);
-                healedAny = true;
-              }
-            }
-          }
-        }
-
-        for (const sm of movements) {
-          const nameKey = (sm.productName || '').trim().toLowerCase();
-          if (nameKey && !prodIdSet.has(sm.productId) && !prodNameSet.has(nameKey)) {
-            const restoredProd: Product = {
-              id: sm.productId,
-              sku: `PRD-${Date.now().toString().slice(-4)}`,
-              barcode: '',
-              name: sm.productName,
-              category: 'General Supplies',
-              packInfo: '1 Pcs',
-              unit: 'Pcs',
-              mrp: 50,
-              purchaseRate: 35,
-              saleRate: 45,
-              hsnCode: '4820',
-              gstRate: 12,
-              taxType: 'inclusive',
-              stockQty: sm.newStock || sm.quantityChange || 0,
-              minStockLevel: 10,
-              isActive: true,
-              createdAt: sm.createdAt || new Date().toISOString(),
-              updatedAt: new Date().toISOString(),
-              synced: false
-            };
-            await db.products.put(restoredProd);
-            localProducts.push(restoredProd);
-            prodIdSet.add(restoredProd.id);
-            prodNameSet.add(nameKey);
-            healedAny = true;
-          }
-        }
-
-        if (healedAny) {
-          localProducts = await db.products.toArray().catch(() => []);
-        }
+    // 1. Live Online Mode: Direct Supabase Cloud Single Source of Truth (no stale local cache)
+    if (client) {
+      if (get().products.length === 0) {
+        set({ isLoading: true, error: null });
       }
-    } catch (_) {}
-    if (localProducts.length > 0) {
-      set({ products: localProducts, isLoading: false, error: null });
-    } else {
-      set({ products: [], isLoading: true, error: null });
-    }
-
-    // 2. Direct Supabase Cloud Fetch (100% Online Cloud Single Source of Truth)
-    try {
-      const client = getSupabaseClient();
-      if (client) {
+      try {
         let allData: any[] = [];
         let from = 0;
         const pageSize = 1000;
         let hasMore = true;
+        let fetchError: any = null;
 
         while (hasMore) {
           const { data, error } = await client
@@ -256,7 +164,10 @@ export const useProductStore = create<ProductState>((set, get) => ({
             .order('name')
             .range(from, from + pageSize - 1);
 
-          if (error || !data || data.length === 0) {
+          if (error) {
+            fetchError = error;
+            hasMore = false;
+          } else if (!data || data.length === 0) {
             hasMore = false;
           } else {
             allData = allData.concat(data);
@@ -268,97 +179,49 @@ export const useProductStore = create<ProductState>((set, get) => ({
           }
         }
 
-        if (allData.length > 0) {
-          const mappedProducts: Product[] = allData.map((item: any) => ({
-            id: item.id || item.sku,
-            sku: item.sku || '',
-            barcode: item.barcode || '',
-            name: item.name || item.product_name || '',
-            category: item.category || 'General Supplies',
-            packInfo: item.pack_info || item.pack || '1*1',
-            unit: (item.unit as UnitType) || 'Pcs',
-            mrp: Number(item.mrp ?? item.sale_rate ?? 0),
-            purchaseRate: Number(item.purchase_rate ?? item.purchase_price ?? 0),
-            saleRate: Number(item.sale_rate ?? item.selling_rate ?? 0),
-            hsnCode: item.hsn_code || '4820',
-            gstRate: (Number(item.gst_rate ?? 12) as GstRate),
-            taxType: (item.tax_type as TaxType) || 'inclusive',
-            stockQty: Number(item.stock_qty ?? item.stock_quantity ?? 0),
-            minStockLevel: Number(item.min_stock_level ?? item.low_stock_threshold ?? 5),
-            isActive: item.is_active !== undefined ? Boolean(item.is_active) : true,
-            createdAt: item.created_at || new Date().toISOString(),
-            updatedAt: item.updated_at || new Date().toISOString(),
-            synced: true
-          }));
+        if (!fetchError) {
+          const mappedProducts: Product[] = allData
+            .map((item: any) => ({
+              id: item.id || item.sku,
+              sku: item.sku || '',
+              barcode: item.barcode || '',
+              name: item.name || item.product_name || '',
+              category: item.category || 'General Supplies',
+              packInfo: item.pack_info || item.pack || '1*1',
+              unit: (item.unit as UnitType) || 'Pcs',
+              mrp: Number(item.mrp ?? item.sale_rate ?? 0),
+              purchaseRate: Number(item.purchase_rate ?? item.purchase_price ?? 0),
+              saleRate: Number(item.sale_rate ?? item.selling_rate ?? 0),
+              hsnCode: item.hsn_code || '4820',
+              gstRate: (Number(item.gst_rate ?? 12) as GstRate),
+              taxType: (item.tax_type as TaxType) || 'inclusive',
+              stockQty: Number(item.stock_qty ?? item.stock_quantity ?? 0),
+              minStockLevel: Number(item.min_stock_level ?? item.low_stock_threshold ?? 5),
+              isActive: item.is_active !== undefined ? Boolean(item.is_active) : true,
+              createdAt: item.created_at || new Date().toISOString(),
+              updatedAt: item.updated_at || new Date().toISOString(),
+              synced: true
+            }))
+            .filter((p) => !isDemoStationeryProduct(p));
 
-          // Mirror to local Dexie for test isolation and offline fallback
           await db.products.clear().catch(() => {});
-          await db.products.bulkPut(mappedProducts).catch(() => {});
-
-          set({ products: mappedProducts.filter((p) => !isDemoStationeryProduct(p)), isLoading: false });
-          return;
-        } else {
-          // Cloud catalog is empty (clean slate) - Purge legacy demo stationery products
-          const staleLocal = localProducts.filter((p: Product) => isDemoStationeryProduct(p));
-          if (staleLocal.length > 0) {
-            await db.products.bulkDelete(staleLocal.map((p: Product) => p.id)).catch(() => {});
+          if (mappedProducts.length > 0) {
+            await db.products.bulkPut(mappedProducts).catch(() => {});
           }
-          const remaining = await db.products.toArray().catch(() => []);
-          const realRemaining = remaining.filter((p: Product) => !isDemoStationeryProduct(p));
-          set({ products: realRemaining, isLoading: false });
-
-          // Auto-heal: If local device has real products but cloud catalog is empty (e.g. freshly created DB), push ALL real products to Supabase
-          const toPush = realRemaining;
-          if (toPush.length > 0) {
-            try {
-              const payloads = toPush.map((p) => ({
-                id: p.id,
-                sku: p.sku,
-                barcode: p.barcode || null,
-                name: p.name,
-                category: p.category || 'General Merchandise',
-                pack_info: p.packInfo || '1*1',
-                unit: p.unit || 'Pcs',
-                mrp: Number(p.mrp) || 0,
-                purchase_rate: Number(p.purchaseRate) || 0,
-                purchase_price: Number(p.purchaseRate) || 0,
-                sale_rate: Number(p.saleRate) || 0,
-                selling_rate: Number(p.saleRate) || 0,
-                hsn_code: p.hsnCode || '6205',
-                gst_rate: Number(p.gstRate) || 12,
-                tax_type: p.taxType || 'inclusive',
-                stock_qty: Number(p.stockQty) || 0,
-                stock_quantity: Number(p.stockQty) || 0,
-                min_stock_level: Number(p.minStockLevel) || 5,
-                low_stock_threshold: Number(p.minStockLevel) || 5,
-                is_active: p.isActive !== false,
-                created_at: p.createdAt || new Date().toISOString(),
-                updated_at: p.updatedAt || new Date().toISOString()
-              }));
-              const { error: pushErr } = await client.from('products').upsert(payloads, { onConflict: 'id' });
-              if (!pushErr) {
-                for (const p of toPush) {
-                  await db.products.update(p.id, { synced: true }).catch(() => {});
-                }
-              }
-            } catch (syncErr) {
-              console.warn('[loadProducts] Push error:', syncErr);
-            }
-          }
+          set({ products: mappedProducts, isLoading: false, error: null });
           return;
         }
+      } catch (err) {
+        console.warn('[useProductStore] Supabase fetch error:', err);
       }
-
-      if (localProducts.length === 0) {
-        const freshLocal = await db.products.toArray().catch(() => []);
-        set({ products: freshLocal, isLoading: false });
-      }
-    } catch (err: any) {
-      if (localProducts.length === 0) {
-        const freshLocal = await db.products.toArray().catch(() => []);
-        set({ products: freshLocal, isLoading: false });
-      }
+      set({ isLoading: false });
+      return;
     }
+
+    // 2. Test / Offline Fallback (when Supabase client is disabled in unit tests)
+    let localProducts: Product[] = await db.products.toArray().catch(() => [] as Product[]);
+    localProducts = localProducts.filter((p) => !isDemoStationeryProduct(p));
+    set({ products: localProducts, isLoading: false, error: null });
   },
 
   addProduct: async (prodData) => {

@@ -25,7 +25,7 @@ const DEFAULT_ADMIN_HASH = '92820e8a71288b5dcfea1cfdde1beedcda95ed3ceaf15fb8aa69
 function getRateLimitState(): { count: number; lockedUntil: number } {
   if (typeof window === 'undefined') return { count: 0, lockedUntil: 0 };
   try {
-    const raw = localStorage.getItem(RL_STORAGE_KEY);
+    const raw = sessionStorage.getItem(RL_STORAGE_KEY);
     if (raw) return JSON.parse(raw);
   } catch {}
   return { count: 0, lockedUntil: 0 };
@@ -34,7 +34,7 @@ function getRateLimitState(): { count: number; lockedUntil: number } {
 function setRateLimitState(state: { count: number; lockedUntil: number }) {
   if (typeof window === 'undefined') return;
   try {
-    localStorage.setItem(RL_STORAGE_KEY, JSON.stringify(state));
+    sessionStorage.setItem(RL_STORAGE_KEY, JSON.stringify(state));
   } catch {}
 }
 
@@ -72,36 +72,16 @@ export const isMobileAppVersion = (): boolean => {
 const authStorageAdapter: StateStorage = {
   getItem: (name: string): string | null => {
     if (typeof window === 'undefined') return null;
-
-    // Check localStorage first (active for mobile app, PWA, or remembered desktop)
-    const localVal = localStorage.getItem(name);
-    if (localVal) return localVal;
-
-    // Fallback to sessionStorage for session-only desktop logins
     return sessionStorage.getItem(name);
   },
   setItem: (name: string, value: string): void => {
     if (typeof window === 'undefined') return;
-
-    if (isMobileAppVersion()) {
-      // Mobile app version: 1-time login saved permanently in localStorage
-      localStorage.setItem(name, value);
-      sessionStorage.removeItem(name);
-    } else {
-      const remember = localStorage.getItem('webrajya_remember_device') === 'true';
-      if (remember) {
-        localStorage.setItem(name, value);
-      } else {
-        sessionStorage.setItem(name, value);
-      }
-    }
+    sessionStorage.setItem(name, value);
   },
   removeItem: (name: string): void => {
     if (typeof window === 'undefined') return;
     try {
-      localStorage.removeItem(name);
       sessionStorage.removeItem(name);
-      localStorage.removeItem('webrajya_remember_device');
     } catch (_) {}
   }
 };
@@ -112,7 +92,7 @@ export const useAuthStore = create<AuthState>()(
       isAuthenticated: false,
       user: null,
 
-      login: async (emailInput: string, passwordInput: string, rememberDevice: boolean = true) => {
+      login: async (emailInput: string, passwordInput: string, _rememberDevice: boolean = true) => {
         const email = sanitizeText(emailInput, 120).toLowerCase();
         const password = String(passwordInput ?? '').trim();
 
@@ -125,16 +105,6 @@ export const useAuthStore = create<AuthState>()(
             success: false,
             message: `Too many failed login attempts. Please wait ${secs}s before trying again.`
           };
-        }
-
-        if (typeof window !== 'undefined') {
-          try {
-            if (rememberDevice || isMobileAppVersion()) {
-              localStorage.setItem('webrajya_remember_device', 'true');
-            } else {
-              localStorage.removeItem('webrajya_remember_device');
-            }
-          } catch (_) {}
         }
 
         // 1. Try Supabase Auth first when available
@@ -201,9 +171,7 @@ export const useAuthStore = create<AuthState>()(
         getSupabaseClient()?.auth.signOut().catch(() => {});
         if (typeof window !== 'undefined') {
           try {
-            localStorage.removeItem('webrajya_auth_session');
             sessionStorage.removeItem('webrajya_auth_session');
-            localStorage.removeItem('webrajya_remember_device');
           } catch (_) {}
         }
         set({ isAuthenticated: false, user: null });

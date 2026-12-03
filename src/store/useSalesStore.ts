@@ -290,20 +290,14 @@ export const useSalesStore = create<SalesState>((set, get) => ({
   },
 
   loadInvoices: async (isSilent = false) => {
-    // 1. Instant 0ms Load from Local Dexie Cache First
-    const initialLocal = await db.invoices.orderBy('createdAt').reverse().toArray().catch(() => []);
-    if (initialLocal.length > 0) {
-      set({ invoices: initialLocal, isLoading: false, error: null });
-    } else if (!isSilent) {
-      set({ isLoading: true, error: null });
-    }
+    const client = getSupabaseClient();
 
-    // 2. Cloud Sync & Refresh
-    try {
-      const client = getSupabaseClient();
-
-      if (client) {
-        // Direct Cloud Query for Latest Invoices
+    // 1. Live Online Mode: Direct Supabase Cloud Single Source of Truth
+    if (client) {
+      if (!isSilent && get().invoices.length === 0) {
+        set({ isLoading: true, error: null });
+      }
+      try {
         const { data: remoteInvoices, error: fetchErr } = await client
           .from('invoices')
           .select('*, invoice_items(*)')
@@ -311,95 +305,27 @@ export const useSalesStore = create<SalesState>((set, get) => ({
           .limit(100);
 
         if (!fetchErr && remoteInvoices) {
-          const mapped = remoteInvoices.map(mapRemoteInvoiceToLocal);
-          const remoteIdSet = new Set(mapped.map((i) => i.id));
+          const mapped = remoteInvoices
+            .map(mapRemoteInvoiceToLocal)
+            .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
 
-          // Load local Dexie storage
-          const localInvoices = await db.invoices.toArray().catch(() => []);
-
-          // Purge any local test artifacts or ghost test invoices
-          const isTestInvoice = (i: Invoice) =>
-            i.customerName === 'Buyer 1' ||
-            i.customerName === 'Buyer 2' ||
-            i.customerName === 'Return Customer' ||
-            i.customerName === 'Double Clicker' ||
-            (i.idempotencyKey && (i.idempotencyKey.startsWith('idem_') || i.idempotencyKey.startsWith('test_')));
-
-          const localTestInvs = localInvoices.filter(isTestInvoice);
-          if (localTestInvs.length > 0) {
-            await db.invoices.bulkDelete(localTestInvs.map((t) => t.id)).catch(() => {});
-          }
-
-          // Purge stale ghost/test invoices only when remote actually returned active records
-          const remainingLocal = localInvoices.filter((i) => !isTestInvoice(i));
+          await db.invoices.clear().catch(() => {});
           if (mapped.length > 0) {
-            const staleSynced = remainingLocal.filter((i) => i.synced && !remoteIdSet.has(i.id));
-            if (staleSynced.length > 0) {
-              await db.invoices.bulkDelete(staleSynced.map(s => s.id)).catch(() => {});
-            }
             await db.invoices.bulkPut(mapped).catch(() => {});
-          } else if (remainingLocal.length > 0) {
-            // Cloud has 0 invoices (clean slate DB) - Push all valid local invoices to Supabase
-            for (const un of remainingLocal) {
-              try {
-                await ensureProductsExistInSupabase(client, un.items);
-                const { invoiceRow, itemRows } = mapLocalInvoiceToRemote(un);
-                const { error: upErr } = await client.from('invoices').upsert(invoiceRow, { onConflict: 'id' });
-                if (!upErr) {
-                  if (itemRows.length > 0) {
-                    let { error: itemErr } = await client.from('invoice_items').upsert(itemRows, { onConflict: 'id' });
-                    if (itemErr && (itemErr.message?.includes('remark') || itemErr.code === 'PGRST204')) {
-                      const fallbackRows = itemRows.map(({ remark, ...rest }: any) => rest);
-                      await client.from('invoice_items').upsert(fallbackRows, { onConflict: 'id' });
-                    }
-                  }
-                  await db.invoices.update(un.id, { synced: true }).catch(() => {});
-                }
-              } catch (pushErr) {
-                console.warn('Auto-heal invoice push notice:', pushErr);
-              }
-            }
           }
-
-          // Only keep truly unsynced pending local invoices (created offline, synced !== true)
-          const genuinelyPendingLocal = remainingLocal.filter((i) => !i.synced && !remoteIdSet.has(i.id));
-
-          const combined = [...genuinelyPendingLocal, ...mapped].sort((a, b) =>
-            new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
-          );
-
-          set({ invoices: combined, isLoading: false });
-
-          // Also push any local-only unsynced invoices up to Supabase in background
-          const unsynced = await db.invoices.filter((i) => !i.synced).toArray();
-          for (const un of unsynced) {
-            try {
-              await ensureProductsExistInSupabase(client, un.items);
-              const { invoiceRow, itemRows } = mapLocalInvoiceToRemote(un);
-              const { error: upErr } = await client.from('invoices').upsert(invoiceRow, { onConflict: 'id' });
-              if (!upErr) {
-                if (itemRows.length > 0) {
-                  await client.from('invoice_items').upsert(itemRows, { onConflict: 'id' });
-                }
-                await db.invoices.update(un.id, { synced: true });
-              }
-            } catch (syncErr) {
-              console.warn('Sync push error:', syncErr);
-            }
-          }
-
+          set({ invoices: mapped, isLoading: false, error: null });
           return;
         }
+      } catch (err) {
+        console.warn('[useSalesStore] Supabase fetch error:', err);
       }
-
-      // Offline fallback: load from IndexedDB
-      const localInvoices = await db.invoices.orderBy('createdAt').reverse().toArray();
-      set({ invoices: localInvoices, isLoading: false });
-    } catch (err: any) {
-      if (!isSilent) console.warn('Failed to load invoices from Supabase:', err);
-      const fallbackInvoices = await db.invoices.orderBy('createdAt').reverse().toArray();
-      set({ invoices: fallbackInvoices, isLoading: false });
+      set({ isLoading: false });
+      return;
     }
+
+    // 2. Test / Offline Fallback (when Supabase client is disabled in unit tests)
+    const initialLocal = await db.invoices.orderBy('createdAt').reverse().toArray().catch(() => []);
+    set({ invoices: initialLocal, isLoading: false, error: null });
   },
 
   createCompletedInvoice: async (invoiceData, invoicePrefix = 'INV-') => {

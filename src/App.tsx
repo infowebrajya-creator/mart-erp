@@ -136,10 +136,10 @@ export function App() {
     let cancelled = false;
 
     const initializeAppData = async () => {
-      // Clear stale local IndexedDB cache once when switching to the new Supabase project
-      if (typeof window !== 'undefined' && localStorage.getItem('webrajya_supabase_project_ref') !== 'ymzmnfqovoxwydfadmrq') {
+      // Clear any legacy localStorage / IndexedDB cache in live online mode
+      if (typeof window !== 'undefined') {
         try {
-          localStorage.removeItem('webrajya_supabase_config');
+          localStorage.clear();
           await db.transaction('rw', [
             db.products, db.invoices, db.drafts, db.stockMovements,
             db.customers, db.suppliers, db.purchaseInvoices, db.keyValueSettings
@@ -154,9 +154,6 @@ export function App() {
             await db.keyValueSettings.delete('activeBillingCart');
           });
           useBillingStore.getState().clearBill();
-          localStorage.setItem('webrajya_last_backup_date', new Date().toISOString());
-          sessionStorage.setItem('webrajya_backup_banner_dismissed', 'true');
-          localStorage.setItem('webrajya_supabase_project_ref', 'ymzmnfqovoxwydfadmrq');
         } catch (_) {}
       }
 
@@ -251,15 +248,7 @@ export function App() {
     };
   }, [isToolsMenuOpen]);
 
-  const [showBackupAlert, setShowBackupAlert] = useState<boolean>(() => {
-    if (typeof window === 'undefined') return false;
-    if (sessionStorage.getItem('webrajya_backup_banner_dismissed') === 'true') return false;
-    const lastBackup = localStorage.getItem('webrajya_last_backup_date');
-    if (!lastBackup) return true;
-    const lastTime = new Date(lastBackup).getTime();
-    const diffDays = (Date.now() - lastTime) / (1000 * 60 * 60 * 24);
-    return diffDays >= 7;
-  });
+  const [showBackupAlert, setShowBackupAlert] = useState<boolean>(false);
 
   const addToast = (type: 'success' | 'error' | 'info', title: string, description?: string) => {
     const id = 'toast_' + Date.now() + '_' + Math.random().toString(36).substring(2, 6);

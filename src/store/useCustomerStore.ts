@@ -121,26 +121,13 @@ export const useCustomerStore = create<CustomerState>((set, get) => ({
         set({ customers: localCustomers });
       }
 
-      // 3. Fetch from Supabase PostgreSQL
+      // 3. Fetch from Supabase PostgreSQL (100% Online Single Source of Truth)
       const client = getSupabaseClient();
       if (client) {
-        // Incremental Delta-Sync: Query only modified customers if local cache is warm
-        const lastCustomerSyncKey = 'webrajya_last_customer_sync_time';
-        const lastSync = typeof window !== 'undefined' ? localStorage.getItem(lastCustomerSyncKey) : null;
-
-        let query = client
+        const { data, error } = await client
           .from('customers')
           .select('*')
           .order('credit_balance', { ascending: false });
-
-        if (lastSync && localCustomers.length > 0 && isSilent) {
-          query = query.gt('updated_at', lastSync);
-        }
-
-        const { data, error } = await query;
-        if (typeof window !== 'undefined' && !error) {
-          localStorage.setItem(lastCustomerSyncKey, new Date().toISOString());
-        }
 
         if (error) {
           if (!isSilent) console.warn('[useCustomerStore] Supabase fetch error:', error.message);

@@ -43,7 +43,7 @@ export const usePurchaseStore = create<PurchaseState>((set, get) => ({
   purchaseInvoices: [],
   suppliers: [],
   isLoading: false,
-  geminiApiKey: typeof localStorage !== 'undefined' ? (localStorage.getItem(STORAGE_API_KEY) || ENV_API_KEY) : ENV_API_KEY,
+  geminiApiKey: ENV_API_KEY,
 
   loadPurchases: async () => {
     try {
@@ -64,11 +64,7 @@ export const usePurchaseStore = create<PurchaseState>((set, get) => ({
   },
 
   setGeminiApiKey: (key: string) => {
-    const trimmed = key.trim();
-    if (typeof localStorage !== 'undefined') {
-      localStorage.setItem(STORAGE_API_KEY, trimmed);
-    }
-    set({ geminiApiKey: trimmed });
+    set({ geminiApiKey: key.trim() });
   },
 
   inwardPurchaseInvoice: async ({ supplier, items, billImageUrl }) => {

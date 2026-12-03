@@ -25,24 +25,7 @@ export function getSupabaseClient(url?: string, anonKey?: string): SupabaseClien
   let targetUrl = url?.trim();
   let targetKey = anonKey?.trim();
 
-  // 2. Settings saved in browser localStorage by user in Settings Section
-  if ((!targetUrl || !targetKey) && typeof window !== 'undefined') {
-    try {
-      const stored = localStorage.getItem('webrajya_supabase_config');
-      if (stored) {
-        const parsed = JSON.parse(stored);
-        if (parsed?.url?.includes('qgkbkkodosgcvqvaouxf.supabase.co')) {
-          // Purge retired project credentials so browser automatically switches to new project
-          localStorage.removeItem('webrajya_supabase_config');
-        } else if (parsed?.url && parsed?.anonKey && parsed.url.trim() !== '' && parsed.anonKey.trim() !== '') {
-          targetUrl = targetUrl || parsed.url.trim();
-          targetKey = targetKey || parsed.anonKey.trim();
-        }
-      }
-    } catch (_) {}
-  }
-
-  // 3. Fallback to Vite / Environment Variables (.env)
+  // 2. Fallback to Vite / Environment Variables (.env) — 100% online, no localStorage override
   if (!targetUrl || !targetKey) {
     const rawEnvUrl = 
       (typeof process !== 'undefined' && process.env && process.env.NEXT_PUBLIC_SUPABASE_URL) ||

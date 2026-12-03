@@ -25,53 +25,10 @@ interface SettingsState {
   clearAllDemoData: () => Promise<void>;
 }
 
-const LS_SHOP_KEY = 'webrajya_shop_profile';
-const LS_PRINT_KEY = 'webrajya_print_settings';
-const LS_BILLING_KEY = 'webrajya_billing_settings';
-
-function getInitialShopProfile(): ShopProfile {
-  if (typeof window !== 'undefined') {
-    try {
-      const stored = localStorage.getItem(LS_SHOP_KEY);
-      if (stored) {
-        const parsed = JSON.parse(stored);
-        if (parsed && parsed.shopName) return { ...DEFAULT_SHOP_PROFILE, ...parsed };
-      }
-    } catch (_) {}
-  }
-  return DEFAULT_SHOP_PROFILE;
-}
-
-function getInitialPrintSettings(): PrintSettings {
-  if (typeof window !== 'undefined') {
-    try {
-      const stored = localStorage.getItem(LS_PRINT_KEY);
-      if (stored) {
-        const parsed = JSON.parse(stored);
-        if (parsed) return { ...DEFAULT_PRINT_SETTINGS, ...parsed };
-      }
-    } catch (_) {}
-  }
-  return DEFAULT_PRINT_SETTINGS;
-}
-
-function getInitialBillingSettings(): BillingSettings {
-  if (typeof window !== 'undefined') {
-    try {
-      const stored = localStorage.getItem(LS_BILLING_KEY);
-      if (stored) {
-        const parsed = JSON.parse(stored);
-        if (parsed) return { ...DEFAULT_BILLING_SETTINGS, ...parsed };
-      }
-    } catch (_) {}
-  }
-  return DEFAULT_BILLING_SETTINGS;
-}
-
 export const useSettingsStore = create<SettingsState>((set, get) => ({
-  shopProfile: getInitialShopProfile(),
-  printSettings: getInitialPrintSettings(),
-  billingSettings: getInitialBillingSettings(),
+  shopProfile: DEFAULT_SHOP_PROFILE,
+  printSettings: DEFAULT_PRINT_SETTINGS,
+  billingSettings: DEFAULT_BILLING_SETTINGS,
   supabaseConfig: DEFAULT_SUPABASE_CONFIG,
   isLoading: false,
   isTestingConnection: false,
@@ -79,56 +36,29 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
 
   loadSettings: async () => {
     try {
-      // 1. Instant check from localStorage
-      let localShop: ShopProfile | null = null;
-      let localPrint: PrintSettings | null = null;
-      let localBilling: BillingSettings | null = null;
-      if (typeof window !== 'undefined') {
-        const lsShop = localStorage.getItem(LS_SHOP_KEY);
-        if (lsShop) {
-          try { localShop = JSON.parse(lsShop); } catch (_) {}
-        }
-        const lsPrint = localStorage.getItem(LS_PRINT_KEY);
-        if (lsPrint) {
-          try { localPrint = JSON.parse(lsPrint); } catch (_) {}
-        }
-        const lsBilling = localStorage.getItem(LS_BILLING_KEY);
-        if (lsBilling) {
-          try { localBilling = JSON.parse(lsBilling); } catch (_) {}
-        }
-      }
-
-      // 2. Load from Dexie IndexedDB
+      // Load from Dexie IndexedDB (test fallback)
       const shopRec = await db.keyValueSettings.get('shopProfile');
       const printRec = await db.keyValueSettings.get('printSettings');
       const billingRec = await db.keyValueSettings.get('billingSettings');
       const supaRec = await db.keyValueSettings.get('supabaseConfig');
 
-      let localSupa: SupabaseConfig | null = null;
-      if (typeof window !== 'undefined') {
-        try {
-          const lsSupa = localStorage.getItem('webrajya_supabase_config');
-          if (lsSupa) localSupa = JSON.parse(lsSupa);
-        } catch (_) {}
-      }
-
-      let currentShop = localShop || (shopRec ? shopRec.value : DEFAULT_SHOP_PROFILE);
-      if (!shopRec && !localShop) {
+      let currentShop = shopRec ? shopRec.value : DEFAULT_SHOP_PROFILE;
+      if (!shopRec) {
         currentShop = DEFAULT_SHOP_PROFILE;
         await db.keyValueSettings.put({ key: 'shopProfile', value: DEFAULT_SHOP_PROFILE });
       }
 
-      const currentPrint = localPrint || (printRec ? { ...DEFAULT_PRINT_SETTINGS, ...printRec.value } : DEFAULT_PRINT_SETTINGS);
+      const currentPrint = printRec ? { ...DEFAULT_PRINT_SETTINGS, ...printRec.value } : DEFAULT_PRINT_SETTINGS;
       const currentBilling = {
         ...DEFAULT_BILLING_SETTINGS,
-        ...(localBilling || (billingRec ? billingRec.value : {}))
+        ...(billingRec ? billingRec.value : {})
       };
 
       set({
         shopProfile: currentShop,
         printSettings: currentPrint,
         billingSettings: currentBilling,
-        supabaseConfig: localSupa || (supaRec ? supaRec.value : DEFAULT_SUPABASE_CONFIG),
+        supabaseConfig: supaRec ? supaRec.value : DEFAULT_SUPABASE_CONFIG,
         isLoading: false
       });
 
@@ -160,27 +90,18 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
               termsAndConditions: remoteData.terms_and_conditions || currentShop.termsAndConditions
             };
             await db.keyValueSettings.put({ key: 'shopProfile', value: remoteShop });
-            if (typeof window !== 'undefined') {
-              localStorage.setItem(LS_SHOP_KEY, JSON.stringify(remoteShop));
-            }
             set({ shopProfile: remoteShop });
           }
 
           if (remoteData?.print_settings && Object.keys(remoteData.print_settings).length > 0) {
             const remotePrint: PrintSettings = { ...DEFAULT_PRINT_SETTINGS, ...remoteData.print_settings };
             await db.keyValueSettings.put({ key: 'printSettings', value: remotePrint });
-            if (typeof window !== 'undefined') {
-              localStorage.setItem(LS_PRINT_KEY, JSON.stringify(remotePrint));
-            }
             set({ printSettings: remotePrint });
           }
 
           if (remoteData?.billing_settings && Object.keys(remoteData.billing_settings).length > 0) {
             const remoteBilling: BillingSettings = { ...DEFAULT_BILLING_SETTINGS, ...remoteData.billing_settings };
             await db.keyValueSettings.put({ key: 'billingSettings', value: remoteBilling });
-            if (typeof window !== 'undefined') {
-              localStorage.setItem(LS_BILLING_KEY, JSON.stringify(remoteBilling));
-            }
             set({ billingSettings: remoteBilling });
           }
         } catch (_) {}
@@ -191,10 +112,8 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
   },
 
   saveShopProfile: async (shopProfile) => {
-    // Synchronously update localStorage & broadcast for 0ms cross-tab adoption
     if (typeof window !== 'undefined') {
       try {
-        localStorage.setItem(LS_SHOP_KEY, JSON.stringify(shopProfile));
         window.dispatchEvent(new CustomEvent('webrajya_settings_updated', { detail: shopProfile }));
       } catch (_) {}
     }
@@ -236,11 +155,6 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
   },
 
   savePrintSettings: async (printSettings) => {
-    if (typeof window !== 'undefined') {
-      try {
-        localStorage.setItem(LS_PRINT_KEY, JSON.stringify(printSettings));
-      } catch (_) {}
-    }
     await db.keyValueSettings.put({ key: 'printSettings', value: printSettings });
     set({ printSettings });
 
@@ -263,7 +177,6 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
   saveBillingSettings: async (billingSettings) => {
     if (typeof window !== 'undefined') {
       try {
-        localStorage.setItem(LS_BILLING_KEY, JSON.stringify(billingSettings));
         window.dispatchEvent(new CustomEvent('webrajya_billing_settings_updated', { detail: billingSettings }));
       } catch (_) {}
     }
@@ -287,11 +200,6 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
   },
 
   saveSupabaseConfig: async (supabaseConfig) => {
-    if (typeof window !== 'undefined') {
-      try {
-        localStorage.setItem('webrajya_supabase_config', JSON.stringify(supabaseConfig));
-      } catch (_) {}
-    }
     await db.keyValueSettings.put({ key: 'supabaseConfig', value: supabaseConfig });
     resetSupabaseClient();
     set({ supabaseConfig });
@@ -305,12 +213,6 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
   },
 
   resetToDefaults: async () => {
-    if (typeof window !== 'undefined') {
-      try {
-        localStorage.removeItem('webrajya_supabase_config');
-        localStorage.removeItem(LS_BILLING_KEY);
-      } catch (_) {}
-    }
     await db.keyValueSettings.put({ key: 'shopProfile', value: DEFAULT_SHOP_PROFILE });
     await db.keyValueSettings.put({ key: 'printSettings', value: DEFAULT_PRINT_SETTINGS });
     await db.keyValueSettings.put({ key: 'billingSettings', value: DEFAULT_BILLING_SETTINGS });
@@ -394,8 +296,6 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
 
     if (typeof window !== 'undefined') {
       try {
-        localStorage.removeItem('webrajya_active_cart');
-        localStorage.setItem('webrajya_last_backup_date', new Date().toISOString());
         sessionStorage.setItem('webrajya_backup_banner_dismissed', 'true');
       } catch (_) {}
     }
@@ -420,27 +320,8 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
   }
 }));
 
-// Cross-tab and window event listener for real-time reactive sync
+// Window event listener for in-app reactive settings updates
 if (typeof window !== 'undefined') {
-  window.addEventListener('storage', (e) => {
-    if (e.key === LS_SHOP_KEY && e.newValue) {
-      try {
-        const newProfile = JSON.parse(e.newValue);
-        useSettingsStore.setState({ shopProfile: newProfile });
-      } catch (_) {}
-    } else if (e.key === LS_PRINT_KEY && e.newValue) {
-      try {
-        const newPrint = JSON.parse(e.newValue);
-        useSettingsStore.setState({ printSettings: newPrint });
-      } catch (_) {}
-    } else if (e.key === LS_BILLING_KEY && e.newValue) {
-      try {
-        const newBilling = JSON.parse(e.newValue);
-        useSettingsStore.setState({ billingSettings: newBilling });
-      } catch (_) {}
-    }
-  });
-
   window.addEventListener('webrajya_settings_updated', ((e: CustomEvent) => {
     if (e.detail) {
       useSettingsStore.setState({ shopProfile: e.detail });
