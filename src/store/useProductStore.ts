@@ -142,15 +142,89 @@ export const useProductStore = create<ProductState>((set, get) => ({
     }));
   },
 
-  loadProducts: async (_force = false) => {
+  loadProducts: async (forceFull = false) => {
     const client = getSupabaseClient();
+    const PRODUCT_SELECT_COLUMNS =
+      'id,sku,barcode,name,category,pack_info,unit,mrp,purchase_rate,sale_rate,hsn_code,gst_rate,tax_type,stock_qty,min_stock_level,is_active,created_at,updated_at';
 
-    // 1. Live Online Mode: Direct Supabase Cloud Single Source of Truth (no stale local cache)
+    const mapRemoteProduct = (item: any): Product => ({
+      id: item.id || item.sku,
+      sku: item.sku || '',
+      barcode: item.barcode || '',
+      name: item.name || item.product_name || '',
+      category: item.category || 'General Supplies',
+      packInfo: item.pack_info || item.pack || '1*1',
+      unit: (item.unit as UnitType) || 'Pcs',
+      mrp: Number(item.mrp ?? item.sale_rate ?? 0),
+      purchaseRate: Number(item.purchase_rate ?? item.purchase_price ?? 0),
+      saleRate: Number(item.sale_rate ?? item.selling_rate ?? 0),
+      hsnCode: item.hsn_code || '4820',
+      gstRate: (Number(item.gst_rate ?? 12) as GstRate),
+      taxType: (item.tax_type as TaxType) || 'inclusive',
+      stockQty: Number(item.stock_qty ?? item.stock_quantity ?? 0),
+      minStockLevel: Number(item.min_stock_level ?? item.low_stock_threshold ?? 5),
+      isActive: item.is_active !== undefined ? Boolean(item.is_active) : true,
+      createdAt: item.created_at || new Date().toISOString(),
+      updatedAt: item.updated_at || new Date().toISOString(),
+      synced: true
+    });
+
+    // 0ms local hydration from Dexie on cold start
+    let localProducts: Product[] = await db.products.toArray().catch(() => [] as Product[]);
+    localProducts = localProducts.filter((p) => !isDemoStationeryProduct(p));
+    if (get().products.length === 0 && localProducts.length > 0) {
+      set({ products: localProducts, isLoading: false, error: null });
+    }
+
+    // 1. Live Online Mode: Delta Sync when local cache + cursor exist, otherwise full lean load
     if (client) {
       if (get().products.length === 0) {
         set({ isLoading: true, error: null });
       }
       try {
+        const lastSyncRec = !forceFull
+          ? await db.keyValueSettings.get('deltaSync_products').catch(() => null)
+          : null;
+        const lastSyncCursor = typeof lastSyncRec?.value === 'string' ? lastSyncRec.value : null;
+
+        if (!forceFull && localProducts.length > 0 && lastSyncCursor) {
+          const { data: deltaRows, error: deltaErr } = await client
+            .from('products')
+            .select(PRODUCT_SELECT_COLUMNS)
+            .gt('updated_at', lastSyncCursor)
+            .order('updated_at', { ascending: true });
+
+          if (!deltaErr && deltaRows) {
+            if (deltaRows.length > 0) {
+              const mappedDelta = deltaRows
+                .map(mapRemoteProduct)
+                .filter((p) => !isDemoStationeryProduct(p));
+
+              if (mappedDelta.length > 0) {
+                await db.products.bulkPut(mappedDelta).catch(() => {});
+                const mergedMap = new Map(localProducts.map((p) => [p.id, p]));
+                for (const p of mappedDelta) {
+                  mergedMap.set(p.id, p);
+                }
+                const mergedList = Array.from(mergedMap.values()).sort((a, b) =>
+                  a.name.localeCompare(b.name)
+                );
+                set({ products: mergedList, isLoading: false, error: null });
+              }
+
+              const latestCursor = deltaRows[deltaRows.length - 1]?.updated_at;
+              if (latestCursor) {
+                await db.keyValueSettings
+                  .put({ key: 'deltaSync_products', value: latestCursor })
+                  .catch(() => {});
+              }
+            }
+            set({ isLoading: false, error: null });
+            return;
+          }
+        }
+
+        // Full lean paginated sync (cold start or forced refresh)
         let allData: any[] = [];
         let from = 0;
         const pageSize = 1000;
@@ -160,7 +234,7 @@ export const useProductStore = create<ProductState>((set, get) => ({
         while (hasMore) {
           const { data, error } = await client
             .from('products')
-            .select('*')
+            .select(PRODUCT_SELECT_COLUMNS)
             .order('name')
             .range(from, from + pageSize - 1);
 
@@ -181,32 +255,21 @@ export const useProductStore = create<ProductState>((set, get) => ({
 
         if (!fetchError) {
           const mappedProducts: Product[] = allData
-            .map((item: any) => ({
-              id: item.id || item.sku,
-              sku: item.sku || '',
-              barcode: item.barcode || '',
-              name: item.name || item.product_name || '',
-              category: item.category || 'General Supplies',
-              packInfo: item.pack_info || item.pack || '1*1',
-              unit: (item.unit as UnitType) || 'Pcs',
-              mrp: Number(item.mrp ?? item.sale_rate ?? 0),
-              purchaseRate: Number(item.purchase_rate ?? item.purchase_price ?? 0),
-              saleRate: Number(item.sale_rate ?? item.selling_rate ?? 0),
-              hsnCode: item.hsn_code || '4820',
-              gstRate: (Number(item.gst_rate ?? 12) as GstRate),
-              taxType: (item.tax_type as TaxType) || 'inclusive',
-              stockQty: Number(item.stock_qty ?? item.stock_quantity ?? 0),
-              minStockLevel: Number(item.min_stock_level ?? item.low_stock_threshold ?? 5),
-              isActive: item.is_active !== undefined ? Boolean(item.is_active) : true,
-              createdAt: item.created_at || new Date().toISOString(),
-              updatedAt: item.updated_at || new Date().toISOString(),
-              synced: true
-            }))
+            .map(mapRemoteProduct)
             .filter((p) => !isDemoStationeryProduct(p));
 
           await db.products.clear().catch(() => {});
           if (mappedProducts.length > 0) {
             await db.products.bulkPut(mappedProducts).catch(() => {});
+          }
+          const maxUpdatedAt = mappedProducts.reduce(
+            (max, p) => (p.updatedAt > max ? p.updatedAt : max),
+            ''
+          );
+          if (maxUpdatedAt) {
+            await db.keyValueSettings
+              .put({ key: 'deltaSync_products', value: maxUpdatedAt })
+              .catch(() => {});
           }
           set({ products: mappedProducts, isLoading: false, error: null });
           return;
@@ -219,8 +282,6 @@ export const useProductStore = create<ProductState>((set, get) => ({
     }
 
     // 2. Test / Offline Fallback (when Supabase client is disabled in unit tests)
-    let localProducts: Product[] = await db.products.toArray().catch(() => [] as Product[]);
-    localProducts = localProducts.filter((p) => !isDemoStationeryProduct(p));
     set({ products: localProducts, isLoading: false, error: null });
   },
 

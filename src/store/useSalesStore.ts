@@ -308,12 +308,56 @@ export const useSalesStore = create<SalesState>((set, get) => ({
   loadInvoices: async (isSilent = false) => {
     const client = getSupabaseClient();
 
-    // 1. Live Online Mode: Direct Supabase Cloud Single Source of Truth
+    // 0ms local hydration from Dexie on cold start
+    const initialLocal = await db.invoices.orderBy('createdAt').reverse().toArray().catch(() => []);
+    if (get().invoices.length === 0 && initialLocal.length > 0) {
+      set({ invoices: initialLocal, isLoading: false, error: null });
+    }
+
+    // 1. Live Online Mode: Incremental Delta Sync when cached + cursor exist, else recent 100
     if (client) {
       if (!isSilent && get().invoices.length === 0) {
         set({ isLoading: true, error: null });
       }
       try {
+        const lastSyncRec = await db.keyValueSettings.get('deltaSync_invoices').catch(() => null);
+        const lastSyncCursor = typeof lastSyncRec?.value === 'string' ? lastSyncRec.value : null;
+
+        if (initialLocal.length > 0 && lastSyncCursor) {
+          const { data: deltaInvoices, error: deltaErr } = await client
+            .from('invoices')
+            .select('*, invoice_items(*)')
+            .gt('created_at', lastSyncCursor)
+            .order('created_at', { ascending: true })
+            .limit(100);
+
+          if (!deltaErr && deltaInvoices) {
+            if (deltaInvoices.length > 0) {
+              const mappedDelta = deltaInvoices.map(mapRemoteInvoiceToLocal);
+              await db.invoices.bulkPut(mappedDelta).catch(() => {});
+
+              const mergedMap = new Map(initialLocal.map((inv) => [inv.id, inv]));
+              for (const inv of mappedDelta) {
+                mergedMap.set(inv.id, inv);
+              }
+              const mergedList = Array.from(mergedMap.values())
+                .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
+                .slice(0, 200);
+
+              set({ invoices: mergedList, isLoading: false, error: null });
+
+              const latestCursor = deltaInvoices[deltaInvoices.length - 1]?.created_at;
+              if (latestCursor) {
+                await db.keyValueSettings
+                  .put({ key: 'deltaSync_invoices', value: latestCursor })
+                  .catch(() => {});
+              }
+            }
+            set({ isLoading: false, error: null });
+            return;
+          }
+        }
+
         const { data: remoteInvoices, error: fetchErr } = await client
           .from('invoices')
           .select('*, invoice_items(*)')
@@ -328,6 +372,12 @@ export const useSalesStore = create<SalesState>((set, get) => ({
           await db.invoices.clear().catch(() => {});
           if (mapped.length > 0) {
             await db.invoices.bulkPut(mapped).catch(() => {});
+            const latestCreatedAt = remoteInvoices[0]?.created_at;
+            if (latestCreatedAt) {
+              await db.keyValueSettings
+                .put({ key: 'deltaSync_invoices', value: latestCreatedAt })
+                .catch(() => {});
+            }
           }
           set({ invoices: mapped, isLoading: false, error: null });
           return;
@@ -340,7 +390,6 @@ export const useSalesStore = create<SalesState>((set, get) => ({
     }
 
     // 2. Test / Offline Fallback (when Supabase client is disabled in unit tests)
-    const initialLocal = await db.invoices.orderBy('createdAt').reverse().toArray().catch(() => []);
     set({ invoices: initialLocal, isLoading: false, error: null });
   },
 

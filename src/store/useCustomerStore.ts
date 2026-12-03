@@ -123,12 +123,56 @@ export const useCustomerStore = create<CustomerState>((set, get) => ({
         set({ customers: localCustomers });
       }
 
-      // 3. Fetch from Supabase PostgreSQL (100% Online Single Source of Truth)
+      // 3. Fetch from Supabase PostgreSQL (Delta Sync when cached + cursor exist, else full lean load)
       const client = getSupabaseClient();
+      const CUSTOMER_SELECT_COLUMNS =
+        'id,name,mobile,address,gstin,credit_balance,wallet_balance,created_at,updated_at';
+
       if (client) {
+        const lastSyncRec = await db.keyValueSettings.get('deltaSync_customers').catch(() => null);
+        const lastSyncCursor = typeof lastSyncRec?.value === 'string' ? lastSyncRec.value : null;
+
+        if (localCustomers.length > 0 && lastSyncCursor) {
+          const { data: deltaData, error: deltaErr } = await client
+            .from('customers')
+            .select(CUSTOMER_SELECT_COLUMNS)
+            .gt('updated_at', lastSyncCursor)
+            .order('updated_at', { ascending: true });
+
+          if (!deltaErr && deltaData) {
+            if (deltaData.length > 0) {
+              const mappedDelta: Customer[] = deltaData
+                .filter((row: any) => (row.name || '').toLowerCase() !== 'cash customer')
+                .map((row: any) => ({ ...mapRemoteCustomerToLocal(row), synced: true }));
+
+              if (mappedDelta.length > 0) {
+                await db.customers.bulkPut(mappedDelta).catch(() => {});
+                const mergedMap = new Map(localCustomers.map((c) => [c.id, c]));
+                for (const c of mappedDelta) {
+                  mergedMap.set(c.id, c);
+                }
+                const mergedList = Array.from(mergedMap.values()).sort((a, b) => {
+                  const balDiff = (b.creditBalance || 0) - (a.creditBalance || 0);
+                  if (balDiff !== 0) return balDiff;
+                  return a.name.localeCompare(b.name);
+                });
+                set({ customers: mergedList, isLoading: false });
+              }
+
+              const latestCursor = deltaData[deltaData.length - 1]?.updated_at;
+              if (latestCursor) {
+                await db.keyValueSettings
+                  .put({ key: 'deltaSync_customers', value: latestCursor })
+                  .catch(() => {});
+              }
+            }
+            return;
+          }
+        }
+
         const { data, error } = await client
           .from('customers')
-          .select('*')
+          .select(CUSTOMER_SELECT_COLUMNS)
           .order('credit_balance', { ascending: false });
 
         if (error) {
@@ -161,6 +205,16 @@ export const useCustomerStore = create<CustomerState>((set, get) => ({
             await db.customers.clear().catch(() => {});
           }
 
+          const maxUpdatedAt = remoteList.reduce(
+            (max, c) => ((c.updatedAt || '') > max ? (c.updatedAt || '') : max),
+            ''
+          );
+          if (maxUpdatedAt) {
+            await db.keyValueSettings
+              .put({ key: 'deltaSync_customers', value: maxUpdatedAt })
+              .catch(() => {});
+          }
+
           remoteList.sort((a, b) => {
             const balDiff = (b.creditBalance || 0) - (a.creditBalance || 0);
             if (balDiff !== 0) return balDiff;
@@ -172,7 +226,7 @@ export const useCustomerStore = create<CustomerState>((set, get) => ({
           const hasChanged = currentList.length !== remoteList.length || 
             remoteList.some((c, i) => {
               const prev = currentList[i];
-              return !prev || prev.id !== c.id || prev.name !== c.name || prev.creditBalance !== c.creditBalance || prev.mobile !== c.mobile;
+              return !prev || prev.id !== c.id || prev.name !== c.name || prev.creditBalance !== c.creditBalance || prev.walletBalance !== c.walletBalance || prev.mobile !== c.mobile;
             });
 
           if (hasChanged) {
