@@ -1476,19 +1476,38 @@ export const BillingSection: React.FC<BillingSectionProps> = ({ onToast, onOpenA
                         {/* Serial Number */}
                         <td className="py-3 px-3 text-center font-mono font-bold text-sm text-[#475569]">{index + 1}</td>
                         
-                        {/* Product Name & SKU */}
+                        {/* Product Name & Qty Remaining */}
                         <td className="py-3 px-3">
                           <div className="font-extrabold text-sm text-[#0F172A] leading-snug">{item.productName}</div>
-                          <div className="text-xs text-[#64748B] font-mono mt-0.5 font-medium flex items-center gap-1.5 flex-wrap">
-                            <span>SKU: {item.sku}</span>
-                            {item.serialNumber ? (
-                              <span className="bg-blue-50 text-blue-700 font-extrabold text-[10px] px-1.5 py-0.5 rounded border border-blue-200 shadow-2xs">
-                                SN: {item.serialNumber}
-                              </span>
-                            ) : (
-                              item.barcode && <span>• {item.barcode}</span>
-                            )}
-                          </div>
+                          {(() => {
+                            const liveProd = products.find(p => p.id === item.productId);
+                            const baseStock = liveProd ? liveProd.stockQty : item.availableStock;
+                            const remainingQty = item.id.startsWith('custom_item_')
+                              ? null
+                              : Number((baseStock - item.qty - (item.freeQty || 0)).toFixed(3));
+                            return (
+                              <div className="text-xs font-mono mt-0.5 font-semibold flex items-center gap-1.5 flex-wrap">
+                                {remainingQty !== null ? (
+                                  <span className={
+                                    remainingQty <= 0
+                                      ? 'text-[#DC2626] font-extrabold'
+                                      : remainingQty <= 5
+                                      ? 'text-[#D97706] font-bold'
+                                      : 'text-[#15803D] font-bold'
+                                  }>
+                                    Qty Remaining: {remainingQty} {item.unit}
+                                  </span>
+                                ) : (
+                                  <span className="text-[#64748B]">Quick Item</span>
+                                )}
+                                {item.serialNumber && (
+                                  <span className="bg-blue-50 text-blue-700 font-extrabold text-[10px] px-1.5 py-0.5 rounded border border-blue-200 shadow-2xs">
+                                    SN: {item.serialNumber}
+                                  </span>
+                                )}
+                              </div>
+                            );
+                          })()}
                         </td>
 
                         {/* Pack */}
