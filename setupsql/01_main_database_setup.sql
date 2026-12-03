@@ -122,32 +122,6 @@ CREATE INDEX IF NOT EXISTS idx_products_name_trgm ON public.products USING gin (
 CREATE INDEX IF NOT EXISTS idx_products_category ON public.products (category);
 CREATE INDEX IF NOT EXISTS idx_products_is_active ON public.products (is_active);
 
--- ==============================================================================
--- 5B. PRODUCT SERIAL NUMBERS / UNIQUE UNIT BARCODES TABLE
--- For piece-level unique tracking (e.g. Happy Brother 2323818749899019946875)
--- ==============================================================================
-CREATE TABLE IF NOT EXISTS public.product_serials (
-  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-  product_id TEXT NOT NULL REFERENCES public.products(id) ON DELETE CASCADE,
-  serial_number TEXT NOT NULL UNIQUE,
-  status TEXT NOT NULL DEFAULT 'in_stock' CHECK (status IN ('in_stock', 'sold', 'damaged', 'returned')),
-  invoice_id TEXT REFERENCES public.invoices(id) ON DELETE SET NULL,
-  cost_price NUMERIC(12,2),
-  sold_at TIMESTAMPTZ,
-  notes TEXT,
-  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
-);
-
-CREATE INDEX IF NOT EXISTS idx_product_serials_serial ON public.product_serials (serial_number);
-CREATE INDEX IF NOT EXISTS idx_product_serials_product_id ON public.product_serials (product_id);
-CREATE INDEX IF NOT EXISTS idx_product_serials_status ON public.product_serials (status);
-
-DROP TRIGGER IF EXISTS trg_product_serials_updated_at ON public.product_serials;
-CREATE TRIGGER trg_product_serials_updated_at
-BEFORE UPDATE ON public.product_serials
-FOR EACH ROW EXECUTE FUNCTION public.set_updated_at_column();
-
 -- Auto-synchronize dual-column naming conventions on insert/update
 CREATE OR REPLACE FUNCTION public.sync_product_dual_columns()
 RETURNS TRIGGER AS $$
@@ -244,6 +218,32 @@ CREATE INDEX IF NOT EXISTS idx_invoices_idempotency ON public.invoices (idempote
 DROP TRIGGER IF EXISTS trg_invoices_updated_at ON public.invoices;
 CREATE TRIGGER trg_invoices_updated_at
 BEFORE UPDATE ON public.invoices
+FOR EACH ROW EXECUTE FUNCTION public.set_updated_at_column();
+
+-- ==============================================================================
+-- 6B. PRODUCT SERIAL NUMBERS / UNIQUE UNIT BARCODES TABLE
+-- For piece-level unique tracking (e.g. Happy Brother 2323818749899019946875)
+-- ==============================================================================
+CREATE TABLE IF NOT EXISTS public.product_serials (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  product_id TEXT NOT NULL REFERENCES public.products(id) ON DELETE CASCADE,
+  serial_number TEXT NOT NULL UNIQUE,
+  status TEXT NOT NULL DEFAULT 'in_stock' CHECK (status IN ('in_stock', 'sold', 'damaged', 'returned')),
+  invoice_id TEXT REFERENCES public.invoices(id) ON DELETE SET NULL,
+  cost_price NUMERIC(12,2),
+  sold_at TIMESTAMPTZ,
+  notes TEXT,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_product_serials_serial ON public.product_serials (serial_number);
+CREATE INDEX IF NOT EXISTS idx_product_serials_product_id ON public.product_serials (product_id);
+CREATE INDEX IF NOT EXISTS idx_product_serials_status ON public.product_serials (status);
+
+DROP TRIGGER IF EXISTS trg_product_serials_updated_at ON public.product_serials;
+CREATE TRIGGER trg_product_serials_updated_at
+BEFORE UPDATE ON public.product_serials
 FOR EACH ROW EXECUTE FUNCTION public.set_updated_at_column();
 
 -- ==============================================================================

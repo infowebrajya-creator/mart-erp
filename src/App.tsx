@@ -314,14 +314,17 @@ export function App() {
     }
   });
 
-  const navItems: { id: MainSection; label: string; icon: React.ReactNode; shortcut: string }[] = [
+  const isAdmin = user?.role === 'admin';
+
+  const allNavItems: { id: MainSection; label: string; icon: React.ReactNode; shortcut: string; adminOnly?: boolean }[] = [
     { id: 'billing', label: 'Invoicing', icon: <ShoppingBag className="w-4 h-4 text-white" />, shortcut: 'F2' },
     { id: 'products', label: 'Products', icon: <Package className="w-4 h-4 text-white" />, shortcut: '' },
     { id: 'inventory', label: 'Stock', icon: <Boxes className="w-4 h-4 text-white" />, shortcut: '' },
     { id: 'customers', label: 'Khata', icon: <Users className="w-4 h-4 text-white" />, shortcut: '' },
     { id: 'sales', label: 'Sales History', icon: <Receipt className="w-4 h-4 text-white" />, shortcut: '' },
-    { id: 'settings', label: 'Settings', icon: <Settings className="w-4 h-4 text-white" />, shortcut: '' },
+    { id: 'settings', label: 'Settings', icon: <Settings className="w-4 h-4 text-white" />, shortcut: '', adminOnly: true },
   ];
+  const navItems = allNavItems.filter((item) => !item.adminOnly || isAdmin);
 
   // Render Login Page if user is not authenticated
   if (!isAuthenticated) {
@@ -718,7 +721,13 @@ export function App() {
             {activeSection === 'inventory' && <InventorySection onToast={addToast} />}
             {activeSection === 'customers' && <CustomersSection onToast={addToast} />}
             {activeSection === 'sales' && <SalesSection onToast={addToast} onNavigateToBilling={() => setActiveSection('billing')} />}
-            {activeSection === 'settings' && <SettingsSection onToast={addToast} />}
+            {activeSection === 'settings' && (isAdmin ? (
+              <SettingsSection onToast={addToast} />
+            ) : (
+              <div className="p-8 text-center text-xs font-bold text-rose-700 bg-rose-50 border border-rose-200 rounded-xl">
+                Access Denied: Administrator role required to view Settings.
+              </div>
+            ))}
           </Suspense>
         </main>
       </div>

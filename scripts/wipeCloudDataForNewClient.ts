@@ -1,7 +1,7 @@
 import { createClient } from '@supabase/supabase-js';
 
-const SUPABASE_URL = 'https://qgkbkkodosgcvqvaouxf.supabase.co';
-const SUPABASE_KEY = 'sb_publishable_5wp7W3kttM0chFtGkVp6bQ_vJl1m7HN';
+const SUPABASE_URL = 'https://ymzmnfqovoxwydfadmrq.supabase.co';
+const SUPABASE_KEY = 'sb_publishable_Yj3I8W33-LN219GWpHsD1Q_pehlhdiv';
 
 async function wipeCloudData() {
   console.log('Connecting to Supabase project...');

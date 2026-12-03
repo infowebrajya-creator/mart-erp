@@ -20,24 +20,19 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onOpenSupport }) => {
   const [errorMsg, setErrorMsg] = useState('');
   const [isLoading, setIsLoading] = useState(false);
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMsg('');
     setIsLoading(true);
 
-    setTimeout(() => {
-      const res = login(email, password, rememberDevice);
-      setIsLoading(false);
+    try {
+      const res = await login(email, password, rememberDevice);
       if (!res.success) {
         setErrorMsg(res.message || 'Invalid credentials');
       }
-    }, 300);
-  };
-
-  const handleFillDefaultAdmin = () => {
-    setEmail('admin@gmail.com');
-    setPassword('admin123');
-    setErrorMsg('');
+    } finally {
+      setIsLoading(false);
+    }
   };
 
   return (
@@ -115,25 +110,6 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onOpenSupport }) => {
             <p className="text-xs text-[#6B5E4C]">Enter default system credentials to access WebRajya Invoice</p>
           </div>
 
-          {/* Quick Default Fill Banner */}
-          <div className="mb-5 p-3 rounded-2xl bg-[#F9F4EB] border border-[#E5D7C3] flex items-center justify-between text-xs">
-            <div className="space-y-0.5">
-              <div className="font-bold text-[#0F172A] flex items-center gap-1">
-                <ShieldCheck className="w-3.5 h-3.5 text-[#D9683E]" /> Default Admin Credentials:
-              </div>
-              <div className="font-mono text-[11px] text-[#6B5E4C]">
-                ID: <span className="text-[#0F172A] font-bold">admin@gmail.com</span> | Pass: <span className="text-[#0F172A] font-bold">admin123</span>
-              </div>
-            </div>
-            <button
-              type="button"
-              onClick={handleFillDefaultAdmin}
-              className="px-2.5 py-1.5 bg-[#D9683E] hover:bg-[#C8592E] text-white rounded-lg font-bold text-[11px] transition-all shrink-0 cursor-pointer shadow-xs active:scale-95"
-            >
-              Fill Default
-            </button>
-          </div>
-
           {/* Error Alert */}
           {errorMsg && (
             <div className="mb-4 p-3 rounded-xl bg-red-50 border border-red-200 text-red-700 text-xs font-semibold flex items-start gap-2 animate-in fade-in duration-200">
@@ -172,7 +148,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onOpenSupport }) => {
                   required
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
-                  placeholder="admin123"
+                  placeholder="••••••••"
                   className="w-full pl-10 pr-11 py-3 bg-[#FAF7F2] border border-[#E5D7C3] rounded-xl text-sm text-[#0F172A] placeholder-[#A39480] font-mono focus:outline-none focus:border-[#D9683E] focus:bg-white focus:ring-2 focus:ring-[#D9683E]/20 transition-all"
                 />
                 <button

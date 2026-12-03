@@ -23,9 +23,9 @@ async function runRealtimeSyncVerification() {
   console.log(' 100% ONLINE REAL-TIME MULTI-DEVICE SYNC TEST SUITE ');
   console.log('====================================================\n');
 
-  // 1. Verify NEW_DATABASE_SETUP.sql
+  // 1. Verify setupsql/01_main_database_setup.sql
   console.log('--- 1. Supabase SQL & Publication Schema Audit ---');
-  const sqlPath = path.resolve(process.cwd(), 'supabase/NEW_DATABASE_SETUP.sql');
+  const sqlPath = path.resolve(process.cwd(), 'setupsql/01_main_database_setup.sql');
   const sqlContent = fs.readFileSync(sqlPath, 'utf8');
 
   assert(!sqlContent.startsWith('gi--'), 'Clean SQL syntax (no leading typo)');

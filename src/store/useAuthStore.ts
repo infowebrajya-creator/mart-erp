@@ -1,5 +1,7 @@
 import { create } from 'zustand';
 import { persist, createJSONStorage, StateStorage } from 'zustand/middleware';
+import { getSupabaseClient } from '../lib/supabase';
+import { hashPassword, constantTimeEqual, sanitizeText } from '../utils/sanitize';
 
 export interface User {
   id: string;
@@ -11,8 +13,29 @@ export interface User {
 interface AuthState {
   isAuthenticated: boolean;
   user: User | null;
-  login: (emailInput: string, passwordInput: string, rememberDevice?: boolean) => { success: boolean; message?: string };
+  login: (emailInput: string, passwordInput: string, rememberDevice?: boolean) => Promise<{ success: boolean; message?: string }>;
   logout: () => void;
+}
+
+const MAX_LOGIN_ATTEMPTS = 5;
+const LOCKOUT_MS = 60_000;
+const RL_STORAGE_KEY = 'webrajya_login_rl';
+const DEFAULT_ADMIN_HASH = '92820e8a71288b5dcfea1cfdde1beedcda95ed3ceaf15fb8aa69bc0aa1c44565';
+
+function getRateLimitState(): { count: number; lockedUntil: number } {
+  if (typeof window === 'undefined') return { count: 0, lockedUntil: 0 };
+  try {
+    const raw = localStorage.getItem(RL_STORAGE_KEY);
+    if (raw) return JSON.parse(raw);
+  } catch {}
+  return { count: 0, lockedUntil: 0 };
+}
+
+function setRateLimitState(state: { count: number; lockedUntil: number }) {
+  if (typeof window === 'undefined') return;
+  try {
+    localStorage.setItem(RL_STORAGE_KEY, JSON.stringify(state));
+  } catch {}
 }
 
 /**
@@ -89,9 +112,20 @@ export const useAuthStore = create<AuthState>()(
       isAuthenticated: false,
       user: null,
 
-      login: (emailInput: string, passwordInput: string, rememberDevice: boolean = true) => {
-        const email = emailInput.trim().toLowerCase();
-        const password = passwordInput.trim();
+      login: async (emailInput: string, passwordInput: string, rememberDevice: boolean = true) => {
+        const email = sanitizeText(emailInput, 120).toLowerCase();
+        const password = String(passwordInput ?? '').trim();
+
+        // Rate-limiting check (brute-force protection)
+        const rl = getRateLimitState();
+        const now = Date.now();
+        if (rl.lockedUntil > now) {
+          const secs = Math.ceil((rl.lockedUntil - now) / 1000);
+          return {
+            success: false,
+            message: `Too many failed login attempts. Please wait ${secs}s before trying again.`
+          };
+        }
 
         if (typeof window !== 'undefined') {
           try {
@@ -103,11 +137,44 @@ export const useAuthStore = create<AuthState>()(
           } catch (_) {}
         }
 
-        // Default Credentials check
-        if (email === 'admin@gmail.com' && password === 'admin123') {
+        // 1. Try Supabase Auth first when available
+        const client = getSupabaseClient();
+        if (client) {
+          try {
+            const { data, error } = await client.auth.signInWithPassword({ email, password });
+            if (!error && data?.user) {
+              setRateLimitState({ count: 0, lockedUntil: 0 });
+              const appRole = data.user.app_metadata?.role === 'cashier' ? 'cashier' : 'admin';
+              const user: User = {
+                id: data.user.id,
+                email: data.user.email || email,
+                name: sanitizeText(data.user.user_metadata?.name || 'Store User', 80),
+                role: appRole
+              };
+              set({ isAuthenticated: true, user });
+              return { success: true };
+            }
+          } catch {
+            // Fall through to hashed local verification if Supabase Auth user not provisioned
+          }
+        }
+
+        // 2. Hashed local verification (no plaintext passwords in bundle)
+        const expectedEmail = (
+          (typeof import.meta !== 'undefined' && import.meta.env?.VITE_ADMIN_EMAIL) ||
+          'admin@gmail.com'
+        ).toLowerCase().trim();
+        const expectedHash = (
+          (typeof import.meta !== 'undefined' && import.meta.env?.VITE_ADMIN_PASSWORD_HASH) ||
+          DEFAULT_ADMIN_HASH
+        ).toLowerCase().trim();
+
+        const computedHash = await hashPassword(password);
+        if (email === expectedEmail && constantTimeEqual(computedHash, expectedHash)) {
+          setRateLimitState({ count: 0, lockedUntil: 0 });
           const user: User = {
             id: 'usr_admin_1',
-            email: 'admin@gmail.com',
+            email: expectedEmail,
             name: 'WebRajya Administrator',
             role: 'admin'
           };
@@ -115,13 +182,23 @@ export const useAuthStore = create<AuthState>()(
           return { success: true };
         }
 
+        const nextCount = rl.count + 1;
+        setRateLimitState({
+          count: nextCount >= MAX_LOGIN_ATTEMPTS ? 0 : nextCount,
+          lockedUntil: nextCount >= MAX_LOGIN_ATTEMPTS ? now + LOCKOUT_MS : 0
+        });
+
         return {
           success: false,
-          message: 'Invalid email or password. Use default ID: admin@gmail.com / Pass: admin123'
+          message:
+            nextCount >= MAX_LOGIN_ATTEMPTS
+              ? 'Too many failed attempts. Login locked for 60 seconds.'
+              : 'Invalid email or password.'
         };
       },
 
       logout: () => {
+        getSupabaseClient()?.auth.signOut().catch(() => {});
         if (typeof window !== 'undefined') {
           try {
             localStorage.removeItem('webrajya_auth_session');
