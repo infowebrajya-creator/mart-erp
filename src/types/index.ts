@@ -103,6 +103,7 @@ export interface Invoice {
   cashAmount?: number;
   upiAmount?: number;
   walletAdded?: number;
+  walletUsed?: number;
   paidAmount: number;
   balanceAmount: number;
   status: InvoiceStatus;

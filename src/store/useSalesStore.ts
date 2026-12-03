@@ -45,6 +45,9 @@ function mapLocalInvoiceToRemote(inv: Invoice) {
     metaParts.push(`cashAmt=${Number(inv.cashAmount || 0).toFixed(2)}`);
     metaParts.push(`upiAmt=${Number(inv.upiAmount || 0).toFixed(2)}`);
   }
+  if ((inv.walletUsed || 0) > 0) {
+    metaParts.push(`walletUsed=${Number(inv.walletUsed || 0).toFixed(2)}`);
+  }
   if (inv.originalInvoiceNumber) metaParts.push(`origNum=${inv.originalInvoiceNumber}`);
   if (inv.originalInvoiceDate) metaParts.push(`origDate=${inv.originalInvoiceDate}`);
   if (inv.returnReason) metaParts.push(`retReason=${encodeURIComponent(inv.returnReason)}`);
@@ -114,6 +117,7 @@ export function mapRemoteInvoiceToLocal(remoteInv: any): Invoice {
   let returnReason: string | undefined;
   let cashAmount: number | undefined;
   let upiAmount: number | undefined;
+  let walletUsed: number | undefined;
   let cleanNotes = remoteInv.notes || '';
 
   if (cleanNotes.includes('[[meta:')) {
@@ -130,6 +134,7 @@ export function mapRemoteInvoiceToLocal(remoteInv: any): Invoice {
         if (k === 'retReason' && v) returnReason = decodeURIComponent(v);
         if (k === 'cashAmt' && v) cashAmount = Number(v) || 0;
         if (k === 'upiAmt' && v) upiAmount = Number(v) || 0;
+        if (k === 'walletUsed' && v) walletUsed = Number(v) || 0;
       }
       cleanNotes = cleanNotes.replace(/\[\[meta:[^\]]+\]\]/, '').trim();
     }
@@ -202,6 +207,7 @@ export function mapRemoteInvoiceToLocal(remoteInv: any): Invoice {
     paymentMode,
     cashAmount,
     upiAmount,
+    walletUsed,
     paidAmount: Number(remoteInv.paid_amount || 0),
     balanceAmount: Number(remoteInv.balance_amount || 0),
     status,
@@ -452,6 +458,9 @@ export const useSalesStore = create<SalesState>((set, get) => ({
           if (invoiceData.paymentMode === 'credit') {
             const dueToAdd = invoiceData.balanceAmount > 0 ? invoiceData.balanceAmount : invoiceData.netPayable;
             newCreditBalance += dueToAdd;
+          }
+          if ((invoiceData.walletUsed || 0) > 0) {
+            newWalletBalance = Math.max(0, newWalletBalance - Number(invoiceData.walletUsed || 0));
           }
           if ((invoiceData.walletAdded || 0) > 0) {
             newWalletBalance += Number(invoiceData.walletAdded || 0);

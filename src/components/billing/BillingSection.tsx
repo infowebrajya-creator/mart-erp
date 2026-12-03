@@ -87,6 +87,7 @@ export const BillingSection: React.FC<BillingSectionProps> = ({ onToast, onOpenA
   const [cashTenderedInput, setCashTenderedInput] = useState<string>('');
   const [onlineTenderedInput, setOnlineTenderedInput] = useState<string>('');
   const [keepChangeInWallet, setKeepChangeInWallet] = useState<boolean>(false);
+  const [autoApplyWallet, setAutoApplyWallet] = useState<boolean>(true);
   const [isHoldDraftsOpen, setIsHoldDraftsOpen] = useState(false);
   const [isQuickPayOpen, setIsQuickPayOpen] = useState(false);
   const [isNewBillModalOpen, setIsNewBillModalOpen] = useState(false);
@@ -566,14 +567,32 @@ export const BillingSection: React.FC<BillingSectionProps> = ({ onToast, onOpenA
     return items.reduce((sum, it) => sum + Math.max(0, (it.mrp - it.unitRate) * it.qty), 0);
   }, [items]);
 
+  const selectedKhataCustomer = useMemo(() => {
+    const cleanMob = customerMobile.replace(/\D/g, '');
+    const cleanName = customerName.trim().toLowerCase();
+    if (!cleanMob && (!cleanName || cleanName === 'cash customer')) return null;
+    return (
+      customers.find(c => cleanMob && c.mobile?.replace(/\D/g, '') === cleanMob) ||
+      customers.find(c => cleanName && c.name.trim().toLowerCase() === cleanName) ||
+      null
+    );
+  }, [customers, customerMobile, customerName]);
+
+  const availableWalletBalance = selectedKhataCustomer?.walletBalance || 0;
+  const walletAppliedAmount =
+    autoApplyWallet && availableWalletBalance > 0
+      ? Number(Math.min(availableWalletBalance, totals.netPayable).toFixed(2))
+      : 0;
+  const finalPayableAfterWallet = Math.max(0, Number((totals.netPayable - walletAppliedAmount).toFixed(2)));
+
   const effectiveCashPaid =
     cashTenderedInput === '' && onlineTenderedInput === ''
-      ? totals.netPayable
+      ? finalPayableAfterWallet
       : Math.max(0, parseFloat(cashTenderedInput) || 0);
   const effectiveOnlinePaid = Math.max(0, parseFloat(onlineTenderedInput) || 0);
   const totalTenderedAmount = effectiveCashPaid + effectiveOnlinePaid;
-  const changeReturnAmount = Math.max(0, Number((totalTenderedAmount - totals.netPayable).toFixed(2)));
-  const creditDueAmount = Math.max(0, Number((totals.netPayable - totalTenderedAmount).toFixed(2)));
+  const changeReturnAmount = Math.max(0, Number((totalTenderedAmount - finalPayableAfterWallet).toFixed(2)));
+  const creditDueAmount = Math.max(0, Number((finalPayableAfterWallet - totalTenderedAmount).toFixed(2)));
 
   const resolveInlinePayment = (): {
     mode: 'cash' | 'upi' | 'credit' | 'split';
@@ -670,11 +689,12 @@ export const BillingSection: React.FC<BillingSectionProps> = ({ onToast, onOpenA
         igstTotal: totals.igstTotal,
         freightAmount,
         roundOff: totals.roundOff,
-        netPayable: totals.netPayable,
+        netPayable: finalPayableAfterWallet,
         paymentMode: resolved.mode,
         cashAmount: resolved.cashAmount,
         upiAmount: resolved.upiAmount,
         walletAdded: keepChangeInWallet && changeReturnAmount > 0 ? changeReturnAmount : undefined,
+        walletUsed: walletAppliedAmount > 0 ? walletAppliedAmount : undefined,
         paidAmount: receivedAmount !== totals.netPayable ? receivedAmount : resolved.paidAmount,
         balanceAmount: resolved.balanceAmount,
         isInterstate,
@@ -753,11 +773,12 @@ export const BillingSection: React.FC<BillingSectionProps> = ({ onToast, onOpenA
         igstTotal: totals.igstTotal,
         freightAmount,
         roundOff: totals.roundOff,
-        netPayable: totals.netPayable,
+        netPayable: finalPayableAfterWallet,
         paymentMode: resolveInlinePayment().mode,
         cashAmount: resolveInlinePayment().cashAmount,
         upiAmount: resolveInlinePayment().upiAmount,
         walletAdded: keepChangeInWallet && changeReturnAmount > 0 ? changeReturnAmount : undefined,
+        walletUsed: walletAppliedAmount > 0 ? walletAppliedAmount : undefined,
         paidAmount: resolveInlinePayment().paidAmount,
         balanceAmount: resolveInlinePayment().balanceAmount,
         isInterstate,
@@ -1876,13 +1897,36 @@ export const BillingSection: React.FC<BillingSectionProps> = ({ onToast, onOpenA
               </div>
             )}
 
+            {/* Wallet Balance Auto-Deduction Row (when Khata customer has Wallet balance) */}
+            {availableWalletBalance > 0 && (
+              <div className="p-2.5 bg-[#EFF6FF] border border-[#BFDBFE] rounded-xl space-y-1 text-xs">
+                <label className="flex items-center justify-between cursor-pointer">
+                  <span className="font-bold text-[#1E3A8A]">
+                    Adjust Wallet (Avail: ₹{availableWalletBalance.toFixed(2)})
+                  </span>
+                  <input
+                    type="checkbox"
+                    checked={autoApplyWallet}
+                    onChange={(e) => setAutoApplyWallet(e.target.checked)}
+                    className="w-4 h-4 rounded border-[#93C5FD] text-[#2563EB] cursor-pointer"
+                  />
+                </label>
+                {walletAppliedAmount > 0 && (
+                  <div className="flex items-center justify-between font-mono font-black text-[#15803D]">
+                    <span className="font-sans">Wallet Minus:</span>
+                    <span>- ₹{walletAppliedAmount.toFixed(2)}</span>
+                  </div>
+                )}
+              </div>
+            )}
+
             {/* Grand Net Payable Highlight */}
             <div className="p-4 bg-[#DBEAFE] border-2 border-[#93C5FD] rounded-xl text-center my-3 shadow-xs">
               <span className="text-xs font-black uppercase text-[#123B70] tracking-wider">
-                Net Payable Grand Total
+                {walletAppliedAmount > 0 ? 'Net Payable (After Wallet)' : 'Net Payable Grand Total'}
               </span>
               <div className="text-3xl lg:text-4xl font-black text-[#123B70] font-mono mt-1 tracking-tight">
-                {formatCurrency(totals.netPayable)}
+                {formatCurrency(finalPayableAfterWallet)}
               </div>
             </div>
 
@@ -1924,7 +1968,7 @@ export const BillingSection: React.FC<BillingSectionProps> = ({ onToast, onOpenA
                 <button
                   type="button"
                   onClick={() => {
-                    setCashTenderedInput(String(totals.netPayable));
+                    setCashTenderedInput(String(finalPayableAfterWallet));
                     setOnlineTenderedInput('0');
                     setPaymentMode('cash');
                   }}
@@ -1945,7 +1989,7 @@ export const BillingSection: React.FC<BillingSectionProps> = ({ onToast, onOpenA
                     setCashTenderedInput(e.target.value);
                     if (onlineTenderedInput === '') setOnlineTenderedInput('0');
                   }}
-                  placeholder={items.length > 0 ? totals.netPayable.toFixed(0) : '0'}
+                  placeholder={items.length > 0 ? finalPayableAfterWallet.toFixed(0) : '0'}
                   className="w-28 h-8 px-2.5 bg-white border-2 border-[#CBD5E1] rounded-lg text-right font-mono font-black text-sm text-[#15803D] focus:border-[#2563EB] focus:outline-none disabled:bg-slate-100"
                 />
               </div>
@@ -1955,7 +1999,7 @@ export const BillingSection: React.FC<BillingSectionProps> = ({ onToast, onOpenA
                 <button
                   type="button"
                   onClick={() => {
-                    setOnlineTenderedInput(String(totals.netPayable));
+                    setOnlineTenderedInput(String(finalPayableAfterWallet));
                     setCashTenderedInput('0');
                     setPaymentMode('upi');
                   }}

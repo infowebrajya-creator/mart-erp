@@ -128,6 +128,13 @@ export const Thermal58mmInvoice: React.FC<Thermal58mmInvoiceProps> = ({
         </div>
       </div>
 
+      {(invoice.walletUsed || 0) > 0 && (
+        <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '9px', fontWeight: 'bold', marginTop: '2px', color: '#1d4ed8' }}>
+          <span>Wallet Adjusted:</span>
+          <span>-₹{(invoice.walletUsed || 0).toFixed(2)}</span>
+        </div>
+      )}
+
       {(invoice.paidAmount || 0) > invoice.netPayable && (
         <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '9px', fontWeight: 'bold', marginTop: '2px', color: '#15803d' }}>
           <span>Change Returned:</span>
