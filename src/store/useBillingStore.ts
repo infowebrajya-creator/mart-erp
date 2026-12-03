@@ -33,7 +33,7 @@ interface BillingState {
   setNotes: (notes: string) => void;
 
   addItemByProduct: (product: Product, qty?: number, schemeDiscPct?: number, addlDiscPct?: number, freeQty?: number, remark?: string, serialNumber?: string) => { added: boolean; reason?: string };
-  addCustomItem: (custom: { name: string; rate: number; qty?: number; unit?: any; hsnCode?: string; gstRate?: any }) => void;
+  addCustomItem: (custom: { name: string; rate: number; mrp?: number; qty?: number; unit?: any; hsnCode?: string; gstRate?: any }) => void;
   updateItemRemark: (itemId: string, remark: string) => void;
   updateItemQty: (itemId: string, qty: number) => boolean;
   updateItemFreeQty: (itemId: string, freeQty: number) => boolean;
@@ -221,7 +221,7 @@ export const useBillingStore = create<BillingState>((set, get) => ({
     return { added: true };
   },
 
-  addCustomItem: ({ name, rate, qty = 1, unit = 'Pcs', hsnCode = '9983', gstRate = 12 }) => {
+  addCustomItem: ({ name, rate, mrp, qty = 1, unit = 'Pcs', hsnCode = '9983', gstRate = 12 }) => {
     const { items, isInterstate, invoiceType } = get();
     const effectiveGst = invoiceType === 'gst' ? (gstRate ?? 12) : 0;
     const taxes = calculateItemTaxes(qty, rate, 0, 0, effectiveGst, 'inclusive', isInterstate);
@@ -238,7 +238,7 @@ export const useBillingStore = create<BillingState>((set, get) => ({
       unit: unit || 'Pcs',
       qty,
       freeQty: 0,
-      mrp: rate,
+      mrp: mrp && mrp > 0 ? mrp : rate,
       unitRate: rate,
       schemeDiscountPct: 0,
       addlDiscountPct: 0,

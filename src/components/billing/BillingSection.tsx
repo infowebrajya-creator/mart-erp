@@ -14,6 +14,7 @@ import { useAuthStore } from '../../store/useAuthStore';
 import { calculateInvoiceTotals } from '../../lib/taxCalculator';
 import { ProductPickerModal } from './ProductPickerModal';
 import { QuickAddProductModal } from './QuickAddProductModal';
+import { AddQuickProductModal } from './AddQuickProductModal';
 import { HoldDraftsModal } from './HoldDraftsModal';
 import { QuickPayModal } from './QuickPayModal';
 import { AddCustomerModal } from './AddCustomerModal';
@@ -80,6 +81,7 @@ export const BillingSection: React.FC<BillingSectionProps> = ({ onToast, onOpenA
 
   // Modals state
   const [isProductPickerOpen, setIsProductPickerOpen] = useState(false);
+  const [isQuickAddModalOpen, setIsQuickAddModalOpen] = useState(false);
   const [quickAddQuery, setQuickAddQuery] = useState<string | null>(null);
   const [cashTenderedInput, setCashTenderedInput] = useState<string>('');
   const [onlineTenderedInput, setOnlineTenderedInput] = useState<string>('');
@@ -1014,7 +1016,18 @@ export const BillingSection: React.FC<BillingSectionProps> = ({ onToast, onOpenA
           onConfirm={handleConfirmNewBillRemark}
         />
 
-        <HoldDraftsModal
+        <AddQuickProductModal
+        isOpen={isQuickAddModalOpen}
+        onClose={() => setIsQuickAddModalOpen(false)}
+        onToast={onToast}
+        onAdded={() => {
+          setTimeout(() => {
+            barcodeInputRef.current?.focus();
+          }, 50);
+        }}
+      />
+
+      <HoldDraftsModal
           isOpen={isHoldDraftsOpen}
           onClose={() => setIsHoldDraftsOpen(false)}
           onToast={onToast}
@@ -1456,14 +1469,24 @@ export const BillingSection: React.FC<BillingSectionProps> = ({ onToast, onOpenA
             <h3 className="text-sm font-black text-[#172B4D] uppercase tracking-wider flex items-center gap-2">
               <ShoppingBag className="w-4 h-4 text-[#2563EB]" /> Product Entry Table ({items.length} Items)
             </h3>
-            {items.length > 0 && (
+            <div className="flex items-center gap-3">
               <button
-                onClick={() => clearBill()}
-                className="text-xs text-[#B91C1C] hover:text-red-700 font-bold flex items-center gap-1 transition-colors cursor-pointer"
+                type="button"
+                onClick={() => setIsQuickAddModalOpen(true)}
+                className="px-3 py-1.5 rounded-lg bg-[#EFF6FF] hover:bg-[#DBEAFE] text-[#1D4ED8] border border-[#BFDBFE] text-xs font-extrabold flex items-center gap-1 transition-colors cursor-pointer"
+                title="Add unidentified / unlisted item directly to bill"
               >
-                <Trash2 className="w-4 h-4" /> Clear Bill
+                <Plus className="w-3.5 h-3.5" /> Quick Add
               </button>
-            )}
+              {items.length > 0 && (
+                <button
+                  onClick={() => clearBill()}
+                  className="text-xs text-[#B91C1C] hover:text-red-700 font-bold flex items-center gap-1 transition-colors cursor-pointer"
+                >
+                  <Trash2 className="w-4 h-4" /> Clear Bill
+                </button>
+              )}
+            </div>
           </div>
 
           <div className="flex-1 overflow-y-auto">
@@ -2004,6 +2027,17 @@ export const BillingSection: React.FC<BillingSectionProps> = ({ onToast, onOpenA
           } else {
             onToast('info', 'Product Saved', res.reason || `"${created.name}" saved.`);
           }
+          setTimeout(() => {
+            barcodeInputRef.current?.focus();
+          }, 50);
+        }}
+      />
+
+      <AddQuickProductModal
+        isOpen={isQuickAddModalOpen}
+        onClose={() => setIsQuickAddModalOpen(false)}
+        onToast={onToast}
+        onAdded={() => {
           setTimeout(() => {
             barcodeInputRef.current?.focus();
           }, 50);
