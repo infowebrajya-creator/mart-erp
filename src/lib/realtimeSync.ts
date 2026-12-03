@@ -48,6 +48,7 @@ let activeChannel: any = null;
 let isInitializing = false;
 let heartbeatInterval: any = null;
 let isFlushingBuffer = false;
+let hasRegisteredNetworkListeners = false;
 
 /**
  * Maps a Supabase products row to local Product format
@@ -451,22 +452,28 @@ export function initializeRealtimeLiveSync() {
 
     activeChannel = channel;
 
-    // Periodic heartbeat for latency & presence
+    // Low-frequency 5-minute latency check (only when tab is visible) to minimize REST API gateway usage
     if (heartbeatInterval) clearInterval(heartbeatInterval);
     heartbeatInterval = setInterval(() => {
-      if (useRealtimeStore.getState().status === 'connected') {
+      if (
+        useRealtimeStore.getState().status === 'connected' &&
+        (typeof document === 'undefined' || document.visibilityState === 'visible')
+      ) {
         measureRealtimeLatency().catch(() => {});
       }
-    }, 20000);
+    }, 300_000);
 
-    // Listen to browser online/offline events
-    window.addEventListener('online', () => {
-      initializeRealtimeLiveSync();
-      flushOfflineBuffer().catch(() => {});
-    });
-    window.addEventListener('offline', () => {
-      useRealtimeStore.getState().setStatus('disconnected');
-    });
+    // Register browser online/offline listeners once
+    if (!hasRegisteredNetworkListeners && typeof window !== 'undefined') {
+      hasRegisteredNetworkListeners = true;
+      window.addEventListener('online', () => {
+        initializeRealtimeLiveSync();
+        flushOfflineBuffer().catch(() => {});
+      });
+      window.addEventListener('offline', () => {
+        useRealtimeStore.getState().setStatus('disconnected');
+      });
+    }
 
   } catch (err: any) {
     isInitializing = false;

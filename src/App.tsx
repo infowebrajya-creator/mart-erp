@@ -208,10 +208,23 @@ export function App() {
     initializeAppData();
 
     // Event-driven & adaptive background synchronization with Mutex
-    const runSilentSync = async () => {
+    let lastSilentSyncAt = Date.now();
+    const MIN_SYNC_COOLDOWN_MS = 120_000; // 2 minutes cooldown between focus/fallback syncs
+
+    const runSilentSync = async (force = false) => {
       if (isSyncingRef.current || (typeof document !== 'undefined' && document.visibilityState !== 'visible')) {
         return;
       }
+      // Skip REST polling when Supabase Realtime WebSocket is connected (live updates arrive via push)
+      const isRealtimeConnected = useRealtimeStore.getState().status === 'connected';
+      if (!force && isRealtimeConnected) {
+        return;
+      }
+      const now = Date.now();
+      if (!force && now - lastSilentSyncAt < MIN_SYNC_COOLDOWN_MS) {
+        return;
+      }
+
       isSyncingRef.current = true;
       try {
         await Promise.allSettled([
@@ -219,6 +232,7 @@ export function App() {
           loadInvoices(true),
           loadSettings()
         ]);
+        lastSilentSyncAt = Date.now();
       } catch (_) {
         // Silent background suppression
       } finally {
@@ -226,24 +240,29 @@ export function App() {
       }
     };
 
-    // Passive 60-second safety heartbeat interval (conserves mobile battery & eliminates UI lag).
-    // Live multi-device updates are pushed instantly via Supabase Realtime WebSocket channels.
-    const heartbeatInterval = setInterval(runSilentSync, 60000);
+    // Fallback 5-minute safety net (only runs when Realtime WebSocket is disconnected)
+    const heartbeatInterval = setInterval(() => {
+      void runSilentSync(false);
+    }, 300_000);
 
     const handleVisibilityChange = () => {
       if (document.visibilityState === 'visible') {
-        runSilentSync();
+        void runSilentSync(false);
       }
     };
 
-    window.addEventListener('online', runSilentSync);
+    const handleOnlineSync = () => {
+      void runSilentSync(true);
+    };
+
+    window.addEventListener('online', handleOnlineSync);
     window.addEventListener('focus', handleVisibilityChange);
     document.addEventListener('visibilitychange', handleVisibilityChange);
 
     return () => {
       cancelled = true;
       clearInterval(heartbeatInterval);
-      window.removeEventListener('online', runSilentSync);
+      window.removeEventListener('online', handleOnlineSync);
       window.removeEventListener('focus', handleVisibilityChange);
       document.removeEventListener('visibilitychange', handleVisibilityChange);
     };
