@@ -1698,15 +1698,12 @@ export const BillingSection: React.FC<BillingSectionProps> = ({ onToast, onOpenA
           {/* Action Buttons */}
           <div className="space-y-2.5 pt-3 border-t border-[#D8E1EC]">
 
-            {/* ── CASH / UPI / SPLIT QUICK PAY BUTTONS ── */}
+            {/* ── CASH / ONLINE / SPLIT PAYMENT MODE BUTTONS ── */}
             <div className="grid grid-cols-3 gap-2">
               <button
                 type="button"
                 disabled={items.length === 0 || isSubmitting}
-                onClick={() => {
-                  setPaymentMode('cash');
-                  handleConfirmSaveBill(totals.netPayable, false);
-                }}
+                onClick={() => setPaymentMode('cash')}
                 className={`py-2.5 rounded-xl text-xs sm:text-sm font-black flex items-center justify-center gap-1 border-2 transition-all cursor-pointer active:scale-[0.98] shadow-sm
                   ${paymentMode === 'cash'
                     ? 'bg-emerald-600 border-emerald-600 text-white shadow-emerald-200'
@@ -1720,10 +1717,7 @@ export const BillingSection: React.FC<BillingSectionProps> = ({ onToast, onOpenA
               <button
                 type="button"
                 disabled={items.length === 0 || isSubmitting}
-                onClick={() => {
-                  setPaymentMode('upi');
-                  setIsQuickPayOpen(true);
-                }}
+                onClick={() => setPaymentMode('upi')}
                 className={`py-2.5 rounded-xl text-xs sm:text-sm font-black flex items-center justify-center gap-1 border-2 transition-all cursor-pointer active:scale-[0.98] shadow-sm
                   ${paymentMode === 'upi'
                     ? 'bg-violet-600 border-violet-600 text-white shadow-violet-200'
@@ -1731,7 +1725,7 @@ export const BillingSection: React.FC<BillingSectionProps> = ({ onToast, onOpenA
                   disabled:opacity-40 disabled:cursor-not-allowed`}
               >
                 <QrCode className="w-3.5 h-3.5" />
-                UPI
+                Online
               </button>
 
               <button
