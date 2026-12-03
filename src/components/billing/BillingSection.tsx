@@ -1,8 +1,8 @@
 import React, { useState, useRef, useEffect, useMemo, Suspense, lazy } from 'react';
 import { 
-  Search, Plus, Trash2, ShoppingBag, User, Phone, FileText, StickyNote,
+  Search, Plus, Trash2, ShoppingBag, ShoppingCart, User, Phone, FileText, StickyNote,
   Save, AlertTriangle, Wifi, WifiOff, CheckCircle2, Printer, Download,
-  IndianRupee, QrCode, Keyboard, X, RotateCcw
+  IndianRupee, QrCode, Keyboard, X, RotateCcw, ScanBarcode, Zap, Info, Truck
 } from 'lucide-react';
 import { WINDOWS_EXE_URL } from '../../utils/constants';
 import { useBillingStore } from '../../store/useBillingStore';
@@ -1121,8 +1121,8 @@ export const BillingSection: React.FC<BillingSectionProps> = ({ onToast, onOpenA
   }
 
   return (
-    <div className={`flex flex-col ${isDenseLaptop ? 'h-[calc(100vh-3.5rem)] gap-1.5' : 'h-[calc(100vh-4.25rem)] gap-2.5'} font-sans text-[#172B4D] transition-colors ${
-      isReturnMode ? 'bg-red-50/80 p-2 rounded-2xl border-2 border-red-300' : ''
+    <div className={`flex flex-col ${isDenseLaptop ? 'h-[calc(100vh-5.4rem)] gap-2' : 'h-[calc(100vh-6rem)] gap-2.5'} text-[#15294D] transition-colors ${
+      isReturnMode ? 'bg-red-50/80 p-2 rounded-[10px] border-2 border-red-300' : ''
     }`}>
       {/* Multiple Billing Carts Tab Bar */}
       {billingSettings?.enableMultipleBillingCarts !== false && (
@@ -1136,29 +1136,31 @@ export const BillingSection: React.FC<BillingSectionProps> = ({ onToast, onOpenA
             <div
               key={cart.id}
               onClick={() => switchCart(cart.id)}
-              className={`group flex items-center gap-2.5 px-5 py-2.5 rounded-t-xl border-2 text-sm font-black cursor-pointer transition-all shrink-0 select-none ${
+              className={`group flex items-center gap-2 px-3.5 py-2 rounded-[8px] border text-[13px] font-semibold cursor-pointer transition-colors shrink-0 select-none ${
                 isActive
                   ? isRet
-                    ? 'bg-[#B91C1C] text-white border-[#7F1D1D] ring-2 ring-red-300 shadow-md'
-                    : 'bg-amber-100 text-[#92400E] border-amber-400 shadow-sm'
+                    ? 'bg-[#DC2626] text-white border-[#B91C1C]'
+                    : 'bg-[#2161E8] text-white border-[#2161E8]'
                   : isRet
-                  ? 'bg-[#DC2626] text-white border-[#B91C1C] hover:bg-[#B91C1C] shadow-xs'
-                  : 'bg-white text-[#1E293B] border-[#CBD5E1] hover:bg-[#F5F9FF] hover:border-[#94A3B8]'
+                  ? 'bg-[#FEE2E2] text-[#B91C1C] border-[#FCA5A5] hover:bg-[#FECACA]'
+                  : 'bg-white text-[#15294D] border-[#DFE6F1] hover:bg-[#F3F6FC]'
               }`}
             >
               {isRet ? (
-                <RotateCcw className="w-4 h-4 text-white" />
+                <RotateCcw className={`w-4 h-4 ${isActive ? 'text-white' : 'text-[#DC2626]'}`} />
               ) : (
-                <ShoppingBag className={`w-4 h-4 ${isActive ? 'text-[#B45309]' : 'text-[#475569]'}`} />
+                <ShoppingCart className={`w-4 h-4 ${isActive ? 'text-white' : 'text-[#15294D]'}`} />
               )}
               <span>{displayCustomer ? `${cart.label} (${displayCustomer})` : cart.label}</span>
               {count > 0 && (
-                <span className={`px-2 py-0.5 rounded-full text-xs font-mono font-black ${
+                <span className={`px-1.5 py-0.5 rounded-full text-[11px] tabular-nums font-semibold ${
                   isRet
-                    ? 'bg-white text-[#B91C1C]'
+                    ? isActive
+                      ? 'bg-white text-[#B91C1C]'
+                      : 'bg-[#DC2626] text-white'
                     : isActive
-                    ? 'bg-[#B45309] text-white'
-                    : 'bg-[#2563EB] text-white'
+                    ? 'bg-white/20 text-white'
+                    : 'bg-[#E8F0FF] text-[#2161E8]'
                 }`}>
                   {count}
                 </span>
@@ -1170,7 +1172,11 @@ export const BillingSection: React.FC<BillingSectionProps> = ({ onToast, onOpenA
                     e.stopPropagation();
                     closeCart(cart.id);
                   }}
-                  className="p-0.5 rounded hover:bg-black/10 text-[#475569] hover:text-[#DC2626] cursor-pointer"
+                  className={`p-0.5 rounded cursor-pointer transition-colors ${
+                    isActive
+                      ? 'text-white/85 hover:text-white hover:bg-white/15'
+                      : 'text-[#64748B] hover:text-[#E5484D] hover:bg-black/5'
+                  }`}
                   title="Close Cart Tab"
                 >
                   <X className="w-3.5 h-3.5" />
@@ -1182,27 +1188,27 @@ export const BillingSection: React.FC<BillingSectionProps> = ({ onToast, onOpenA
         <button
           type="button"
           onClick={() => addNewCart()}
-          className="px-4 py-2.5 rounded-t-xl bg-[#EFF6FF] hover:bg-[#DBEAFE] border-2 border-[#93C5FD] text-[#1D4ED8] text-sm font-black flex items-center gap-1.5 cursor-pointer shrink-0 shadow-2xs"
+          className="px-3.5 py-2 rounded-[8px] bg-white hover:bg-[#E8F0FF] border border-[#DFE6F1] text-[#2161E8] text-[13px] font-semibold flex items-center gap-1.5 cursor-pointer shrink-0 transition-colors"
           title="Open another billing cart"
         >
-          <Plus className="w-4 h-4" />
+          <Plus className="w-4 h-4 text-[#2161E8]" />
           New Cart
         </button>
       </div>
       )}
 
       {/* Customer Info & Bill Type Row */}
-      <div className={`grid grid-cols-12 gap-2.5 rounded-xl p-3 shrink-0 shadow-sm items-center transition-colors ${
-        isReturnMode ? 'bg-red-50 border-2 border-red-300' : 'bg-white border border-[#D8E1EC]'
+      <div className={`grid grid-cols-12 gap-2 rounded-[10px] p-2.5 shrink-0 items-center transition-colors ${
+        isReturnMode ? 'bg-red-50 border-2 border-red-300' : 'bg-white border border-[#DFE6F1]'
       }`}>
-        {/* Customer Autocomplete Input */}
-        <div className="relative col-span-3" ref={customerContainerRef}>
-          <div className={`flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 border ${
+        {/* Customer Autocomplete Input + Add Customer Button */}
+        <div className="relative col-span-3 flex items-center gap-1.5" ref={customerContainerRef}>
+          <div className={`flex-1 h-9 flex items-center gap-2 rounded-[7px] px-2.5 border ${
             isReturnMode
               ? 'bg-white border-red-200 focus-within:border-[#DC2626] focus-within:ring-1 focus-within:ring-[#DC2626]'
-              : 'bg-[#F5F9FF] border-[#D8E1EC] focus-within:border-[#2563EB] focus-within:ring-1 focus-within:ring-[#2563EB]'
+              : 'bg-white border-[#DFE6F1] focus-within:border-[#2161E8] focus-within:ring-1 focus-within:ring-[#2161E8]'
           }`}>
-            <User className={`w-4 h-4 shrink-0 ${isReturnMode ? 'text-[#DC2626]' : 'text-[#2563EB]'}`} />
+            <User className={`w-4 h-4 shrink-0 ${isReturnMode ? 'text-[#DC2626]' : 'text-[#2161E8]'}`} />
             <input
               type="text"
               placeholder="Customer Name..."
@@ -1213,19 +1219,21 @@ export const BillingSection: React.FC<BillingSectionProps> = ({ onToast, onOpenA
                 setIsCustomerDropdownOpen(true);
               }}
               onKeyDown={handleCustomerKeyDown}
-              className="w-full bg-transparent text-xs text-[#172B4D] placeholder-[#94A3B8] focus:outline-none font-medium"
+              className="w-full bg-transparent text-[13px] text-[#15294D] placeholder-[#64748B] focus:outline-none font-medium"
             />
-            <button
-              type="button"
-              onClick={() => setIsAddCustomerModalOpen(true)}
-              title="Add New Contact / Client"
-              className={`p-1 rounded transition-colors shrink-0 cursor-pointer ${
-                isReturnMode ? 'hover:bg-red-100 text-[#DC2626]' : 'hover:bg-[#DBEAFE] text-[#2563EB]'
-              }`}
-            >
-              <Plus className="w-3.5 h-3.5" />
-            </button>
           </div>
+          <button
+            type="button"
+            onClick={() => setIsAddCustomerModalOpen(true)}
+            title="Add New Contact / Client"
+            className={`w-9 h-9 rounded-[7px] border flex items-center justify-center transition-colors shrink-0 cursor-pointer ${
+              isReturnMode
+                ? 'bg-white border-red-200 hover:bg-red-100 text-[#DC2626]'
+                : 'bg-white border-[#DFE6F1] hover:bg-[#E8F0FF] text-[#2161E8]'
+            }`}
+          >
+            <Plus className="w-4 h-4" />
+          </button>
 
           {/* Autocomplete Dropdown Menu */}
           {isCustomerDropdownOpen && filteredCustomers.length > 0 && (
@@ -1266,49 +1274,49 @@ export const BillingSection: React.FC<BillingSectionProps> = ({ onToast, onOpenA
         </div>
 
         {/* Mobile Number */}
-        <div className={`col-span-2 flex items-center gap-1.5 border rounded-lg px-2.5 py-1.5 ${
+        <div className={`col-span-2 h-9 flex items-center gap-2 border rounded-[7px] px-2.5 ${
           isReturnMode
             ? 'bg-white border-red-200 focus-within:border-[#DC2626] focus-within:ring-1 focus-within:ring-[#DC2626]'
-            : 'bg-[#F5F9FF] border-[#D8E1EC] focus-within:border-[#2563EB] focus-within:ring-1 focus-within:ring-[#2563EB]'
+            : 'bg-white border-[#DFE6F1] focus-within:border-[#2161E8] focus-within:ring-1 focus-within:ring-[#2161E8]'
         }`}>
-          <Phone className={`w-4 h-4 shrink-0 ${isReturnMode ? 'text-[#DC2626]' : 'text-[#64748B]'}`} />
+          <Phone className={`w-4 h-4 shrink-0 ${isReturnMode ? 'text-[#DC2626]' : 'text-[#2161E8]'}`} />
           <input
             type="text"
             placeholder="Mobile (10 Digits)..."
             value={customerMobile}
             onChange={(e) => setCustomerInfo(customerName, e.target.value, customerGstin, customerAddress)}
-            className="w-full bg-transparent text-xs text-[#172B4D] placeholder-[#94A3B8] focus:outline-none font-mono"
+            className="w-full bg-transparent text-[13px] text-[#15294D] placeholder-[#64748B] focus:outline-none tabular-nums"
           />
         </div>
 
         {/* Customer GSTIN */}
-        <div className={`col-span-2 flex items-center gap-1.5 border rounded-lg px-2.5 py-1.5 ${
+        <div className={`col-span-2 h-9 flex items-center gap-2 border rounded-[7px] px-2.5 ${
           isReturnMode
             ? 'bg-white border-red-200 focus-within:border-[#DC2626] focus-within:ring-1 focus-within:ring-[#DC2626]'
-            : 'bg-[#F5F9FF] border-[#D8E1EC] focus-within:border-[#2563EB] focus-within:ring-1 focus-within:ring-[#2563EB]'
+            : 'bg-white border-[#DFE6F1] focus-within:border-[#2161E8] focus-within:ring-1 focus-within:ring-[#2161E8]'
         }`}>
-          <FileText className={`w-4 h-4 shrink-0 ${isReturnMode ? 'text-[#DC2626]' : 'text-[#64748B]'}`} />
+          <FileText className={`w-4 h-4 shrink-0 ${isReturnMode ? 'text-[#DC2626]' : 'text-[#2161E8]'}`} />
           <input
             type="text"
-            placeholder="GSTIN (Optional)..."
+            placeholder="GSTIN (OPTIONAL)..."
             value={customerGstin}
             onChange={(e) => setCustomerInfo(customerName, customerMobile, e.target.value.toUpperCase(), customerAddress)}
-            className="w-full bg-transparent text-xs text-[#172B4D] placeholder-[#94A3B8] focus:outline-none font-mono uppercase"
+            className="w-full bg-transparent text-[13px] text-[#15294D] placeholder-[#64748B] focus:outline-none uppercase"
           />
         </div>
 
         {/* Bill Remark / Narration */}
-        <div className={`col-span-3 flex items-center gap-1.5 border rounded-lg px-2.5 py-1.5 ${
+        <div className={`col-span-3 h-9 flex items-center gap-2 border rounded-[7px] px-2.5 ${
           isReturnMode
             ? 'bg-white border-red-200 focus-within:border-[#DC2626] focus-within:ring-1 focus-within:ring-[#DC2626]'
-            : 'bg-[#F5F9FF] border-[#D8E1EC] focus-within:border-[#2563EB] focus-within:ring-1 focus-within:ring-[#2563EB]'
+            : 'bg-white border-[#DFE6F1] focus-within:border-[#2161E8] focus-within:ring-1 focus-within:ring-[#2161E8]'
         }`}>
           <button
             type="button"
             onClick={() => setIsNewBillModalOpen(true)}
             title="Click for quick remark suggestions (Optional)"
             className={`p-0.5 rounded cursor-pointer ${
-              isReturnMode ? 'text-[#DC2626] hover:text-[#B91C1C]' : 'text-[#2563EB] hover:text-[#1D4ED8]'
+              isReturnMode ? 'text-[#DC2626] hover:text-[#B91C1C]' : 'text-[#2161E8] hover:text-[#174FC5]'
             }`}
           >
             <StickyNote className="w-4 h-4 shrink-0" />
@@ -1319,13 +1327,13 @@ export const BillingSection: React.FC<BillingSectionProps> = ({ onToast, onOpenA
             placeholder="Bill Remark (Optional)..."
             value={notes}
             onChange={(e) => setNotes(e.target.value)}
-            className="w-full bg-transparent text-xs text-[#172B4D] placeholder-[#94A3B8] focus:outline-none font-medium"
+            className="w-full bg-transparent text-[13px] text-[#15294D] placeholder-[#64748B] focus:outline-none font-medium"
           />
           {notes && (
             <button
               type="button"
               onClick={() => setNotes('')}
-              className="text-[#94A3B8] hover:text-[#B91C1C] text-xs font-bold px-1"
+              className="text-[#64748B] hover:text-[#E5484D] text-xs font-bold px-1"
               title="Clear Remark"
             >
               ×
@@ -1334,13 +1342,13 @@ export const BillingSection: React.FC<BillingSectionProps> = ({ onToast, onOpenA
         </div>
 
         {/* Bill Type Selector: GST / Simple / Estimate (Quotation) */}
-        <div className="col-span-2 flex items-center justify-end gap-1.5 px-1">
-          <div className="inline-flex bg-[#F1F5F9] border border-[#CBD5E1] p-0.5 rounded-lg text-[11px] font-black shrink-0 shadow-2xs">
+        <div className="col-span-2 flex items-center justify-end gap-1.5">
+          <div className="inline-flex bg-white border border-[#DFE6F1] p-0.5 rounded-[8px] text-[12px] font-semibold shrink-0">
             <button
               type="button"
               onClick={() => setInvoiceType('gst')}
-              className={`px-3 py-1 rounded transition-colors cursor-pointer ${
-                invoiceType === 'gst' ? 'bg-[#15803D] text-white shadow-xs' : 'text-[#64748B] hover:text-[#172B4D]'
+              className={`px-3 py-1 rounded-[6px] transition-colors cursor-pointer ${
+                invoiceType === 'gst' ? 'bg-[#2161E8] text-white' : 'text-[#15294D] hover:bg-[#F3F6FC]'
               }`}
               title="GST Tax Invoice (CGST + SGST or IGST)"
             >
@@ -1349,8 +1357,8 @@ export const BillingSection: React.FC<BillingSectionProps> = ({ onToast, onOpenA
             <button
               type="button"
               onClick={() => setInvoiceType('simple')}
-              className={`px-3 py-1 rounded transition-colors cursor-pointer ${
-                invoiceType === 'simple' ? 'bg-[#2563EB] text-white shadow-xs' : 'text-[#64748B] hover:text-[#172B4D]'
+              className={`px-3 py-1 rounded-[6px] transition-colors cursor-pointer ${
+                invoiceType === 'simple' ? 'bg-[#2161E8] text-white' : 'text-[#15294D] hover:bg-[#F3F6FC]'
               }`}
               title="Simple Retail Cash Memo"
             >
@@ -1435,11 +1443,12 @@ export const BillingSection: React.FC<BillingSectionProps> = ({ onToast, onOpenA
         </div>
       </div>
 
-      {/* Prominent Barcode / Search Fast Add Form - High Visibility (More Big) */}
-      <form onSubmit={handleAddFastItem} className={`grid grid-cols-12 gap-2.5 border-2 rounded-2xl p-3.5 items-center shrink-0 shadow-sm transition-colors ${
-        isReturnMode ? 'bg-red-100/80 border-[#EF4444]' : 'bg-[#DBEAFE]/50 border-[#BFDBFE]'
+      {/* Prominent Barcode / Search Fast Add Form - Reference Proportions (50/8/8/9/14/10) */}
+      <form onSubmit={handleAddFastItem} className={`grid grid-cols-12 lg:grid-cols-[minmax(0,50fr)_minmax(0,8fr)_minmax(0,8fr)_minmax(0,9fr)_minmax(0,14fr)_minmax(0,10fr)] gap-2 border rounded-[10px] p-2.5 items-center shrink-0 transition-colors ${
+        isReturnMode ? 'bg-red-100/80 border-2 border-[#EF4444]' : 'bg-white border-[#DFE6F1]'
       }`}>
-        <div className="col-span-6 relative">
+        <div className="col-span-6 lg:col-span-1 relative">
+          <ScanBarcode className={`w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none ${isReturnMode ? 'text-[#DC2626]' : 'text-[#2161E8]'}`} />
           <input
             ref={barcodeInputRef}
             type="text"
@@ -1456,19 +1465,21 @@ export const BillingSection: React.FC<BillingSectionProps> = ({ onToast, onOpenA
               if (fastSearch.trim().length > 0) setShowSuggestions(true);
             }}
             onKeyDown={handleSearchKeyDown}
-            className={`w-full h-14 pl-4 pr-12 bg-white border-2 rounded-xl text-base font-mono text-[#172B4D] placeholder-[#94A3B8] focus:outline-none focus:ring-4 font-bold shadow-xs ${
+            className={`w-full h-11 pl-9 pr-10 bg-white border rounded-[7px] text-[13px] text-[#15294D] placeholder-[#64748B] focus:outline-none focus:ring-2 font-medium ${
               isReturnMode
                 ? 'border-red-300 focus:border-[#DC2626] focus:ring-[#DC2626]/20'
-                : 'border-[#D8E1EC] focus:border-[#2563EB] focus:ring-[#2563EB]/20'
+                : 'border-[#DFE6F1] focus:border-[#2161E8] focus:ring-[#2161E8]/20'
             }`}
           />
           <button
             type="button"
             onClick={() => setIsProductPickerOpen(true)}
-            className="absolute right-3.5 top-1/2 -translate-y-1/2 text-[#64748B] hover:text-[#2563EB] transition-colors p-1"
+            className={`absolute right-2.5 top-1/2 -translate-y-1/2 transition-colors p-1 cursor-pointer ${
+              isReturnMode ? 'text-[#DC2626] hover:text-[#B91C1C]' : 'text-[#64748B] hover:text-[#2161E8]'
+            }`}
             title="Browse Product Catalog (F4)"
           >
-            <Search className="w-6 h-6" />
+            <Search className="w-4 h-4" />
           </button>
 
           {/* High-Visibility Screen-Spanning Product Suggestions Overlay */}
@@ -1553,9 +1564,9 @@ export const BillingSection: React.FC<BillingSectionProps> = ({ onToast, onOpenA
           )}
         </div>
 
-        <div className="col-span-1 h-14 flex flex-col justify-center bg-white border-2 border-[#D8E1EC] focus-within:border-[#2563EB] focus-within:ring-2 focus-within:ring-[#2563EB]/20 rounded-xl px-2 py-1 shadow-xs transition-all relative">
+        <div className="col-span-1 h-11 flex flex-col justify-center bg-white border border-[#DFE6F1] focus-within:border-[#2161E8] focus-within:ring-2 focus-within:ring-[#2161E8]/20 rounded-[7px] px-2.5 py-1 transition-all relative">
           <div className="flex items-center gap-1">
-            <span className="text-[10px] text-[#64748B] font-mono font-black uppercase">Qty:</span>
+            <span className="text-[11px] text-[#64748B] font-semibold uppercase">QTY:</span>
             <input
               ref={qtyInputRef}
               type="number"
@@ -1564,7 +1575,7 @@ export const BillingSection: React.FC<BillingSectionProps> = ({ onToast, onOpenA
               onChange={(e) => setFastQty(parseInt(e.target.value) || 1)}
               onKeyDown={handleQtyKeyDown}
               onFocus={(e) => e.target.select()}
-              className="w-full bg-transparent text-base font-mono text-[#15803D] font-black focus:outline-none"
+              className="w-full bg-transparent text-[13px] tabular-nums text-[#15294D] font-semibold focus:outline-none"
             />
           </div>
           {/* Wholesale Box / Pack Quick Switcher */}
@@ -1590,8 +1601,8 @@ export const BillingSection: React.FC<BillingSectionProps> = ({ onToast, onOpenA
           )}
         </div>
 
-        <div className="col-span-1 h-14 flex items-center gap-1 bg-white border-2 border-[#D8E1EC] focus-within:border-[#2563EB] focus-within:ring-2 focus-within:ring-[#2563EB]/20 rounded-xl px-2 py-1 shadow-xs transition-all">
-          <span className="text-xs text-[#64748B] font-mono font-black uppercase">Free:</span>
+        <div className="col-span-1 h-11 flex items-center gap-1 bg-white border border-[#DFE6F1] focus-within:border-[#2161E8] focus-within:ring-2 focus-within:ring-[#2161E8]/20 rounded-[7px] px-2.5 py-1 transition-all">
+          <span className="text-[11px] text-[#64748B] font-semibold uppercase">FREE:</span>
           <input
             ref={freeInputRef}
             type="number"
@@ -1599,12 +1610,12 @@ export const BillingSection: React.FC<BillingSectionProps> = ({ onToast, onOpenA
             value={fastFreeQty}
             onChange={(e) => setFastFreeQty(parseInt(e.target.value) || 0)}
             onFocus={(e) => e.target.select()}
-            className="w-full bg-transparent text-lg font-mono text-[#2563EB] font-black focus:outline-none"
+            className="w-full bg-transparent text-[13px] tabular-nums text-[#15294D] font-semibold focus:outline-none"
           />
         </div>
 
-        <div className="col-span-1 h-14 flex items-center gap-1.5 bg-white border-2 border-[#D8E1EC] focus-within:border-[#2563EB] focus-within:ring-2 focus-within:ring-[#2563EB]/20 rounded-xl px-2 py-1 shadow-xs transition-all">
-          <span className="text-xs text-[#64748B] font-mono font-black uppercase">Rate:</span>
+        <div className="col-span-1 h-11 flex items-center gap-1 bg-white border border-[#DFE6F1] focus-within:border-[#2161E8] focus-within:ring-2 focus-within:ring-[#2161E8]/20 rounded-[7px] px-2.5 py-1 transition-all">
+          <span className="text-[11px] text-[#64748B] font-semibold uppercase shrink-0">RATE: ₹</span>
           <input
             ref={rateInputRef}
             type="number"
@@ -1613,21 +1624,20 @@ export const BillingSection: React.FC<BillingSectionProps> = ({ onToast, onOpenA
             onChange={(e) => setFastRate(parseFloat(e.target.value) || 0)}
             onKeyDown={handleRateKeyDown}
             onFocus={(e) => e.target.select()}
-            className="w-full bg-transparent text-base font-mono text-[#172B4D] font-black focus:outline-none"
+            className="w-full bg-transparent text-[13px] tabular-nums text-[#15294D] font-semibold focus:outline-none"
           />
         </div>
 
         {/* Optional Item Remark Input */}
-        <div className="col-span-2 h-14 flex items-center gap-1.5 bg-white border-2 border-[#D8E1EC] focus-within:border-[#2563EB] focus-within:ring-2 focus-within:ring-[#2563EB]/20 rounded-xl px-2.5 py-1 shadow-xs transition-all">
-          <span className="text-xs text-[#64748B] font-mono font-black uppercase shrink-0">Rem:</span>
+        <div className="col-span-2 lg:col-span-1 h-11 flex items-center gap-1.5 bg-white border border-[#DFE6F1] focus-within:border-[#2161E8] focus-within:ring-2 focus-within:ring-[#2161E8]/20 rounded-[7px] px-2.5 py-1 transition-all">
           <input
             ref={itemRemarkInputRef}
             type="text"
-            placeholder="Remark (Optional)..."
+            placeholder="REMARK..."
             value={fastRemark}
             onChange={(e) => setFastRemark(e.target.value)}
             onKeyDown={handleItemRemarkKeyDown}
-            className="w-full bg-transparent text-sm font-semibold text-[#172B4D] focus:outline-none placeholder:text-[#94A3B8]"
+            className="w-full bg-transparent text-[13px] font-medium text-[#15294D] focus:outline-none placeholder:text-[#64748B]"
             title="Optional item remark (e.g. 10th EM, Damaged, Sample)"
           />
         </div>
@@ -1635,11 +1645,11 @@ export const BillingSection: React.FC<BillingSectionProps> = ({ onToast, onOpenA
         <div className="col-span-1">
           <button
             type="submit"
-            className={`w-full h-14 active:scale-98 text-white rounded-xl text-base font-black flex items-center justify-center gap-1.5 transition-all shadow-md hover:shadow-lg cursor-pointer ${
-              isReturnMode ? 'bg-[#DC2626] hover:bg-[#B91C1C]' : 'bg-[#2563EB] hover:bg-[#1D4ED8]'
+            className={`w-full h-11 text-white rounded-[8px] text-[13px] font-semibold flex items-center justify-center gap-1.5 transition-colors cursor-pointer ${
+              isReturnMode ? 'bg-[#DC2626] hover:bg-[#B91C1C]' : 'bg-[#2161E8] hover:bg-[#174FC5]'
             }`}
           >
-            <Plus className="w-5 h-5" /> Add
+            <Plus className="w-4 h-4" /> Add
           </button>
         </div>
       </form>
@@ -1647,43 +1657,39 @@ export const BillingSection: React.FC<BillingSectionProps> = ({ onToast, onOpenA
       {/* Main Billing Split: Dense Product Table & Right Totals Panel */}
       <div className="grid grid-cols-12 gap-3 flex-1 min-h-0">
         {/* Left Marg ERP Dense Product Entry Table */}
-        <div className={`col-span-9 rounded-xl overflow-hidden flex flex-col shadow-sm transition-colors ${
-          isReturnMode ? 'bg-red-50/40 border-2 border-red-300' : 'bg-white border border-[#D8E1EC]'
+        <div className={`col-span-9 rounded-[10px] overflow-hidden flex flex-col transition-colors ${
+          isReturnMode ? 'bg-red-50/40 border-2 border-red-300' : 'bg-white border border-[#DFE6F1]'
         }`}>
-          <div className={`p-3 border-b flex items-center justify-between ${
-            isReturnMode ? 'bg-[#DC2626] border-[#B91C1C]' : 'bg-[#F5F9FF] border-[#D8E1EC]'
+          <div className={`px-3.5 py-2.5 border-b flex items-center justify-between ${
+            isReturnMode ? 'bg-[#DC2626] border-[#B91C1C]' : 'bg-[#10213F] border-[#0B1830]'
           }`}>
-            <h3 className={`text-sm font-black uppercase tracking-wider flex items-center gap-2 ${
-              isReturnMode ? 'text-white' : 'text-[#172B4D]'
-            }`}>
+            <h3 className="text-[13px] font-semibold text-white uppercase tracking-wider flex items-center gap-2">
               {isReturnMode ? (
                 <RotateCcw className="w-4 h-4 text-white" />
               ) : (
-                <ShoppingBag className="w-4 h-4 text-[#2563EB]" />
+                <ShoppingBag className="w-4 h-4 text-[#E5AD45]" />
               )}
               {isReturnMode ? `Return Items Table (${items.length} Items)` : `Product Entry Table (${items.length} Items)`}
             </h3>
-            <div className="flex items-center gap-3">
+            <div className="flex items-center gap-2.5">
               <button
                 type="button"
                 onClick={() => setIsQuickAddModalOpen(true)}
-                className={`px-3 py-1.5 rounded-lg text-xs font-extrabold flex items-center gap-1 transition-colors cursor-pointer ${
+                className={`px-3 py-1 rounded-[7px] text-[12px] font-semibold flex items-center gap-1.5 transition-colors cursor-pointer ${
                   isReturnMode
                     ? 'bg-white hover:bg-red-50 text-[#B91C1C] border border-red-200'
-                    : 'bg-[#EFF6FF] hover:bg-[#DBEAFE] text-[#1D4ED8] border border-[#BFDBFE]'
+                    : 'bg-[#0B1830] hover:bg-[#192F56] text-white border border-white/15'
                 }`}
                 title="Add unidentified / unlisted item directly to bill"
               >
-                <Plus className="w-3.5 h-3.5" /> Quick Add
+                <Zap className={`w-3.5 h-3.5 ${isReturnMode ? 'text-[#B91C1C]' : 'text-[#E5AD45]'}`} /> Quick Add
               </button>
               {items.length > 0 && (
                 <button
                   onClick={() => clearBill()}
-                  className={`text-xs font-bold flex items-center gap-1 transition-colors cursor-pointer ${
-                    isReturnMode ? 'text-white hover:text-red-100' : 'text-[#B91C1C] hover:text-red-700'
-                  }`}
+                  className="text-[12px] text-red-200 hover:text-white font-semibold flex items-center gap-1 transition-colors cursor-pointer"
                 >
-                  <Trash2 className="w-4 h-4" /> {isReturnMode ? 'Clear Return' : 'Clear Bill'}
+                  <Trash2 className="w-3.5 h-3.5" /> {isReturnMode ? 'Clear Return' : 'Clear Bill'}
                 </button>
               )}
             </div>
@@ -1691,10 +1697,10 @@ export const BillingSection: React.FC<BillingSectionProps> = ({ onToast, onOpenA
 
           <div className="flex-1 overflow-y-auto">
             <table className="w-full text-left border-collapse">
-              <thead className={`font-extrabold border-b-2 sticky top-0 uppercase tracking-wider text-xs ${
+              <thead className={`font-semibold border-b sticky top-0 uppercase tracking-wider text-[12px] ${
                 isReturnMode
                   ? 'bg-red-100 text-[#7F1D1D] border-red-300'
-                  : 'bg-[#F1F5F9] text-[#0F172A] border-[#CBD5E1]'
+                  : 'bg-[#F8FAFC] text-[#15294D] border-[#DFE6F1]'
               }`}>
                 <tr>
                   <th className="py-2.5 px-3 text-center w-10">S.</th>
@@ -1714,17 +1720,29 @@ export const BillingSection: React.FC<BillingSectionProps> = ({ onToast, onOpenA
                 {items.length === 0 ? (
                   <tr>
                     <td colSpan={11} className="py-16 text-center text-[#64748B]">
-                      <div className={`w-16 h-16 rounded-2xl bg-white border p-2 mx-auto mb-3 shadow-xs flex items-center justify-center ${
-                        isReturnMode ? 'border-red-200' : 'border-[#D8E1EC]'
+                      <div className={`w-16 h-16 rounded-full mx-auto mb-3 flex items-center justify-center ${
+                        isReturnMode ? 'bg-red-100 text-[#DC2626]' : 'bg-[#E8F0FF] text-[#2161E8]'
                       }`}>
-                        <img src="/logo.png" alt="WebRajya Invoice" className="w-full h-full object-contain" />
+                        {isReturnMode ? <RotateCcw className="w-7 h-7" /> : <ShoppingCart className="w-7 h-7" />}
                       </div>
-                      <div className={`font-bold text-base ${isReturnMode ? 'text-[#991B1B]' : 'text-[#172B4D]'}`}>
+                      <div className={`font-semibold text-[15px] ${isReturnMode ? 'text-[#991B1B]' : 'text-[#15294D]'}`}>
                         {isReturnMode ? 'No return items added' : 'No items in bill'}
                       </div>
-                      <div className={`text-sm mt-1 ${isReturnMode ? 'text-[#B91C1C]/80' : 'text-[#64748B]'}`}>
+                      <div className={`text-[12px] mt-1 ${isReturnMode ? 'text-[#B91C1C]/80' : 'text-[#64748B]'}`}>
                         Scan barcode or press F4 to search product catalog
                       </div>
+                      <button
+                        type="button"
+                        onClick={() => setIsProductPickerOpen(true)}
+                        className={`mt-4 inline-flex items-center gap-2 px-3.5 py-1.5 rounded-[7px] border text-[12px] font-semibold cursor-pointer transition-colors ${
+                          isReturnMode
+                            ? 'bg-white border-red-300 text-[#B91C1C] hover:bg-red-50'
+                            : 'bg-[#F8FAFC] border-[#DFE6F1] text-[#15294D] hover:bg-[#E8F0FF] hover:text-[#2161E8]'
+                        }`}
+                      >
+                        <span className="px-1.5 py-0.5 rounded bg-[#E8F0FF] text-[#2161E8] font-mono text-[11px] font-bold">F4</span>
+                        <span>Product Search</span>
+                      </button>
                     </td>
                   </tr>
                 ) : (
@@ -1886,37 +1904,36 @@ export const BillingSection: React.FC<BillingSectionProps> = ({ onToast, onOpenA
         </div>
 
         {/* Right Totals Panel */}
-        <div className={`col-span-3 rounded-xl p-5 flex flex-col justify-between shadow-sm font-sans transition-colors ${
-          isReturnMode ? 'bg-red-50/50 border-2 border-red-300' : 'bg-white border border-[#D8E1EC]'
+        <div className={`col-span-3 rounded-[10px] overflow-hidden flex flex-col justify-between transition-colors ${
+          isReturnMode ? 'bg-red-50/50 border-2 border-red-300' : 'bg-white border border-[#DFE6F1]'
         }`}>
-          <div className="space-y-4">
-            <div className={`flex items-center justify-between border-b-2 pb-2.5 ${
-              isReturnMode ? 'border-red-300' : 'border-[#D8E1EC]'
+          <div>
+            <div className={`px-3.5 py-2.5 flex items-center justify-between border-b ${
+              isReturnMode ? 'bg-[#991B1B] border-[#7F1D1D]' : 'bg-[#10213F] border-[#0B1830]'
             }`}>
-              <h3 className={`text-sm font-black uppercase tracking-wider ${
-                isReturnMode ? 'text-[#991B1B]' : 'text-[#0F172A]'
-              }`}>
+              <h3 className="text-[13px] font-semibold text-white uppercase tracking-wider flex items-center gap-2">
+                <FileText className="w-4 h-4 text-[#E5AD45]" />
                 {isReturnMode ? 'Return Summary' : 'Bill Summary'}
               </h3>
               <button
                 type="button"
                 onClick={() => setInvoiceType(invoiceType === 'gst' ? 'simple' : 'gst')}
-                className={`px-3 py-1 rounded-lg text-xs font-black flex items-center gap-1.5 transition-all cursor-pointer border-2 shadow-2xs ${
+                className={`px-2.5 py-1 rounded-[7px] text-[11px] font-semibold flex items-center gap-1.5 transition-colors cursor-pointer border ${
                   isGstEnabled
-                    ? 'bg-[#15803D] text-white border-[#166534] hover:bg-[#166534]'
-                    : 'bg-[#F1F5F9] text-[#64748B] border-[#CBD5E1] hover:bg-[#E2E8F0]'
+                    ? 'bg-[#159B55] text-white border-[#159B55] hover:bg-[#128347]'
+                    : 'bg-[#0B1830] text-white/90 border-white/20 hover:bg-[#192F56]'
                 }`}
                 title={isGstEnabled ? 'Click to turn GST OFF' : 'Click to turn GST ON'}
               >
-                <span className={`w-2 h-2 rounded-full ${isGstEnabled ? 'bg-white' : 'bg-[#94A3B8]'}`}></span>
+                <span className={`w-1.5 h-1.5 rounded-full ${isGstEnabled ? 'bg-white' : 'bg-slate-400'}`}></span>
                 <span>{isGstEnabled ? 'GST: ON' : 'GST: OFF'}</span>
               </button>
             </div>
 
-            <div className="space-y-2.5 text-sm">
-              <div className="flex justify-between items-center text-[#475569]">
-                <span className="font-medium">{isGstEnabled ? 'Taxable Subtotal:' : 'Item Subtotal:'}</span>
-                <span className="text-[#0F172A] font-mono font-bold text-sm">₹{totals.subtotal.toFixed(2)}</span>
+            <div className="p-3.5 space-y-2 text-[13px]">
+              <div className="flex justify-between items-center text-[#64748B]">
+                <span className="font-medium text-[#15294D]">{isGstEnabled ? 'Taxable Subtotal:' : 'Item Subtotal:'}</span>
+                <span className="text-[#15294D] tabular-nums font-semibold">₹{totals.subtotal.toFixed(2)}</span>
               </div>
 
               {totals.totalDiscount > 0 && (
@@ -2021,27 +2038,27 @@ export const BillingSection: React.FC<BillingSectionProps> = ({ onToast, onOpenA
                 </div>
               </div>
 
-              <div className="flex justify-between items-center text-[#475569] pt-1 border-t border-dashed border-[#CBD5E1]">
-                <span className="font-medium">Round Off:</span>
-                <span className="text-[#0F172A] font-mono font-bold text-sm">{totals.roundOff >= 0 ? '+' : ''}₹{totals.roundOff.toFixed(2)}</span>
+              <div className="flex justify-between items-center text-[#64748B] pt-1 border-t border-dashed border-[#DFE6F1]">
+                <span className="font-medium text-[#15294D]">Round Off:</span>
+                <span className="text-[#15294D] tabular-nums font-semibold">{totals.roundOff >= 0 ? '+' : ''}₹{totals.roundOff.toFixed(2)}</span>
               </div>
             </div>
 
             {/* Rule 46(e) Statutory B2C Alert for Bills >= ₹50,000 */}
             {totals.netPayable >= 50000 && !customerGstin && (!customerAddress || !customerName || customerName.trim().toLowerCase() === 'cash customer') && (
-              <div className="p-2.5 bg-amber-50 border border-amber-300 rounded-xl text-amber-900 text-xs my-2 flex items-start gap-2 shadow-2xs">
+              <div className="mx-3.5 p-2.5 bg-amber-50 border border-amber-300 rounded-[8px] text-amber-900 text-xs my-1.5 flex items-start gap-2">
                 <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
                 <div className="text-[11px] leading-tight">
-                  <span className="font-bold">GST Rule 46(e) Compliance Alert:</span> For unregistered supplies of ₹50,000 or more, recording Customer Name, Delivery Address, and State is mandatory on the Tax Invoice.
+                  <span className="font-semibold">GST Rule 46(e) Compliance Alert:</span> For unregistered supplies of ₹50,000 or more, recording Customer Name, Delivery Address, and State is mandatory on the Tax Invoice.
                 </div>
               </div>
             )}
 
             {/* Wallet Balance Auto-Deduction Row (when Khata customer has Wallet balance) */}
             {availableWalletBalance > 0 && (
-              <div className="p-2.5 bg-[#EFF6FF] border border-[#BFDBFE] rounded-xl space-y-1 text-xs">
+              <div className="mx-3.5 p-2.5 bg-[#E8F0FF] border border-[#C7DAFF] rounded-[8px] space-y-1 text-xs mb-2">
                 <label className="flex items-center justify-between cursor-pointer">
-                  <span className="font-bold text-[#1E3A8A]">
+                  <span className="font-semibold text-[#15294D]">
                     Adjust Wallet (Avail: ₹{availableWalletBalance.toFixed(2)})
                   </span>
                   <input
@@ -2061,11 +2078,11 @@ export const BillingSection: React.FC<BillingSectionProps> = ({ onToast, onOpenA
             )}
 
             {/* Grand Net Payable / Return Refund Highlight */}
-            <div className={`p-4 border-2 rounded-xl text-center my-3 shadow-xs ${
-              isReturnMode ? 'bg-red-100 border-red-400' : 'bg-[#DBEAFE] border-[#93C5FD]'
+            <div className={`mx-3.5 p-3 border rounded-[8px] text-center my-2 ${
+              isReturnMode ? 'bg-red-100 border-red-400' : 'bg-[#E8F0FF] border-[#C7DAFF]'
             }`}>
-              <span className={`text-xs font-black uppercase tracking-wider ${
-                isReturnMode ? 'text-[#991B1B]' : 'text-[#123B70]'
+              <span className={`text-[11px] font-semibold uppercase tracking-wider ${
+                isReturnMode ? 'text-[#991B1B]' : 'text-[#15294D]'
               }`}>
                 {isReturnMode
                   ? 'Total Return Refund'
@@ -2073,8 +2090,8 @@ export const BillingSection: React.FC<BillingSectionProps> = ({ onToast, onOpenA
                   ? 'Net Payable (After Wallet)'
                   : 'Net Payable Grand Total'}
               </span>
-              <div className={`text-3xl lg:text-4xl font-black font-mono mt-1 tracking-tight ${
-                isReturnMode ? 'text-[#DC2626]' : 'text-[#123B70]'
+              <div className={`text-[32px] xl:text-[34px] font-bold tabular-nums mt-0.5 leading-tight tracking-tight ${
+                isReturnMode ? 'text-[#DC2626]' : 'text-[#10213F]'
               }`}>
                 {formatCurrency(isReturnMode ? totals.netPayable : finalPayableAfterWallet)}
               </div>
@@ -2082,9 +2099,9 @@ export const BillingSection: React.FC<BillingSectionProps> = ({ onToast, onOpenA
 
             {/* Real-time Wholesale Margin & Profit Indicator */}
             {items.length > 0 && (
-              <div className="flex items-center justify-between px-3 py-2 bg-emerald-50 border border-emerald-200 rounded-xl text-xs mb-3 shadow-2xs">
-                <span className="font-bold text-emerald-800">Est. Profit Margin:</span>
-                <span className="font-mono font-black text-emerald-700">
+              <div className="mx-3.5 flex items-center justify-between px-3 py-1.5 bg-emerald-50 border border-emerald-200 rounded-[7px] text-[12px] mb-2">
+                <span className="font-semibold text-emerald-800">Est. Profit Margin:</span>
+                <span className="tabular-nums font-bold text-emerald-700">
                   +₹{cartGrossProfit.toFixed(0)} ({cartMarginPct.toFixed(1)}%)
                 </span>
               </div>
@@ -2092,7 +2109,7 @@ export const BillingSection: React.FC<BillingSectionProps> = ({ onToast, onOpenA
           </div>
 
           {/* Action Buttons */}
-          <div className="space-y-2.5 pt-3 border-t border-[#D8E1EC]">
+          <div className="px-3.5 pb-3.5 space-y-2 pt-2 border-t border-[#DFE6F1]">
             {isReturnMode ? (
               <div className="p-3 bg-red-100/80 border-2 border-red-300 rounded-xl space-y-2.5">
                 <div className="text-[11px] font-extrabold text-[#991B1B] uppercase tracking-wider">
@@ -2134,8 +2151,8 @@ export const BillingSection: React.FC<BillingSectionProps> = ({ onToast, onOpenA
             ) : (
             <>
             {/* ── EDITABLE CASH + ONLINE PAYMENT BOX (WITH AUTO CHANGE & CREDIT) ── */}
-            <div className="p-3 bg-[#F8FAFC] border border-[#CBD5E1] rounded-xl space-y-2">
-              <div className="flex items-center justify-between text-[11px] font-extrabold text-[#172B4D] uppercase tracking-wider">
+            <div className="border border-[#DFE6F1] rounded-[8px] overflow-hidden bg-white">
+              <div className="px-3 py-1.5 bg-[#10213F] text-white flex items-center justify-between text-[11px] font-semibold uppercase tracking-wider">
                 <span>Customer Payment</span>
                 {(cashTenderedInput !== '' || onlineTenderedInput !== '') && (
                   <button
@@ -2145,12 +2162,13 @@ export const BillingSection: React.FC<BillingSectionProps> = ({ onToast, onOpenA
                       setOnlineTenderedInput('');
                       setPaymentMode('cash');
                     }}
-                    className="text-[10px] font-bold text-[#2563EB] hover:underline cursor-pointer"
+                    className="text-[10px] font-semibold text-blue-200 hover:text-white cursor-pointer"
                   >
                     Reset
                   </button>
                 )}
               </div>
+              <div className="p-2.5 space-y-2">
 
               {/* Cash Row */}
               <div className="flex items-center justify-between gap-2">
@@ -2236,11 +2254,12 @@ export const BillingSection: React.FC<BillingSectionProps> = ({ onToast, onOpenA
                   </label>
                 )}
                 <div className="flex items-center justify-between px-2">
-                  <span className="font-sans font-bold text-[#475569]">Credit (Khata)</span>
-                  <span className={`font-black ${creditDueAmount > 0 ? 'text-[#DC2626]' : 'text-[#64748B]'}`}>
+                  <span className="font-sans font-semibold text-[#64748B]">Credit (Khata)</span>
+                  <span className={`font-bold tabular-nums ${creditDueAmount > 0 ? 'text-[#E5484D]' : 'text-[#15294D]'}`}>
                     ₹{creditDueAmount.toFixed(2)}
                   </span>
                 </div>
+              </div>
               </div>
             </div>
 
@@ -2249,20 +2268,20 @@ export const BillingSection: React.FC<BillingSectionProps> = ({ onToast, onOpenA
               type="button"
               onClick={handleOnlySaveBill}
               disabled={items.length === 0 || isSubmitting}
-              className="w-full py-3.5 bg-[#16A34A] hover:bg-[#15803D] active:scale-[0.99] disabled:opacity-50 text-white rounded-xl text-sm font-black flex items-center justify-center gap-2 transition-all shadow-md cursor-pointer hover:shadow-lg"
+              className="w-full py-2.5 bg-[#159B55] hover:bg-[#128347] disabled:opacity-50 text-white rounded-[8px] text-[13px] font-semibold flex items-center justify-center gap-2 transition-colors cursor-pointer"
               title="Save bill directly without printing [F7]"
             >
-              <Save className="w-5 h-5" /> Only Save [F7]
+              <Save className="w-4 h-4" /> Only Save [F7]
             </button>
 
             <button
               type="button"
               onClick={() => handleConfirmSaveBill(totals.netPayable, true)}
               disabled={items.length === 0 || isSubmitting}
-              className="w-full py-3 bg-[#D97706] hover:bg-[#B45309] active:scale-[0.99] disabled:opacity-50 text-white rounded-xl text-sm font-black flex items-center justify-center gap-2 transition-all shadow-md cursor-pointer hover:shadow-lg"
+              className="w-full py-2.5 bg-[#2161E8] hover:bg-[#174FC5] disabled:opacity-50 text-white rounded-[8px] text-[13px] font-semibold flex items-center justify-center gap-2 transition-colors cursor-pointer"
               title={`Save bill and print paper receipt [F9]`}
             >
-              <Printer className="w-5 h-5" /> Save & Print {paperFormatLabel} [F9]
+              <Printer className="w-4 h-4" /> Save & Print {paperFormatLabel} [F9]
             </button>
 
             {billingSettings?.showQuickSettleButton === true && (
@@ -2376,19 +2395,30 @@ export const BillingSection: React.FC<BillingSectionProps> = ({ onToast, onOpenA
         }}
       />
 
-      {/* Floating Side Button for POS Shortcuts */}
-      <button
-        type="button"
-        onClick={() => setIsShortcutsDrawerOpen(true)}
-        title="POS Hotkeys & Actions (Click to open)"
-        className="fixed right-0 top-1/2 -translate-y-1/2 z-30 flex items-center justify-center py-3 px-2 bg-[#0F172A] hover:bg-[#2563EB] text-white rounded-l-xl shadow-xl border-l border-y border-slate-700/80 hover:border-blue-400 transition-all duration-200 group cursor-pointer active:scale-95"
-        style={{ writingMode: 'vertical-rl' }}
-      >
-        <span className="flex items-center gap-1.5 rotate-180 text-[11px] font-bold tracking-wider uppercase font-mono">
-          <Keyboard className="w-3.5 h-3.5 text-blue-400 group-hover:text-white transition-colors rotate-90" />
-          <span>Shortcuts</span>
-        </span>
-      </button>
+      {/* Compact Bottom Status & Shortcut Bar (Matches Reference) */}
+      <div className="hidden md:flex items-center justify-between px-1 pt-0.5 text-[11px] text-[#64748B] shrink-0">
+        <div className={`flex items-center gap-1.5 font-medium ${isReturnMode ? 'text-[#B91C1C] font-semibold' : ''}`}>
+          <Info className={`w-3.5 h-3.5 ${isReturnMode ? 'text-[#DC2626]' : 'text-[#2161E8]'}`} />
+          <span>
+            {isSubmitting
+              ? 'Saving bill...'
+              : isReturnMode
+              ? 'Return Mode Active — Items added will restore stock & issue refund...'
+              : items.length > 0
+              ? `${items.length} item(s) in active bill — Ready to settle...`
+              : 'Ready for Billing...'}
+          </span>
+        </div>
+        <button
+          type="button"
+          onClick={() => setIsShortcutsDrawerOpen(true)}
+          className="flex items-center gap-1.5 text-[#64748B] hover:text-[#2161E8] transition-colors cursor-pointer font-medium"
+          title="Click to open all POS Hotkeys & Actions"
+        >
+          <Keyboard className="w-3.5 h-3.5" />
+          <span>F7: Save | F9: Print | F4: Search</span>
+        </button>
+      </div>
 
       {/* Slide-Over Drawer for POS Shortcuts & Actions */}
       {isShortcutsDrawerOpen && (

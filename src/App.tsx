@@ -1,9 +1,9 @@
 import React, { useState, useEffect, useRef, Suspense, lazy } from 'react';
 import { 
-  ShoppingBag, Package, Boxes, Users, Receipt, Settings, Store, 
+  ShoppingBag, ShoppingCart, Package, Boxes, Users, Receipt, Settings, Store, 
   Headphones, LogOut, FileSpreadsheet, Download, Smartphone, Monitor,
   ShieldCheck, X, Calculator, LayoutGrid, ChevronDown, Maximize2, Minimize2,
-  Sparkles, Lock
+  Sparkles, Lock, Wrench
 } from 'lucide-react';
 import { BillingSection } from './components/billing/BillingSection';
 import { ToastContainer, ToastMessage } from './components/common/Toast';
@@ -327,12 +327,12 @@ export function App() {
   const effectivePermissions = user?.permissions || ROLE_PERMISSION_PRESETS[user?.role || 'admin'];
 
   const allNavItems: { id: MainSection; label: string; icon: React.ReactNode; shortcut: string; adminOnly?: boolean }[] = [
-    { id: 'billing', label: 'Invoicing', icon: <ShoppingBag className="w-4 h-4 text-white" />, shortcut: 'F2' },
-    { id: 'products', label: 'Products', icon: <Package className="w-4 h-4 text-white" />, shortcut: '' },
-    { id: 'inventory', label: 'Stock', icon: <Boxes className="w-4 h-4 text-white" />, shortcut: '' },
-    { id: 'customers', label: 'Khata', icon: <Users className="w-4 h-4 text-white" />, shortcut: '' },
-    { id: 'sales', label: 'Sales History', icon: <Receipt className="w-4 h-4 text-white" />, shortcut: '' },
-    { id: 'settings', label: 'Settings', icon: <Settings className="w-4 h-4 text-white" />, shortcut: '', adminOnly: true },
+    { id: 'billing', label: 'Invoicing', icon: <ShoppingCart className="w-4 h-4 text-current" />, shortcut: 'F2' },
+    { id: 'products', label: 'Products', icon: <Package className="w-4 h-4 text-current" />, shortcut: '' },
+    { id: 'inventory', label: 'Stock', icon: <Boxes className="w-4 h-4 text-current" />, shortcut: '' },
+    { id: 'customers', label: 'Khata', icon: <Users className="w-4 h-4 text-current" />, shortcut: '' },
+    { id: 'sales', label: 'Sales History', icon: <Receipt className="w-4 h-4 text-current" />, shortcut: '' },
+    { id: 'settings', label: 'Settings', icon: <Settings className="w-4 h-4 text-current" />, shortcut: '', adminOnly: true },
   ];
   const navItems = allNavItems.filter((item) => effectivePermissions[item.id] !== false);
 
@@ -347,81 +347,117 @@ export function App() {
   }
 
   return (
-    <div className="min-h-screen bg-[#F5F9FF] text-[#172B4D] flex flex-col font-sans antialiased">
-      {/* Compact Top Header (#123B70) */}
-      <header className="no-print bg-[#123B70] text-white shrink-0 border-b border-[#0D2D56] shadow-sm sticky top-0 z-40 px-3 sm:px-4 py-2 flex items-center justify-between safe-area-pt">
-        {/* Brand Identity */}
-        <div className="flex items-center gap-2">
-          <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-white p-0.5 shadow-sm shrink-0 flex items-center justify-center overflow-hidden border border-white/20">
+    <div className="min-h-screen bg-[#F3F6FC] text-[#15294D] flex flex-col antialiased">
+      {/* Unified Single-Row Application Header (#10213F with Gold Bottom Border) */}
+      <header className="no-print bg-[#10213F] text-white shrink-0 border-b-2 border-[#E5AD45] shadow-sm sticky top-0 z-40 px-3 lg:px-5 min-h-[64px] md:h-[74px] flex items-center justify-between gap-2 safe-area-pt">
+        {/* LEFT: Brand Identity + Vertical Separator */}
+        <div className="flex items-center gap-2.5 shrink-0">
+          <div className="w-9 h-9 rounded-[8px] bg-white p-0.5 shadow-xs shrink-0 flex items-center justify-center overflow-hidden border border-white/20">
             <img src="/logo.png" alt="WebRajya Invoice" className="w-full h-full object-contain" />
           </div>
-          <div className="flex items-center gap-2">
-            <h1 className="text-xs sm:text-sm font-black text-white tracking-wide uppercase leading-none">
-              WEBRAJYA <span className="text-[#FF8A00]">INVOICE</span>
+          <div className="flex flex-col leading-none">
+            <h1 className="text-[15px] font-bold text-white tracking-wide uppercase leading-tight">
+              WEBRAJYA
             </h1>
-            <span className="hidden sm:inline-block text-[11px] text-blue-200/80 font-medium border-l border-white/20 pl-2 leading-none">
-              GST & Retail Invoicing
+            <span className="text-[11px] font-bold text-[#E5AD45] tracking-[0.14em] uppercase leading-tight">
+              INVOICE
             </span>
-            {realtimeStatus === 'connected' ? (
-              <button 
-                type="button"
-                onClick={() => setIsSyncModalOpen(true)}
-                className="inline-flex items-center gap-1.5 text-[10px] font-mono font-bold px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-400/40 shrink-0 hover:bg-emerald-500/30 transition-all cursor-pointer active:scale-95"
-                title={`Supabase Realtime Live Sync Active • ${connectedDevices} device(s) live • Latency: ${latencyMs || 45}ms • Click for multi-device status`}
+          </div>
+          <div className="hidden md:block h-8 w-px bg-white/15 ml-2 mr-1" />
+        </div>
+
+        {/* CENTER: Desktop Navigation Items */}
+        <nav className="hidden md:flex items-center gap-1 lg:gap-1.5 overflow-x-auto py-1">
+          {navItems.map((item) => {
+            const isActive = activeSection === item.id;
+            const tooltip = item.shortcut ? `${item.label} (${item.shortcut})` : item.label;
+            return (
+              <button
+                key={item.id}
+                onClick={() => navigateToSection(item.id)}
+                title={tooltip}
+                aria-label={item.label}
+                className={`relative flex items-center gap-1.5 px-3 lg:px-3.5 py-2 rounded-[8px] text-[13px] font-semibold tracking-wide transition-colors cursor-pointer shrink-0 ${
+                  isActive
+                    ? 'bg-[#2161E8] text-white shadow-xs'
+                    : 'text-white/85 hover:bg-white/10 hover:text-white'
+                }`}
               >
-                <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span>
-                <span>Live Sync</span>
-                <span className="text-emerald-200/90 text-[9px]">({latencyMs || 45}ms)</span>
-                {connectedDevices > 1 && (
-                  <span className="bg-emerald-400/30 text-emerald-100 text-[9px] px-1 rounded-full font-black">
-                    {connectedDevices} devices
+                {item.icon}
+                <span>{item.label}</span>
+                {item.id === 'billing' && cartItemsCount > 0 && (
+                  <span className="min-w-[18px] h-[18px] px-1.5 rounded-full bg-[#E5484D] text-white text-[10px] tabular-nums font-bold flex items-center justify-center">
+                    {cartItemsCount}
+                  </span>
+                )}
+                {item.id === 'inventory' && lowStockCount > 0 && (
+                  <span className="min-w-[18px] h-[18px] px-1.5 rounded-full bg-[#F97316] text-white text-[10px] tabular-nums font-bold flex items-center justify-center">
+                    {lowStockCount}
                   </span>
                 )}
               </button>
-            ) : realtimeStatus === 'connecting' || realtimeStatus === 'reconnecting' ? (
-              <button 
-                type="button"
-                onClick={() => setIsSyncModalOpen(true)}
-                className="inline-flex items-center gap-1.5 text-[10px] font-mono font-bold px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-400/40 shrink-0 hover:bg-amber-500/30 transition-all cursor-pointer active:scale-95"
-                title="Connecting to Supabase Realtime WebSocket... Offline buffer active. Click for details."
-              >
-                <span className="w-1.5 h-1.5 rounded-full bg-amber-400 animate-pulse"></span>
-                <span>Syncing...</span>
-              </button>
-            ) : (
-              <button 
-                type="button"
-                onClick={() => setIsSyncModalOpen(true)}
-                className="inline-flex items-center gap-1 text-[10px] font-mono font-bold px-1.5 sm:px-2 py-0.5 rounded-full bg-white/10 text-blue-200/80 border border-white/20 shrink-0 hover:bg-white/20 transition-all cursor-pointer active:scale-95"
-                title="Local Database Active (Offline Buffer Ready) • Click to connect or view status"
-              >
-                <span className="w-1.5 h-1.5 rounded-full bg-blue-300"></span>
-                <span>Ready</span>
-              </button>
-            )}
-          </div>
-        </div>
+            );
+          })}
+        </nav>
 
-        {/* Right Info: Unified Tools Dropdown & Logout */}
-        <div className="flex items-center gap-1.5 sm:gap-2">
+        {/* RIGHT: Live Sync, Tools Dropdown, Fullscreen & Logout */}
+        <div className="flex items-center gap-1.5 lg:gap-2 shrink-0">
+          {realtimeStatus === 'connected' ? (
+            <button 
+              type="button"
+              onClick={() => setIsSyncModalOpen(true)}
+              className="inline-flex items-center gap-1.5 text-[12px] font-semibold px-3 py-1.5 rounded-full bg-[#0B1830] text-emerald-300 border border-emerald-500/40 shrink-0 hover:bg-[#15294D] transition-colors cursor-pointer tabular-nums"
+              title={`Supabase Realtime Live Sync Active • ${connectedDevices} device(s) live • Latency: ${latencyMs || 45}ms • Click for multi-device status`}
+            >
+              <span className="w-2 h-2 rounded-full bg-[#159B55]"></span>
+              <span className="hidden sm:inline">Live Sync</span>
+              <span className="text-emerald-200/90 text-[11px]">({latencyMs || 45}ms)</span>
+              {connectedDevices > 1 && (
+                <span className="bg-emerald-500/25 text-emerald-100 text-[10px] px-1.5 rounded-full font-bold">
+                  {connectedDevices}
+                </span>
+              )}
+            </button>
+          ) : realtimeStatus === 'connecting' || realtimeStatus === 'reconnecting' ? (
+            <button 
+              type="button"
+              onClick={() => setIsSyncModalOpen(true)}
+              className="inline-flex items-center gap-1.5 text-[12px] font-semibold px-3 py-1.5 rounded-full bg-[#0B1830] text-amber-300 border border-amber-400/40 shrink-0 hover:bg-[#15294D] transition-colors cursor-pointer"
+              title="Connecting to Supabase Realtime WebSocket... Offline buffer active. Click for details."
+            >
+              <span className="w-2 h-2 rounded-full bg-amber-400"></span>
+              <span>Syncing...</span>
+            </button>
+          ) : (
+            <button 
+              type="button"
+              onClick={() => setIsSyncModalOpen(true)}
+              className="inline-flex items-center gap-1.5 text-[12px] font-semibold px-3 py-1.5 rounded-full bg-[#0B1830] text-blue-200/90 border border-white/15 shrink-0 hover:bg-[#15294D] transition-colors cursor-pointer"
+              title="Local Database Active (Offline Buffer Ready) • Click to connect or view status"
+            >
+              <span className="w-2 h-2 rounded-full bg-blue-300"></span>
+              <span>Ready</span>
+            </button>
+          )}
+
           {/* Single Unified Menu for App Download, CA Reports, Register & Support */}
           <div className="relative" ref={toolsMenuRef}>
             <button
               type="button"
               onClick={() => setIsToolsMenuOpen((prev) => !prev)}
-              className={`text-xs font-bold px-2 sm:px-2.5 py-1.5 rounded-lg border flex items-center gap-1.5 whitespace-nowrap transition-all cursor-pointer active:scale-95 ${
+              className={`text-[13px] font-medium px-2.5 lg:px-3 py-1.5 rounded-[8px] border flex items-center gap-1.5 whitespace-nowrap transition-colors cursor-pointer ${
                 isToolsMenuOpen
-                  ? 'bg-[#1D4ED8] text-white border-blue-300 ring-2 ring-white/20 shadow-md'
-                  : 'bg-white/10 hover:bg-white/20 text-white/95 hover:text-white border-white/15 shadow-xs'
+                  ? 'bg-[#2161E8] text-white border-[#2161E8]'
+                  : 'bg-[#192F56] hover:bg-[#223C6A] text-white/95 hover:text-white border-white/15'
               }`}
               title="Tools (Install App, CA Reports, Cash Register, Support)"
               aria-expanded={isToolsMenuOpen}
               aria-haspopup="true"
             >
-              <LayoutGrid className="w-3.5 h-3.5 text-cyan-300 shrink-0" />
-              <span className="tracking-wide">Tools</span>
+              <Wrench className="w-3.5 h-3.5 text-white/85 shrink-0" />
+              <span>Tools</span>
               <ChevronDown
-                className={`w-3 h-3 text-white/70 shrink-0 transition-transform duration-200 ${
+                className={`w-3.5 h-3.5 text-white/70 shrink-0 transition-transform duration-200 ${
                   isToolsMenuOpen ? 'rotate-180' : ''
                 }`}
               />
@@ -610,28 +646,27 @@ export function App() {
           <button
             type="button"
             onClick={toggleFullscreen}
-            className={`hidden md:inline-flex items-center gap-1.5 font-bold text-xs px-2.5 py-1.5 rounded-lg border transition-all cursor-pointer active:scale-95 ${
+            className={`hidden md:inline-flex items-center justify-center p-2 rounded-[8px] border transition-colors cursor-pointer ${
               isFullscreen
-                ? 'bg-[#1D4ED8] text-cyan-200 border-cyan-300 ring-2 ring-white/20 shadow-md'
-                : 'bg-white/10 hover:bg-white/20 text-white/90 hover:text-white border-white/15 shadow-xs'
+                ? 'bg-[#2161E8] text-white border-[#2161E8]'
+                : 'bg-[#192F56] hover:bg-[#223C6A] text-white/90 hover:text-white border-white/15'
             }`}
             title={isFullscreen ? 'Exit Full Screen (Esc / F11)' : 'Enter Full Screen (F11 Kiosk Mode)'}
             aria-label={isFullscreen ? 'Exit Full Screen' : 'Enter Full Screen'}
           >
             {isFullscreen ? (
-              <Minimize2 className="w-3.5 h-3.5 text-cyan-300 shrink-0" />
+              <Minimize2 className="w-4 h-4 shrink-0" />
             ) : (
-              <Maximize2 className="w-3.5 h-3.5 text-cyan-300 shrink-0" />
+              <Maximize2 className="w-4 h-4 shrink-0" />
             )}
-            <span className="tracking-wide">{isFullscreen ? 'Exit Full' : 'Full Screen'}</span>
           </button>
 
           <button
             onClick={() => logout()}
-            className="bg-white/10 hover:bg-white/20 text-white/90 hover:text-white font-bold text-xs px-2 sm:px-2.5 py-1.5 rounded-lg border border-white/15 flex items-center gap-1.5 transition-all cursor-pointer active:scale-95"
+            className="bg-[#192F56] hover:bg-[#223C6A] text-white/95 hover:text-white font-medium text-[13px] px-2.5 lg:px-3 py-1.5 rounded-[8px] border border-white/15 flex items-center gap-1.5 transition-colors cursor-pointer"
             title="Logout of WebRajya Invoice"
           >
-            <LogOut className="w-3.5 h-3.5 text-red-300" />
+            <LogOut className="w-3.5 h-3.5 text-white/85" />
             <span className="hidden sm:inline">Logout</span>
           </button>
         </div>
@@ -669,49 +704,10 @@ export function App() {
         </div>
       )}
 
-      {/* Top Horizontal Navigation Bar with Icons & Names (Desktop) */}
-      <nav className="no-print hidden md:flex items-center gap-1.5 px-3 py-2 bg-[#123B70] text-white border-b border-[#0D2D56] sticky top-[52px] z-30 shadow-xs overflow-x-auto">
-        {navItems.map((item) => {
-          const isActive = activeSection === item.id;
-          const tooltip = item.shortcut ? `${item.label} (${item.shortcut})` : item.label;
-          return (
-            <button
-              key={item.id}
-              onClick={() => navigateToSection(item.id)}
-              title={tooltip}
-              aria-label={item.label}
-              className={`relative flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-extrabold tracking-wide transition-all cursor-pointer shrink-0 [&>svg]:w-4 [&>svg]:h-4 [&>svg]:stroke-[2.2] ${
-                isActive
-                  ? 'bg-[#2563EB] text-white shadow-sm ring-1 ring-white/25'
-                  : 'text-white/85 hover:bg-white/12 hover:text-white active:scale-[0.98]'
-              }`}
-            >
-              {item.icon}
-              <span>{item.label}</span>
-              {item.shortcut && (
-                <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-white/15 text-blue-100">
-                  {item.shortcut}
-                </span>
-              )}
-              {item.id === 'billing' && cartItemsCount > 0 && (
-                <span className="min-w-[18px] h-4.5 px-1.5 rounded-full bg-[#EF4444] text-white text-[10px] font-mono font-black flex items-center justify-center">
-                  {cartItemsCount}
-                </span>
-              )}
-              {item.id === 'inventory' && lowStockCount > 0 && (
-                <span className="min-w-[18px] h-4.5 px-1.5 rounded-full bg-amber-500 text-white text-[10px] font-mono font-black flex items-center justify-center">
-                  {lowStockCount}
-                </span>
-              )}
-            </button>
-          );
-        })}
-      </nav>
-
       {/* Workspace Body: Full-Width Main Content */}
       <div className="flex-1 flex flex-col min-h-0">
-        {/* Main Workspace Area (#F5F9FF background) */}
-        <main className="no-print flex-1 min-w-0 p-2 pb-28 md:p-3 md:pb-4 w-full mx-auto overflow-x-hidden">
+        {/* Main Workspace Area (#F3F6FC background) */}
+        <main className="no-print flex-1 min-w-0 p-2 pb-28 md:px-4 md:py-3 md:pb-2 w-full mx-auto overflow-x-hidden">
           <Suspense fallback={
             <div className="flex items-center justify-center min-h-[350px] text-xs font-bold text-[#64748B]">
               <div className="w-5 h-5 border-2 border-[#2563EB] border-t-transparent rounded-full animate-spin mr-2" />
@@ -778,7 +774,7 @@ export function App() {
       </div>
 
       {/* Mobile Fixed Bottom Navigation Bar with Safe Area Support */}
-      <nav className="md:hidden fixed bottom-0 left-0 right-0 z-40 bg-[#123B70] text-white border-t border-[#0D2D56] flex items-center justify-around py-1.5 px-2 shadow-2xl safe-area-pb">
+      <nav className="md:hidden fixed bottom-0 left-0 right-0 z-40 bg-[#10213F] text-white border-t border-[#E5AD45] flex items-center justify-around py-1.5 px-2 shadow-2xl safe-area-pb">
         {navItems.map((item) => {
           const isActive = activeSection === item.id;
           return (
@@ -787,7 +783,7 @@ export function App() {
               onClick={() => navigateToSection(item.id)}
               className={`relative flex flex-col items-center justify-center py-1.5 px-1 rounded-xl text-[10px] font-bold transition-all cursor-pointer flex-1 active:scale-95 ${
                 isActive
-                  ? 'bg-[#2563EB] text-white shadow-xs font-black'
+                  ? 'bg-[#2161E8] text-white shadow-xs font-black'
                   : 'text-blue-200/75 hover:text-white'
               }`}
             >

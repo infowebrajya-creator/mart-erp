@@ -2,22 +2,45 @@
 
 @layer base {
   :root {
-    --color-primary-navy: #123B70;
-    --color-primary-blue: #2563EB;
-    --color-blue-hover: #1D4ED8;
-    --color-blue-light: #DBEAFE;
-    --color-bg-app: #F5F9FF;
+    --wr-navy: #10213F;
+    --wr-navy-dark: #0B1830;
+
+    --wr-primary: #2161E8;
+    --wr-primary-hover: #174FC5;
+
+    --wr-gold: #E5AD45;
+
+    --wr-background: #F3F6FC;
+    --wr-surface: #FFFFFF;
+
+    --wr-text: #15294D;
+    --wr-text-secondary: #64748B;
+
+    --wr-border: #DFE6F1;
+
+    --wr-success: #159B55;
+    --wr-danger: #E5484D;
+
+    --wr-light-blue: #E8F0FF;
+
+    /* Legacy token aliases */
+    --color-primary-navy: #10213F;
+    --color-primary-blue: #2161E8;
+    --color-blue-hover: #174FC5;
+    --color-blue-light: #E8F0FF;
+    --color-bg-app: #F3F6FC;
     --color-bg-card: #FFFFFF;
-    --color-border: #D8E1EC;
-    --color-text-primary: #172B4D;
+    --color-border: #DFE6F1;
+    --color-text-primary: #15294D;
     --color-text-secondary: #64748B;
-    --color-success: #15803D;
+    --color-success: #159B55;
     --color-warning: #B45309;
-    --color-error: #B91C1C;
+    --color-error: #E5484D;
   }
 
   body {
-    @apply bg-[#F5F9FF] text-[#172B4D] font-sans antialiased selection:bg-[#DBEAFE] selection:text-[#123B70] min-h-screen overflow-x-hidden;
+    @apply bg-[#F3F6FC] text-[#15294D] antialiased selection:bg-[#E8F0FF] selection:text-[#10213F] min-h-screen overflow-x-hidden;
+    font-family: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
     -webkit-tap-highlight-color: transparent;
     touch-action: manipulation;
   }
