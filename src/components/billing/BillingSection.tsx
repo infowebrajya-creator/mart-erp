@@ -1040,6 +1040,7 @@ export const BillingSection: React.FC<BillingSectionProps> = ({ onToast, onOpenA
   return (
     <div className={`flex flex-col ${isDenseLaptop ? 'h-[calc(100vh-3.5rem)] gap-1.5' : 'h-[calc(100vh-4.25rem)] gap-2.5'} font-sans text-[#172B4D]`}>
       {/* Multiple Billing Carts Tab Bar */}
+      {billingSettings?.enableMultipleBillingCarts !== false && (
       <div className="flex items-center gap-1.5 overflow-x-auto shrink-0 pb-0.5">
         {carts.map((cart) => {
           const isActive = cart.id === activeCartId;
@@ -1090,6 +1091,7 @@ export const BillingSection: React.FC<BillingSectionProps> = ({ onToast, onOpenA
           New Cart
         </button>
       </div>
+      )}
 
       {/* Customer Info & Bill Type Row */}
       <div className="grid grid-cols-12 gap-2.5 bg-white border border-[#D8E1EC] rounded-xl p-3 shrink-0 shadow-sm items-center">

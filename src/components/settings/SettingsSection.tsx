@@ -1032,6 +1032,14 @@ export const SettingsSection: React.FC<SettingsSectionProps> = ({ onToast }) => 
                   offLabel: 'OFF'
                 },
                 {
+                  key: 'enableMultipleBillingCarts' as const,
+                  title: 'Multiple Billing Carts (Tabs)',
+                  desc: 'Show Billing Cart 1 / 2 / 3 tabs at the top of Invoicing to handle multiple customers at once.',
+                  checked: billingForm.enableMultipleBillingCarts !== false,
+                  onLabel: 'ON',
+                  offLabel: 'OFF'
+                },
+                {
                   key: 'showAdvancedModes' as const,
                   title: 'Show Specialized Document Modes',
                   desc: 'Display Bill of Supply, Delivery Challan, and Estimate tabs on the counter toolbar.',

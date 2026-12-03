@@ -100,7 +100,8 @@ export const DEFAULT_BILLING_SETTINGS: BillingSettings = {
   updateSpFromSalesCart: false,
   pinLockEnabled: false,
   adminPinHash: '',
-  showQuickSettleButton: false
+  showQuickSettleButton: false,
+  enableMultipleBillingCarts: true
 };
 
 export const DEFAULT_SUPABASE_CONFIG: SupabaseConfig = {

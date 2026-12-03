@@ -226,6 +226,7 @@ export interface BillingSettings {
   pinLockEnabled?: boolean;
   adminPinHash?: string;
   showQuickSettleButton?: boolean;
+  enableMultipleBillingCarts?: boolean;
 }
 
 export type UserRole = 'admin' | 'manager' | 'salesperson' | 'cashier';
