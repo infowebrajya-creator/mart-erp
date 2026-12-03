@@ -145,8 +145,9 @@ export async function runPaymentWorkflowTestSuite(): Promise<WorkflowTestResult[
     results.push({ name: '2. UPI Payment Record with UTR Reference', passed: false, details: e.message });
   }
 
-  // 3. TEST 3: INSUFFICIENT STOCK PREVENTION
+  // 3. TEST 3: INSUFFICIENT STOCK PREVENTION (when restrictZeroStockBilling is ON)
   try {
+    await db.keyValueSettings.put({ key: 'billingSettings', value: { restrictZeroStockBilling: true } });
     const prod = await setupTestProduct('p_low_stock', 'Stapler No. 10', 5, 80);
     const item = buildTestItem(prod, 10); // Attempting 10 when stock is 5
 
@@ -179,6 +180,7 @@ export async function runPaymentWorkflowTestSuite(): Promise<WorkflowTestResult[
       errorMessage = err.message;
     }
 
+    await db.keyValueSettings.put({ key: 'billingSettings', value: { restrictZeroStockBilling: false } });
     const checkProd = await db.products.get('p_low_stock');
     const passed = threwError && errorMessage.includes('INSUFFICIENT_STOCK') && checkProd?.stockQty === 5;
 

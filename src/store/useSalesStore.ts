@@ -353,13 +353,18 @@ export const useSalesStore = create<SalesState>((set, get) => ({
       }
     }
 
-    // 2. STOCK AVAILABILITY CHECK (Pre-transaction Guard)
-    for (const item of invoiceData.items) {
-      const product = await db.products.get(item.productId);
-      if (product) {
-        const totalDeduct = item.qty + (item.freeQty || 0);
-        if (product.stockQty < totalDeduct) {
-          throw new Error(`INSUFFICIENT_STOCK: Item "${item.productName}" has only ${product.stockQty} in stock, but ${totalDeduct} requested.`);
+    const billingSettingsRec = await db.keyValueSettings.get('billingSettings').catch(() => null);
+    const restrictZeroStockBilling = billingSettingsRec?.value?.restrictZeroStockBilling === true;
+
+    // 2. STOCK AVAILABILITY CHECK (Pre-transaction Guard, only when Restrict Zero Stock Billing is ON)
+    if (restrictZeroStockBilling) {
+      for (const item of invoiceData.items) {
+        const product = await db.products.get(item.productId);
+        if (product) {
+          const totalDeduct = item.qty + (item.freeQty || 0);
+          if (product.stockQty < totalDeduct) {
+            throw new Error(`INSUFFICIENT_STOCK: Item "${item.productName}" has only ${product.stockQty} in stock, but ${totalDeduct} requested.`);
+          }
         }
       }
     }
@@ -416,13 +421,15 @@ export const useSalesStore = create<SalesState>((set, get) => ({
         }
       }
 
-      // Re-verify stock inside transaction lock to strictly prevent concurrent race-condition overselling
-      for (const item of newInvoice.items) {
-        const product = await db.products.get(item.productId);
-        if (product) {
-          const totalDeduct = item.qty + (item.freeQty || 0);
-          if (product.stockQty < totalDeduct) {
-            throw new Error(`INSUFFICIENT_STOCK: Item "${item.productName}" has only ${product.stockQty} in stock, but ${totalDeduct} requested.`);
+      // Re-verify stock inside transaction lock only when Restrict Zero Stock Billing is ON
+      if (restrictZeroStockBilling) {
+        for (const item of newInvoice.items) {
+          const product = await db.products.get(item.productId);
+          if (product) {
+            const totalDeduct = item.qty + (item.freeQty || 0);
+            if (product.stockQty < totalDeduct) {
+              throw new Error(`INSUFFICIENT_STOCK: Item "${item.productName}" has only ${product.stockQty} in stock, but ${totalDeduct} requested.`);
+            }
           }
         }
       }
