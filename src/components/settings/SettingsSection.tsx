@@ -48,7 +48,7 @@ export const SettingsSection: React.FC<SettingsSectionProps> = ({ onToast }) => 
   const { syncWithSupabase: syncProducts } = useProductStore();
   const { syncInvoicesWithSupabase: syncInvoices } = useSalesStore();
 
-  const [activeTab, setActiveTab] = useState<'shop' | 'billing' | 'print' | 'hardware' | 'backup' | 'sound' | 'ai' | 'shortcuts' | null>(null);
+  const [activeTab, setActiveTab] = useState<'general' | 'shop' | 'billing' | 'print' | 'hardware' | 'backup' | 'sound' | 'ai' | 'shortcuts' | null>(null);
   const [soundOn, setSoundOn] = useState<boolean>(() => isSoundEnabled());
   const [isBarcodeModalOpen, setIsBarcodeModalOpen] = useState(false);
   const [hardwareScanInput, setHardwareScanInput] = useState('');
@@ -634,6 +634,14 @@ export const SettingsSection: React.FC<SettingsSectionProps> = ({ onToast }) => 
 
   const settingCategories = [
     {
+      id: 'general' as const,
+      title: 'General Settings',
+      subtitle: 'All ON/OFF toggles: Zero Stock Billing, Update SP from Cart, Fast Add & POS rules in list view',
+      icon: <Settings className="w-5 h-5 text-[#2563EB]" />,
+      iconBg: 'bg-blue-50 text-[#2563EB] border-blue-200',
+      meta: 'All Toggles'
+    },
+    {
       id: 'shop' as const,
       title: 'Shop Profile & Header',
       subtitle: 'Store name, address, GSTIN, phone, bank details & invoice tagline',
@@ -878,6 +886,7 @@ export const SettingsSection: React.FC<SettingsSectionProps> = ({ onToast }) => 
 
             <div className="flex items-center gap-2">
               <span className="text-xs font-extrabold text-[#172B4D] uppercase tracking-wider flex items-center gap-1.5">
+                {activeTab === 'general' && <><Settings className="w-4 h-4 text-[#2563EB]" /> General Settings</>}
                 {activeTab === 'shop' && <><Store className="w-4 h-4 text-[#2563EB]" /> Shop Profile</>}
                 {activeTab === 'billing' && <><Receipt className="w-4 h-4 text-[#16A34A]" /> Invoice & Tax Modes</>}
                 {activeTab === 'print' && <><Printer className="w-4 h-4 text-[#D97706]" /> Print & Paper</>}
@@ -892,6 +901,202 @@ export const SettingsSection: React.FC<SettingsSectionProps> = ({ onToast }) => 
 
           {/* Form Container */}
           <div className="bg-white border border-[#D8E1EC] rounded-2xl p-4 sm:p-6 text-xs shadow-xs">
+        {/* 0. GENERAL SETTINGS (ALL TOGGLES IN LIST FORM) */}
+        {activeTab === 'general' && (
+          <div className="max-w-4xl space-y-4">
+            <div className="border-b border-[#D8E1EC] pb-2">
+              <h3 className="text-sm font-extrabold text-[#172B4D] uppercase tracking-wider">
+                General Settings — All Controls & ON/OFF Toggles
+              </h3>
+              <p className="text-xs text-[#64748B] mt-0.5">
+                All billing rules, stock restrictions, SP sync, and POS toggles in one list. Changes sync automatically to Supabase.
+              </p>
+            </div>
+
+            <div className="bg-white border border-[#D8E1EC] rounded-xl divide-y divide-[#E2E8F0] shadow-2xs overflow-hidden">
+              {[
+                {
+                  key: 'restrictZeroStockBilling' as const,
+                  title: 'Restrict Zero Stock Billing',
+                  desc: 'Block adding or billing products with 0 or insufficient stock in POS.',
+                  checked: billingForm.restrictZeroStockBilling === true,
+                  onLabel: 'ON',
+                  offLabel: 'OFF'
+                },
+                {
+                  key: 'updateSpFromSalesCart' as const,
+                  title: 'Update Selling Price (SP) from Sales Cart',
+                  desc: 'Automatically update master product SP in database when rate is edited in sales cart.',
+                  checked: billingForm.updateSpFromSalesCart === true,
+                  onLabel: 'ON',
+                  offLabel: 'OFF'
+                },
+                {
+                  key: 'quickSearchAdd' as const,
+                  title: 'Fast Add Mode (Qty, Free, Rate & Remark Optional)',
+                  desc: 'Instantly add scanned/selected items to bill with Qty 1 and refocus search.',
+                  checked: billingForm.quickSearchAdd !== false,
+                  onLabel: 'ON',
+                  offLabel: 'OFF'
+                },
+                {
+                  key: 'showAdvancedModes' as const,
+                  title: 'Show Specialized Document Modes',
+                  desc: 'Display Bill of Supply, Delivery Challan, and Estimate tabs on the counter toolbar.',
+                  checked: Boolean(billingForm.showAdvancedModes),
+                  onLabel: 'ON',
+                  offLabel: 'OFF'
+                },
+                {
+                  key: 'enableBos' as const,
+                  title: 'Enable Bill of Supply (BOS)',
+                  desc: 'Allow creating exempt / composition Bill of Supply invoices.',
+                  checked: Boolean(billingForm.enableBos),
+                  onLabel: 'ON',
+                  offLabel: 'OFF'
+                },
+                {
+                  key: 'enableChallan' as const,
+                  title: 'Enable Delivery Challan',
+                  desc: 'Allow creating non-taxable goods dispatch Delivery Challans.',
+                  checked: Boolean(billingForm.enableChallan),
+                  onLabel: 'ON',
+                  offLabel: 'OFF'
+                },
+                {
+                  key: 'enableEstimate' as const,
+                  title: 'Enable Estimate / Quotation',
+                  desc: 'Allow creating non-posting Estimates and Quotations.',
+                  checked: Boolean(billingForm.enableEstimate),
+                  onLabel: 'ON',
+                  offLabel: 'OFF'
+                },
+                {
+                  key: 'enableIgst' as const,
+                  title: 'Enable Interstate IGST Checkbox',
+                  desc: 'Show IGST toggle on the billing counter for out-of-state GST invoices.',
+                  checked: billingForm.enableIgst !== false,
+                  onLabel: 'ON',
+                  offLabel: 'OFF'
+                }
+              ].map((item) => (
+                <div key={item.key} className="px-4 py-3.5 flex items-center justify-between gap-4 hover:bg-[#F8FAFC] transition-colors">
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-2">
+                      <span className="text-sm font-extrabold text-[#172B4D]">{item.title}</span>
+                      <span className={`text-[10px] px-2 py-0.5 rounded-full font-bold uppercase ${
+                        item.checked
+                          ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                          : 'bg-slate-100 text-slate-600 border border-slate-200'
+                      }`}>
+                        {item.checked ? item.onLabel : item.offLabel}
+                      </span>
+                    </div>
+                    <p className="text-xs text-[#64748B] mt-0.5">{item.desc}</p>
+                  </div>
+                  <label className="relative inline-flex items-center cursor-pointer shrink-0">
+                    <input
+                      type="checkbox"
+                      checked={item.checked}
+                      onChange={(e) => handleToggleBillingSetting(item.key, e.target.checked)}
+                      className="sr-only peer"
+                    />
+                    <div className="w-11 h-6 bg-gray-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-[#2563EB]"></div>
+                  </label>
+                </div>
+              ))}
+
+              {/* Default Invoice Type Row */}
+              <div className="px-4 py-3.5 flex items-center justify-between gap-4 hover:bg-[#F8FAFC] transition-colors">
+                <div>
+                  <div className="text-sm font-extrabold text-[#172B4D]">Default Invoice Mode</div>
+                  <p className="text-xs text-[#64748B] mt-0.5">Choose whether new bills start in GST Tax Invoice or Simple Cash Bill mode.</p>
+                </div>
+                <div className="flex items-center gap-1.5 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => handleToggleBillingSetting('defaultInvoiceType', 'gst')}
+                    className={`px-3 py-1.5 rounded-lg text-xs font-extrabold cursor-pointer transition-colors ${
+                      billingForm.defaultInvoiceType === 'gst'
+                        ? 'bg-[#2563EB] text-white'
+                        : 'bg-slate-100 text-[#475569] hover:bg-slate-200'
+                    }`}
+                  >
+                    GST
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleToggleBillingSetting('defaultInvoiceType', 'simple')}
+                    className={`px-3 py-1.5 rounded-lg text-xs font-extrabold cursor-pointer transition-colors ${
+                      billingForm.defaultInvoiceType === 'simple'
+                        ? 'bg-[#2563EB] text-white'
+                        : 'bg-slate-100 text-[#475569] hover:bg-slate-200'
+                    }`}
+                  >
+                    Simple
+                  </button>
+                </div>
+              </div>
+
+              {/* WhatsApp Format Row */}
+              <div className="px-4 py-3.5 flex items-center justify-between gap-4 hover:bg-[#F8FAFC] transition-colors">
+                <div>
+                  <div className="text-sm font-extrabold text-[#172B4D]">WhatsApp Receipt Format</div>
+                  <p className="text-xs text-[#64748B] mt-0.5">Format sent when sharing bills on WhatsApp.</p>
+                </div>
+                <div className="flex items-center gap-1.5 shrink-0">
+                  {(['text', 'pdf', 'image'] as const).map((fmt) => (
+                    <button
+                      key={fmt}
+                      type="button"
+                      onClick={() => handleToggleBillingSetting('whatsappFormat', fmt)}
+                      className={`px-3 py-1.5 rounded-lg text-xs font-extrabold uppercase cursor-pointer transition-colors ${
+                        billingForm.whatsappFormat === fmt
+                          ? 'bg-[#2563EB] text-white'
+                          : 'bg-slate-100 text-[#475569] hover:bg-slate-200'
+                      }`}
+                    >
+                      {fmt}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {/* Sound Effects Row */}
+              <div className="px-4 py-3.5 flex items-center justify-between gap-4 hover:bg-[#F8FAFC] transition-colors">
+                <div>
+                  <div className="flex items-center gap-2">
+                    <span className="text-sm font-extrabold text-[#172B4D]">POS Sound & Beep Effects</span>
+                    <span className={`text-[10px] px-2 py-0.5 rounded-full font-bold uppercase ${
+                      soundOn
+                        ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                        : 'bg-slate-100 text-slate-600 border border-slate-200'
+                    }`}>
+                      {soundOn ? 'ON' : 'OFF'}
+                    </span>
+                  </div>
+                  <p className="text-xs text-[#64748B] mt-0.5">Audio feedback for barcode scans, item adds, and checkout chimes.</p>
+                </div>
+                <label className="relative inline-flex items-center cursor-pointer shrink-0">
+                  <input
+                    type="checkbox"
+                    checked={soundOn}
+                    onChange={(e) => {
+                      const nextState = e.target.checked;
+                      setSoundEnabled(nextState);
+                      setSoundOn(nextState);
+                      if (nextState) playBeep();
+                      onToast('info', 'Sound Settings', nextState ? 'Audio feedback enabled' : 'Audio muted');
+                    }}
+                    className="sr-only peer"
+                  />
+                  <div className="w-11 h-6 bg-gray-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-[#2563EB]"></div>
+                </label>
+              </div>
+            </div>
+          </div>
+        )}
+
         {activeTab === 'shop' && (
           <form onSubmit={handleSaveShopProfile} className="max-w-3xl space-y-4">
             <div className="flex items-center justify-between border-b border-[#D8E1EC] pb-2">
