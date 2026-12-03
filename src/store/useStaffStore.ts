@@ -95,7 +95,7 @@ const mapStaffRow = (row: any): StaffUser => {
     : 'salesperson') as UserRole;
   return {
     id: row.id,
-    name: row.name,
+    name: String(row.name || '').toUpperCase(),
     email: row.email || undefined,
     role,
     roleLabel: row.role_label || undefined,
@@ -143,7 +143,7 @@ export const useStaffStore = create<StaffState>((set, get) => ({
     const client = requireOnlineSupabase();
     if (!client) throw new Error('Supabase connection required to add staff.');
 
-    const cleanName = name.trim();
+    const cleanName = name.trim().toUpperCase();
     const passwordHash = await hashPassword(pin.trim());
     const now = new Date().toISOString();
     const id = 'usr_' + Date.now() + '_' + Math.random().toString(36).substring(2, 6);
@@ -186,7 +186,7 @@ export const useStaffStore = create<StaffState>((set, get) => ({
     const payload: Record<string, any> = {
       updated_at: new Date().toISOString()
     };
-    if (updates.name !== undefined) payload.name = updates.name.trim();
+    if (updates.name !== undefined) payload.name = updates.name.trim().toUpperCase();
     if (updates.role !== undefined) payload.role = updates.role;
     if (updates.roleLabel !== undefined) payload.role_label = updates.roleLabel.trim() || null;
     if (updates.permissions !== undefined) payload.permissions = updates.permissions;

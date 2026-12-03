@@ -130,9 +130,9 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onOpenSupport }) => {
                   type="text"
                   required
                   value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  placeholder="Enter your name (e.g. admin)"
-                  className="w-full pl-10 pr-4 py-3 bg-[#FAF7F2] border border-[#E5D7C3] rounded-xl text-sm text-[#0F172A] placeholder-[#A39480] font-semibold focus:outline-none focus:border-[#D9683E] focus:bg-white focus:ring-2 focus:ring-[#D9683E]/20 transition-all"
+                  onChange={(e) => setEmail(e.target.value.toUpperCase())}
+                  placeholder="ADMIN"
+                  className="w-full pl-10 pr-4 py-3 bg-[#FAF7F2] border border-[#E5D7C3] rounded-xl text-sm text-[#0F172A] placeholder-[#A39480] font-semibold uppercase focus:outline-none focus:border-[#D9683E] focus:bg-white focus:ring-2 focus:ring-[#D9683E]/20 transition-all"
                 />
               </div>
             </div>

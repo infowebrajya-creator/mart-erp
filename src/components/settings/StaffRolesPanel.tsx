@@ -63,7 +63,7 @@ export const StaffRolesPanel: React.FC<StaffRolesPanelProps> = ({ onToast }) => 
 
   const openEditModal = (u: StaffUser) => {
     setEditingUser(u);
-    setName(u.name);
+    setName((u.name || '').toUpperCase());
     setPin('');
     setRole(u.role);
     setRoleLabel(u.roleLabel || '');
@@ -191,7 +191,7 @@ export const StaffRolesPanel: React.FC<StaffRolesPanelProps> = ({ onToast }) => 
               <div key={u.id} className="px-4 py-3.5 flex flex-wrap items-center justify-between gap-4 hover:bg-[#F8FAFC] transition-colors">
                 <div className="min-w-0 space-y-1">
                   <div className="flex flex-wrap items-center gap-2">
-                    <span className="text-sm font-extrabold text-[#172B4D]">{u.name}</span>
+                    <span className="text-sm font-extrabold text-[#172B4D] uppercase">{u.name}</span>
                     <span className={`text-[10px] px-2 py-0.5 rounded-full font-bold uppercase border ${ROLE_BADGE_STYLES[u.role]}`}>
                       {u.roleLabel || u.role}
                     </span>
@@ -260,9 +260,9 @@ export const StaffRolesPanel: React.FC<StaffRolesPanelProps> = ({ onToast }) => 
               <input
                 type="text"
                 value={name}
-                onChange={(e) => setName(e.target.value)}
-                placeholder="e.g. Rahul"
-                className="w-full h-10 px-3 bg-white border border-[#CBD5E1] rounded-lg text-sm font-semibold focus:border-[#2563EB] focus:outline-none"
+                onChange={(e) => setName(e.target.value.toUpperCase())}
+                placeholder="e.g. RAHUL"
+                className="w-full h-10 px-3 bg-white border border-[#CBD5E1] rounded-lg text-sm font-semibold uppercase focus:border-[#2563EB] focus:outline-none"
               />
             </div>
             <div>
