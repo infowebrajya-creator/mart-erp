@@ -1041,7 +1041,7 @@ export const BillingSection: React.FC<BillingSectionProps> = ({ onToast, onOpenA
     <div className={`flex flex-col ${isDenseLaptop ? 'h-[calc(100vh-3.5rem)] gap-1.5' : 'h-[calc(100vh-4.25rem)] gap-2.5'} font-sans text-[#172B4D]`}>
       {/* Multiple Billing Carts Tab Bar */}
       {billingSettings?.enableMultipleBillingCarts !== false && (
-      <div className="flex items-center gap-1.5 overflow-x-auto shrink-0 pb-0.5">
+      <div className="flex items-center gap-2 overflow-x-auto shrink-0 pb-0.5">
         {carts.map((cart) => {
           const isActive = cart.id === activeCartId;
           const count = isActive ? items.length : cart.items.length;
@@ -1050,16 +1050,16 @@ export const BillingSection: React.FC<BillingSectionProps> = ({ onToast, onOpenA
             <div
               key={cart.id}
               onClick={() => switchCart(cart.id)}
-              className={`group flex items-center gap-2 px-3.5 py-1.5 rounded-t-xl border text-xs font-extrabold cursor-pointer transition-all shrink-0 select-none ${
+              className={`group flex items-center gap-2.5 px-5 py-2.5 rounded-t-xl border-2 text-sm font-black cursor-pointer transition-all shrink-0 select-none ${
                 isActive
-                  ? 'bg-amber-100 text-[#92400E] border-amber-300 shadow-2xs'
-                  : 'bg-white text-[#475569] border-[#D8E1EC] hover:bg-[#F5F9FF] hover:text-[#172B4D]'
+                  ? 'bg-amber-100 text-[#92400E] border-amber-400 shadow-sm'
+                  : 'bg-white text-[#1E293B] border-[#CBD5E1] hover:bg-[#F5F9FF] hover:border-[#94A3B8]'
               }`}
             >
-              <ShoppingBag className={`w-3.5 h-3.5 ${isActive ? 'text-[#B45309]' : 'text-[#64748B]'}`} />
+              <ShoppingBag className={`w-4 h-4 ${isActive ? 'text-[#B45309]' : 'text-[#475569]'}`} />
               <span>{displayCustomer ? `${cart.label} (${displayCustomer})` : cart.label}</span>
               {count > 0 && (
-                <span className={`px-1.5 py-0.2 rounded-full text-[10px] font-mono font-black ${
+                <span className={`px-2 py-0.5 rounded-full text-xs font-mono font-black ${
                   isActive ? 'bg-[#B45309] text-white' : 'bg-[#2563EB] text-white'
                 }`}>
                   {count}
@@ -1072,10 +1072,10 @@ export const BillingSection: React.FC<BillingSectionProps> = ({ onToast, onOpenA
                     e.stopPropagation();
                     closeCart(cart.id);
                   }}
-                  className="p-0.5 rounded hover:bg-black/10 text-[#64748B] hover:text-[#DC2626] cursor-pointer"
+                  className="p-0.5 rounded hover:bg-black/10 text-[#475569] hover:text-[#DC2626] cursor-pointer"
                   title="Close Cart Tab"
                 >
-                  <X className="w-3 h-3" />
+                  <X className="w-3.5 h-3.5" />
                 </button>
               )}
             </div>
@@ -1084,10 +1084,10 @@ export const BillingSection: React.FC<BillingSectionProps> = ({ onToast, onOpenA
         <button
           type="button"
           onClick={() => addNewCart()}
-          className="px-2.5 py-1.5 rounded-t-xl bg-white hover:bg-[#EFF6FF] border border-[#D8E1EC] text-[#2563EB] text-xs font-extrabold flex items-center gap-1 cursor-pointer shrink-0"
+          className="px-4 py-2.5 rounded-t-xl bg-[#EFF6FF] hover:bg-[#DBEAFE] border-2 border-[#93C5FD] text-[#1D4ED8] text-sm font-black flex items-center gap-1.5 cursor-pointer shrink-0 shadow-2xs"
           title="Open another billing cart"
         >
-          <Plus className="w-3.5 h-3.5" />
+          <Plus className="w-4 h-4" />
           New Cart
         </button>
       </div>
