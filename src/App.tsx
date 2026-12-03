@@ -65,21 +65,8 @@ export function App() {
 
   // Invoicing is the main default page whenever opening the app
   const [activeSection, setActiveSection] = useState<MainSection>(getInitialSection);
-
-  useEffect(() => {
-    window.location.hash = activeSection;
-  }, [activeSection]);
-
-  useEffect(() => {
-    const handleHashChange = () => {
-      const hash = window.location.hash.replace('#', '') as MainSection;
-      if (['billing', 'products', 'inventory', 'customers', 'sales', 'settings'].includes(hash)) {
-        navigateToSection(hash);
-      }
-    };
-    window.addEventListener('hashchange', handleHashChange);
-    return () => window.removeEventListener('hashchange', handleHashChange);
-  }, []);
+  const activeSectionRef = useRef<MainSection>(activeSection);
+  activeSectionRef.current = activeSection;
 
   const { shopProfile, billingSettings, loadSettings } = useSettingsStore();
   const isPinLockActive = Boolean(billingSettings?.pinLockEnabled && billingSettings?.adminPinHash);
@@ -103,6 +90,27 @@ export function App() {
     setActiveSection(target);
     afterUnlock?.();
   };
+
+  const navigateToSectionRef = useRef(navigateToSection);
+  navigateToSectionRef.current = navigateToSection;
+
+  useEffect(() => {
+    if (window.location.hash !== `#${activeSection}`) {
+      window.location.hash = activeSection;
+    }
+  }, [activeSection]);
+
+  useEffect(() => {
+    const handleHashChange = () => {
+      const hash = window.location.hash.replace('#', '') as MainSection;
+      if (hash === activeSectionRef.current) return;
+      if (['billing', 'products', 'inventory', 'customers', 'sales', 'settings'].includes(hash)) {
+        navigateToSectionRef.current(hash);
+      }
+    };
+    window.addEventListener('hashchange', handleHashChange);
+    return () => window.removeEventListener('hashchange', handleHashChange);
+  }, []);
 
   useEffect(() => {
     if (!PROTECTED_SECTIONS.includes(activeSection) && unlockedSection !== null) {
