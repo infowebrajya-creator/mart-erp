@@ -336,6 +336,11 @@ export const CustomersSection: React.FC<CustomersSectionProps> = ({ onToast }) =
                           {formatCurrency(cust.creditBalance || 0)}
                         </div>
                         {hasDue && <span className="text-[9px] font-bold uppercase text-red-500 bg-red-50 px-1.5 py-0.2 rounded">Payment Due</span>}
+                        {(cust.walletBalance || 0) > 0 && (
+                          <div className="text-[10px] font-bold text-[#1D4ED8] bg-[#EFF6FF] border border-[#BFDBFE] px-1.5 py-0.5 rounded mt-0.5 inline-block">
+                            Wallet: {formatCurrency(cust.walletBalance || 0)}
+                          </div>
+                        )}
                       </td>
                       <td className="p-3 text-center">
                         <div className="flex items-center justify-center gap-1.5">

@@ -102,6 +102,7 @@ export interface Invoice {
   paymentMode: PaymentMode;
   cashAmount?: number;
   upiAmount?: number;
+  walletAdded?: number;
   paidAmount: number;
   balanceAmount: number;
   status: InvoiceStatus;
@@ -149,6 +150,7 @@ export interface Customer {
   pincode?: string;
   gstin?: string;
   creditBalance: number;
+  walletBalance?: number;
   creditLimit?: number;
   notes?: string;
   isActive?: boolean;

@@ -30,6 +30,7 @@ export function toSupabaseCustomerPayload(cust: Partial<Customer>) {
   if (cust.gstin !== undefined) payload.gstin = cust.gstin?.trim() || null;
   if (cust.address !== undefined) payload.address = cust.address?.trim() || null;
   if (cust.creditBalance !== undefined) payload.credit_balance = Number(cust.creditBalance) || 0;
+  if (cust.walletBalance !== undefined) payload.wallet_balance = Number(cust.walletBalance) || 0;
   if (cust.createdAt !== undefined) payload.created_at = cust.createdAt;
   return payload;
 }
@@ -46,6 +47,7 @@ export function mapRemoteCustomerToLocal(row: any): Customer {
     pincode: '',
     gstin: row.gstin || '',
     creditBalance: Number(row.credit_balance || 0),
+    walletBalance: Number(row.wallet_balance || 0),
     creditLimit: 0,
     notes: '',
     isActive: true,

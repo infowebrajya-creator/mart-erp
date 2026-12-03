@@ -83,6 +83,7 @@ export const BillingSection: React.FC<BillingSectionProps> = ({ onToast, onOpenA
   const [quickAddQuery, setQuickAddQuery] = useState<string | null>(null);
   const [cashTenderedInput, setCashTenderedInput] = useState<string>('');
   const [onlineTenderedInput, setOnlineTenderedInput] = useState<string>('');
+  const [keepChangeInWallet, setKeepChangeInWallet] = useState<boolean>(false);
   const [isHoldDraftsOpen, setIsHoldDraftsOpen] = useState(false);
   const [isQuickPayOpen, setIsQuickPayOpen] = useState(false);
   const [isNewBillModalOpen, setIsNewBillModalOpen] = useState(false);
@@ -609,6 +610,29 @@ export const BillingSection: React.FC<BillingSectionProps> = ({ onToast, onOpenA
     };
   };
 
+  const validateCustomerForKhataOrWallet = (resolvedMode: string): boolean => {
+    const needsCustomer = resolvedMode === 'credit' || (keepChangeInWallet && changeReturnAmount > 0);
+    if (!needsCustomer) return true;
+    const cleanName = customerName.trim();
+    const cleanMobileDigits = customerMobile.replace(/\D/g, '');
+    const isValidCustomer =
+      cleanName.length >= 2 &&
+      cleanName.toLowerCase() !== 'cash customer' &&
+      cleanMobileDigits.length >= 10;
+    if (!isValidCustomer) {
+      playError();
+      onToast(
+        'error',
+        'Invalid Customer Data',
+        resolvedMode === 'credit'
+          ? 'Please enter valid Customer Name and 10-digit Mobile to give Khata Credit.'
+          : 'Please enter valid Customer Name and 10-digit Mobile to keep amount in Khata Wallet.'
+      );
+      return false;
+    }
+    return true;
+  };
+
   const handleConfirmSaveBill = async (receivedAmount: number, shouldPrint: boolean, upiRef?: string) => {
     if (isSubmitting) return;
     if (items.length === 0) {
@@ -616,6 +640,7 @@ export const BillingSection: React.FC<BillingSectionProps> = ({ onToast, onOpenA
       return;
     }
     const resolved = resolveInlinePayment();
+    if (!validateCustomerForKhataOrWallet(resolved.mode)) return;
     setIsSubmitting(true);
 
 
@@ -646,6 +671,7 @@ export const BillingSection: React.FC<BillingSectionProps> = ({ onToast, onOpenA
         paymentMode: resolved.mode,
         cashAmount: resolved.cashAmount,
         upiAmount: resolved.upiAmount,
+        walletAdded: keepChangeInWallet && changeReturnAmount > 0 ? changeReturnAmount : undefined,
         paidAmount: receivedAmount !== totals.netPayable ? receivedAmount : resolved.paidAmount,
         balanceAmount: resolved.balanceAmount,
         isInterstate,
@@ -663,6 +689,7 @@ export const BillingSection: React.FC<BillingSectionProps> = ({ onToast, onOpenA
       setIsQuickPayOpen(false);
       setCashTenderedInput('');
       setOnlineTenderedInput('');
+      setKeepChangeInWallet(false);
       clearBill();
 
       playCashChime();
@@ -697,6 +724,8 @@ export const BillingSection: React.FC<BillingSectionProps> = ({ onToast, onOpenA
       onToast('error', 'Empty Bill', 'Cannot save bill without items.');
       return;
     }
+    const resolved = resolveInlinePayment();
+    if (!validateCustomerForKhataOrWallet(resolved.mode)) return;
     setIsSubmitting(true);
 
     try {
@@ -725,6 +754,7 @@ export const BillingSection: React.FC<BillingSectionProps> = ({ onToast, onOpenA
         paymentMode: resolveInlinePayment().mode,
         cashAmount: resolveInlinePayment().cashAmount,
         upiAmount: resolveInlinePayment().upiAmount,
+        walletAdded: keepChangeInWallet && changeReturnAmount > 0 ? changeReturnAmount : undefined,
         paidAmount: resolveInlinePayment().paidAmount,
         balanceAmount: resolveInlinePayment().balanceAmount,
         isInterstate,
@@ -739,6 +769,7 @@ export const BillingSection: React.FC<BillingSectionProps> = ({ onToast, onOpenA
 
       setCashTenderedInput('');
       setOnlineTenderedInput('');
+      setKeepChangeInWallet(false);
       clearBill();
       playCashChime();
       onToast(
@@ -1874,14 +1905,27 @@ export const BillingSection: React.FC<BillingSectionProps> = ({ onToast, onOpenA
               <div className="pt-1.5 border-t border-[#E2E8F0] space-y-1 text-xs font-mono">
                 <div className={`flex items-center justify-between px-2 py-1 rounded-lg ${changeReturnAmount > 0 ? 'bg-emerald-50 border border-emerald-200' : ''}`}>
                   <span className="font-sans font-bold text-[#475569]">
-                    {changeReturnAmount > 0 ? 'Change (Return to Customer)' : 'Change'}
+                    {changeReturnAmount > 0 ? (keepChangeInWallet ? 'Wallet Deposit' : 'Change (Return to Customer)') : 'Change'}
                   </span>
                   <span className={`font-black ${changeReturnAmount > 0 ? 'text-[#15803D] text-sm' : 'text-[#64748B]'}`}>
                     ₹{changeReturnAmount.toFixed(2)}
                   </span>
                 </div>
+                {changeReturnAmount > 0 && (
+                  <label className="flex items-center justify-between px-2 py-1 rounded-lg bg-[#EFF6FF] border border-[#BFDBFE] cursor-pointer font-sans">
+                    <span className="text-[11px] font-bold text-[#1E3A8A]">
+                      Keep ₹{changeReturnAmount.toFixed(2)} in Khata Wallet
+                    </span>
+                    <input
+                      type="checkbox"
+                      checked={keepChangeInWallet}
+                      onChange={(e) => setKeepChangeInWallet(e.target.checked)}
+                      className="w-4 h-4 rounded border-[#93C5FD] text-[#2563EB] cursor-pointer"
+                    />
+                  </label>
+                )}
                 <div className="flex items-center justify-between px-2">
-                  <span className="font-sans font-bold text-[#475569]">Credit</span>
+                  <span className="font-sans font-bold text-[#475569]">Credit (Khata)</span>
                   <span className={`font-black ${creditDueAmount > 0 ? 'text-[#DC2626]' : 'text-[#64748B]'}`}>
                     ₹{creditDueAmount.toFixed(2)}
                   </span>

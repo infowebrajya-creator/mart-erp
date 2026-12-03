@@ -448,22 +448,32 @@ export const useSalesStore = create<SalesState>((set, get) => ({
         if (existingCust) {
           touchedCustomerId = existingCust.id;
           let newCreditBalance = existingCust.creditBalance || 0;
+          let newWalletBalance = existingCust.walletBalance || 0;
           if (invoiceData.paymentMode === 'credit') {
-            newCreditBalance += invoiceData.netPayable;
+            const dueToAdd = invoiceData.balanceAmount > 0 ? invoiceData.balanceAmount : invoiceData.netPayable;
+            newCreditBalance += dueToAdd;
+          }
+          if ((invoiceData.walletAdded || 0) > 0) {
+            newWalletBalance += Number(invoiceData.walletAdded || 0);
           }
           await db.customers.update(existingCust.id, {
             creditBalance: newCreditBalance,
+            walletBalance: newWalletBalance,
             updatedAt: now.toISOString(),
           });
         } else {
           touchedCustomerId = 'cust_' + Date.now() + '_' + Math.random().toString(36).substring(2, 6);
+          const dueToAdd = invoiceData.paymentMode === 'credit'
+            ? (invoiceData.balanceAmount > 0 ? invoiceData.balanceAmount : invoiceData.netPayable)
+            : 0;
           await db.customers.put({
             id: touchedCustomerId,
             name: custName || `Client (${cleanMobile})`,
             mobile: cleanMobile,
             gstin: invoiceData.customerGstin?.trim() || undefined,
             address: invoiceData.customerAddress?.trim() || undefined,
-            creditBalance: invoiceData.paymentMode === 'credit' ? invoiceData.netPayable : 0,
+            creditBalance: dueToAdd,
+            walletBalance: Number(invoiceData.walletAdded || 0),
             isActive: true,
             createdAt: now.toISOString(),
             updatedAt: now.toISOString()
