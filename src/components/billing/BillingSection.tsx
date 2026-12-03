@@ -44,7 +44,8 @@ export const BillingSection: React.FC<BillingSectionProps> = ({ onToast, onOpenA
     setCustomerInfo, setInvoiceType, setPaymentMode, setBillDiscountAmount, setBillDiscountPct, setFreightAmount, setIsInterstate, setNotes,
     addItemByProduct, updateItemQty, updateItemFreeQty, updateItemRate, updateItemRemark,
     updateItemSchemeDiscount, updateItemAddlDiscount, removeItem, clearBill,
-    restoreActiveCartFromIndexedDB
+    restoreActiveCartFromIndexedDB,
+    carts, activeCartId, switchCart, addNewCart, closeCart
   } = useBillingStore();
 
   const { products, isLoading: isCatalogLoading, loadProducts, updateProduct } = useProductStore();
@@ -1038,6 +1039,58 @@ export const BillingSection: React.FC<BillingSectionProps> = ({ onToast, onOpenA
 
   return (
     <div className={`flex flex-col ${isDenseLaptop ? 'h-[calc(100vh-3.5rem)] gap-1.5' : 'h-[calc(100vh-4.25rem)] gap-2.5'} font-sans text-[#172B4D]`}>
+      {/* Multiple Billing Carts Tab Bar */}
+      <div className="flex items-center gap-1.5 overflow-x-auto shrink-0 pb-0.5">
+        {carts.map((cart) => {
+          const isActive = cart.id === activeCartId;
+          const count = isActive ? items.length : cart.items.length;
+          const displayCustomer = isActive ? customerName : cart.customerName;
+          return (
+            <div
+              key={cart.id}
+              onClick={() => switchCart(cart.id)}
+              className={`group flex items-center gap-2 px-3.5 py-1.5 rounded-t-xl border text-xs font-extrabold cursor-pointer transition-all shrink-0 select-none ${
+                isActive
+                  ? 'bg-amber-100 text-[#92400E] border-amber-300 shadow-2xs'
+                  : 'bg-white text-[#475569] border-[#D8E1EC] hover:bg-[#F5F9FF] hover:text-[#172B4D]'
+              }`}
+            >
+              <ShoppingBag className={`w-3.5 h-3.5 ${isActive ? 'text-[#B45309]' : 'text-[#64748B]'}`} />
+              <span>{displayCustomer ? `${cart.label} (${displayCustomer})` : cart.label}</span>
+              {count > 0 && (
+                <span className={`px-1.5 py-0.2 rounded-full text-[10px] font-mono font-black ${
+                  isActive ? 'bg-[#B45309] text-white' : 'bg-[#2563EB] text-white'
+                }`}>
+                  {count}
+                </span>
+              )}
+              {carts.length > 1 && (
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    closeCart(cart.id);
+                  }}
+                  className="p-0.5 rounded hover:bg-black/10 text-[#64748B] hover:text-[#DC2626] cursor-pointer"
+                  title="Close Cart Tab"
+                >
+                  <X className="w-3 h-3" />
+                </button>
+              )}
+            </div>
+          );
+        })}
+        <button
+          type="button"
+          onClick={() => addNewCart()}
+          className="px-2.5 py-1.5 rounded-t-xl bg-white hover:bg-[#EFF6FF] border border-[#D8E1EC] text-[#2563EB] text-xs font-extrabold flex items-center gap-1 cursor-pointer shrink-0"
+          title="Open another billing cart"
+        >
+          <Plus className="w-3.5 h-3.5" />
+          New Cart
+        </button>
+      </div>
+
       {/* Customer Info & Bill Type Row */}
       <div className="grid grid-cols-12 gap-2.5 bg-white border border-[#D8E1EC] rounded-xl p-3 shrink-0 shadow-sm items-center">
         {/* Customer Autocomplete Input */}

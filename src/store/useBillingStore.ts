@@ -3,6 +3,25 @@ import type { InvoiceItem, Product, PaymentMode, InvoiceType, DraftInvoice, Invo
 import { calculateItemTaxes } from '../lib/taxCalculator';
 import { db } from '../lib/db';
 
+export interface BillingCartSlot {
+  id: string;
+  label: string;
+  customerName: string;
+  customerMobile: string;
+  customerGstin: string;
+  customerAddress: string;
+  invoiceType: InvoiceType;
+  items: InvoiceItem[];
+  paymentMode: PaymentMode;
+  paidAmount: number;
+  billDiscountAmount: number;
+  billDiscountPct: number;
+  freightAmount: number;
+  isInterstate: boolean;
+  notes: string;
+  idempotencyKey: string;
+}
+
 interface BillingState {
   customerName: string;
   customerMobile: string;
@@ -20,8 +39,13 @@ interface BillingState {
   idempotencyKey: string;
   restrictZeroStockBilling: boolean;
   defaultInvoiceType: InvoiceType;
+  carts: BillingCartSlot[];
+  activeCartId: string;
 
   // Actions
+  switchCart: (cartId: string) => void;
+  addNewCart: () => void;
+  closeCart: (cartId: string) => void;
   setCustomerInfo: (name: string, mobile: string, gstin?: string, address?: string) => void;
   setInvoiceType: (type: InvoiceType) => void;
   setPaymentMode: (mode: PaymentMode) => void;
@@ -57,6 +81,30 @@ interface BillingState {
 }
 
 const generateIdemKey = () => 'idem_' + Date.now() + '_' + Math.random().toString(36).substring(2, 6);
+const createEmptyCartSlot = (id: string, label: string, defaultInvoiceType: InvoiceType = 'simple'): BillingCartSlot => ({
+  id,
+  label,
+  customerName: '',
+  customerMobile: '',
+  customerGstin: '',
+  customerAddress: '',
+  invoiceType: defaultInvoiceType,
+  items: [],
+  paymentMode: 'cash',
+  paidAmount: 0,
+  billDiscountAmount: 0,
+  billDiscountPct: 0,
+  freightAmount: 0,
+  isInterstate: false,
+  notes: '',
+  idempotencyKey: generateIdemKey()
+});
+
+const INITIAL_CARTS: BillingCartSlot[] = [
+  createEmptyCartSlot('cart_1', 'Billing Cart 1', 'simple'),
+  createEmptyCartSlot('cart_2', 'Billing Cart 2', 'simple'),
+  createEmptyCartSlot('cart_3', 'Billing Cart 3', 'simple')
+];
 let persistCartTimer: any = null;
 
 export const useBillingStore = create<BillingState>((set, get) => ({
@@ -76,7 +124,140 @@ export const useBillingStore = create<BillingState>((set, get) => ({
   idempotencyKey: generateIdemKey(),
   restrictZeroStockBilling: false,
   defaultInvoiceType: 'simple',
+  carts: INITIAL_CARTS,
+  activeCartId: 'cart_1',
   drafts: [],
+
+  switchCart: (cartId: string) => {
+    const state = get();
+    if (cartId === state.activeCartId) return;
+    const target = state.carts.find((c) => c.id === cartId);
+    if (!target) return;
+
+    const updatedCarts = state.carts.map((c) =>
+      c.id === state.activeCartId
+        ? {
+            ...c,
+            customerName: state.customerName,
+            customerMobile: state.customerMobile,
+            customerGstin: state.customerGstin,
+            customerAddress: state.customerAddress,
+            invoiceType: state.invoiceType,
+            items: state.items,
+            paymentMode: state.paymentMode,
+            paidAmount: state.paidAmount,
+            billDiscountAmount: state.billDiscountAmount,
+            billDiscountPct: state.billDiscountPct,
+            freightAmount: state.freightAmount,
+            isInterstate: state.isInterstate,
+            notes: state.notes,
+            idempotencyKey: state.idempotencyKey
+          }
+        : c
+    );
+
+    set({
+      carts: updatedCarts,
+      activeCartId: target.id,
+      customerName: target.customerName,
+      customerMobile: target.customerMobile,
+      customerGstin: target.customerGstin,
+      customerAddress: target.customerAddress,
+      invoiceType: target.invoiceType,
+      items: target.items,
+      paymentMode: target.paymentMode,
+      paidAmount: target.paidAmount,
+      billDiscountAmount: target.billDiscountAmount,
+      billDiscountPct: target.billDiscountPct,
+      freightAmount: target.freightAmount,
+      isInterstate: target.isInterstate,
+      notes: target.notes,
+      idempotencyKey: target.idempotencyKey
+    });
+    get().persistActiveCartToIndexedDB(true);
+  },
+
+  addNewCart: () => {
+    const state = get();
+    const nextNum = state.carts.length + 1;
+    const newId = `cart_${Date.now()}_${nextNum}`;
+    const newSlot = createEmptyCartSlot(newId, `Billing Cart ${nextNum}`, state.defaultInvoiceType || 'simple');
+
+    const updatedCarts = state.carts.map((c) =>
+      c.id === state.activeCartId
+        ? {
+            ...c,
+            customerName: state.customerName,
+            customerMobile: state.customerMobile,
+            customerGstin: state.customerGstin,
+            customerAddress: state.customerAddress,
+            invoiceType: state.invoiceType,
+            items: state.items,
+            paymentMode: state.paymentMode,
+            paidAmount: state.paidAmount,
+            billDiscountAmount: state.billDiscountAmount,
+            billDiscountPct: state.billDiscountPct,
+            freightAmount: state.freightAmount,
+            isInterstate: state.isInterstate,
+            notes: state.notes,
+            idempotencyKey: state.idempotencyKey
+          }
+        : c
+    );
+
+    set({
+      carts: [...updatedCarts, newSlot],
+      activeCartId: newId,
+      customerName: '',
+      customerMobile: '',
+      customerGstin: '',
+      customerAddress: '',
+      invoiceType: state.defaultInvoiceType || 'simple',
+      items: [],
+      paymentMode: 'cash',
+      paidAmount: 0,
+      billDiscountAmount: 0,
+      billDiscountPct: 0,
+      freightAmount: 0,
+      isInterstate: false,
+      notes: '',
+      idempotencyKey: newSlot.idempotencyKey
+    });
+    get().persistActiveCartToIndexedDB(true);
+  },
+
+  closeCart: (cartId: string) => {
+    const state = get();
+    if (state.carts.length <= 1) return;
+    const idx = state.carts.findIndex((c) => c.id === cartId);
+    if (idx < 0) return;
+
+    const remaining = state.carts.filter((c) => c.id !== cartId);
+    if (cartId === state.activeCartId) {
+      const nextActive = remaining[Math.max(0, idx - 1)];
+      set({
+        carts: remaining,
+        activeCartId: nextActive.id,
+        customerName: nextActive.customerName,
+        customerMobile: nextActive.customerMobile,
+        customerGstin: nextActive.customerGstin,
+        customerAddress: nextActive.customerAddress,
+        invoiceType: nextActive.invoiceType,
+        items: nextActive.items,
+        paymentMode: nextActive.paymentMode,
+        paidAmount: nextActive.paidAmount,
+        billDiscountAmount: nextActive.billDiscountAmount,
+        billDiscountPct: nextActive.billDiscountPct,
+        freightAmount: nextActive.freightAmount,
+        isInterstate: nextActive.isInterstate,
+        notes: nextActive.notes,
+        idempotencyKey: nextActive.idempotencyKey
+      });
+    } else {
+      set({ carts: remaining });
+    }
+    get().persistActiveCartToIndexedDB(true);
+  },
 
   setCustomerInfo: (customerName, customerMobile, customerGstin = '', customerAddress = '') => {
     set({ customerName, customerMobile, customerGstin, customerAddress });
@@ -355,12 +536,19 @@ export const useBillingStore = create<BillingState>((set, get) => ({
   },
 
   clearBill: () => {
+    const state = get();
+    const defaultType = state.defaultInvoiceType || 'simple';
+    const freshKey = generateIdemKey();
+    const updatedCarts = state.carts.map((c) =>
+      c.id === state.activeCartId ? createEmptyCartSlot(c.id, c.label, defaultType) : c
+    );
     set({
+      carts: updatedCarts,
       customerName: '',
       customerMobile: '',
       customerGstin: '',
       customerAddress: '',
-      invoiceType: get().defaultInvoiceType || 'simple',
+      invoiceType: defaultType,
       items: [],
       paymentMode: 'cash',
       paidAmount: 0,
@@ -369,7 +557,7 @@ export const useBillingStore = create<BillingState>((set, get) => ({
       freightAmount: 0,
       isInterstate: false,
       notes: '',
-      idempotencyKey: generateIdemKey()
+      idempotencyKey: freshKey
     });
     db.keyValueSettings.delete('activeBillingCart').catch(() => {});
   },
