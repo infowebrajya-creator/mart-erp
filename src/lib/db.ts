@@ -95,7 +95,9 @@ export const DEFAULT_BILLING_SETTINGS: BillingSettings = {
   enableIgst: true,
   whatsappFormat: 'text',
   whatsappPdfStyle: 'a5',
-  quickSearchAdd: true
+  quickSearchAdd: true,
+  restrictZeroStockBilling: false,
+  updateSpFromSalesCart: false
 };
 
 export const DEFAULT_SUPABASE_CONFIG: SupabaseConfig = {

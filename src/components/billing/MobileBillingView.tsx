@@ -12,6 +12,7 @@ import { useCustomerStore } from '../../store/useCustomerStore';
 import { formatCurrency } from '../../utils/formatters';
 import { CameraScannerModal } from '../common/CameraScannerModal';
 import { QuickPriceModal } from './QuickPriceModal';
+import { QuickAddProductModal } from './QuickAddProductModal';
 import { playBeep, playError } from '../../utils/audio';
 import { db } from '../../lib/db';
 import type { Product, Customer } from '../../types';
@@ -54,7 +55,7 @@ export const MobileBillingView: React.FC<MobileBillingViewProps> = ({
     updateItemSchemeDiscount, removeItem, clearBill, saveCurrentAsDraft
   } = useBillingStore();
 
-  const { products } = useProductStore();
+  const { products, updateProduct } = useProductStore();
   const { customers, findOrCreateCustomer } = useCustomerStore();
   const { billingSettings } = useSettingsStore();
 
@@ -63,6 +64,7 @@ export const MobileBillingView: React.FC<MobileBillingViewProps> = ({
   const [viewMode, setViewMode] = useState<'cart' | 'grid'>('cart');
   const [selectedGridCategory, setSelectedGridCategory] = useState<string>('All Categories');
   const [isCustomerDrawerOpen, setIsCustomerDrawerOpen] = useState(false);
+  const [quickAddQuery, setQuickAddQuery] = useState<string | null>(null);
   const [isBreakdownOpen, setIsBreakdownOpen] = useState(false);
   const [isCameraScannerOpen, setIsCameraScannerOpen] = useState(false);
   const [isQuickPriceOpen, setIsQuickPriceOpen] = useState(false);
@@ -101,11 +103,27 @@ export const MobileBillingView: React.FC<MobileBillingViewProps> = ({
     }
   };
 
+  const handleSyncProductSp = async (itemId: string, productId: string, productName: string, newRate: number) => {
+    if (billingSettings?.updateSpFromSalesCart !== true) return;
+    if (itemId.startsWith('custom_item_') || !newRate || newRate <= 0) return;
+    const prod = products.find(p => p.id === productId);
+    if (!prod || prod.saleRate === newRate) return;
+    await updateProduct(productId, { saleRate: newRate });
+    onToast('info', 'SP Updated', `"${productName}" master SP updated to ₹${newRate.toFixed(2)}.`);
+  };
+
   // 1-Tap Quick Product Adder with Haptic Touch & Audio Beep
-  const handleQuickTapProduct = (prod: Product) => {
+  const handleQuickTapProduct = (prod: Product): boolean => {
+    const res = addItemByProduct(prod, 1);
+    if (!res.added) {
+      triggerHaptic([70, 40, 70]);
+      playError();
+      onToast('error', 'Stock Restricted', res.reason || `"${prod.name}" is out of stock.`);
+      return false;
+    }
     triggerHaptic(25);
     playBeep();
-    addItemByProduct(prod, 1);
+    return true;
   };
 
   // Indian Speech Recognition (Voice Dictation)
@@ -178,14 +196,17 @@ export const MobileBillingView: React.FC<MobileBillingViewProps> = ({
 
     if (found) {
       triggerHaptic([35, 30, 35]);
-      handleQuickTapProduct(found);
-      setSearchQuery('');
-      onToast('success', 'Barcode Added to Bill', `Added "${found.name}" (₹${found.saleRate}) to cart.`);
+      const added = handleQuickTapProduct(found);
+      if (added) {
+        setSearchQuery('');
+        onToast('success', 'Barcode Added to Bill', `Added "${found.name}" (₹${found.saleRate}) to cart.`);
+      }
     } else {
       triggerHaptic([70, 40, 70]);
       playError();
       setSearchQuery(rawCode);
-      onToast('info', 'Barcode Scanned', `Scanned: "${rawCode}". No exact match found, searching catalog.`);
+      onToast('error', 'No Result — Add Product First', `Barcode "${rawCode}" is not in database. Add product first.`);
+      setQuickAddQuery(rawCode);
     }
   };
 
@@ -222,8 +243,14 @@ export const MobileBillingView: React.FC<MobileBillingViewProps> = ({
   }, [products, searchQuery]);
 
   const handleAddProduct = (prod: Product) => {
+    const res = addItemByProduct(prod, 1);
+    if (!res.added) {
+      triggerHaptic([70, 40, 70]);
+      playError();
+      onToast('error', 'Stock Restricted', res.reason || `"${prod.name}" is out of stock.`);
+      return;
+    }
     playBeep();
-    addItemByProduct(prod, 1);
     setSearchQuery('');
   };
 
@@ -462,8 +489,18 @@ export const MobileBillingView: React.FC<MobileBillingViewProps> = ({
         {searchQuery.trim().length > 0 && (
           <div className="absolute left-0 right-0 top-full mt-1.5 bg-white border border-[#D8E1EC] rounded-xl shadow-xl z-30 max-h-72 overflow-y-auto divide-y divide-gray-100 animate-in fade-in duration-100">
             {matchingProducts.length === 0 ? (
-              <div className="p-4 text-center text-xs text-[#64748B]">
-                No products found for "{searchQuery}"
+              <div className="p-4 text-center text-xs text-[#64748B] space-y-2.5">
+                <div className="font-bold text-[#B91C1C]">
+                  No result found for "{searchQuery.trim()}"
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setQuickAddQuery(searchQuery.trim())}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-[#2563EB] text-white text-xs font-extrabold rounded-lg shadow-xs cursor-pointer"
+                >
+                  <Plus className="w-3.5 h-3.5" />
+                  Add Product First
+                </button>
               </div>
             ) : (
               matchingProducts.map((prod) => (
@@ -779,10 +816,23 @@ export const MobileBillingView: React.FC<MobileBillingViewProps> = ({
 
                 {/* Card Footer: Rate, Touch Quantity Stepper, Line Total */}
                 <div className="flex items-center justify-between pt-1 border-t border-gray-100">
-                  {/* Unit Rate & MRP */}
+                  {/* Unit Rate (Editable SP) & MRP */}
                   <div>
-                    <div className="text-xs font-bold text-[#172B4D] font-mono">
-                      ₹{item.unitRate.toFixed(2)}
+                    <div className="flex items-center gap-1 text-xs font-bold text-[#172B4D] font-mono">
+                      <span>₹</span>
+                      <input
+                        type="number"
+                        step="0.01"
+                        value={item.unitRate}
+                        onChange={(e) => updateItemRate(item.id, parseFloat(e.target.value) || 0)}
+                        onBlur={(e) => void handleSyncProductSp(item.id, item.productId, item.productName, parseFloat(e.target.value) || 0)}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter') {
+                            (e.target as HTMLInputElement).blur();
+                          }
+                        }}
+                        className="w-16 px-1 py-0.5 bg-[#F8FAFC] border border-[#CBD5E1] rounded text-xs font-bold text-[#172B4D] font-mono focus:border-[#2563EB] focus:bg-white focus:outline-none"
+                      />
                     </div>
                     {item.mrp > item.unitRate && (
                       <div className="text-[10px] text-[#94A3B8] line-through font-mono">
@@ -808,7 +858,13 @@ export const MobileBillingView: React.FC<MobileBillingViewProps> = ({
                       type="number"
                       min={1}
                       value={item.qty}
-                      onChange={(e) => updateItemQty(item.id, Math.max(1, parseInt(e.target.value) || 1))}
+                      onChange={(e) => {
+                        const ok = updateItemQty(item.id, Math.max(1, parseInt(e.target.value) || 1));
+                        if (!ok) {
+                          playError();
+                          onToast('error', 'Stock Limit Reached', `Only ${item.availableStock} ${item.unit} available in stock.`);
+                        }
+                      }}
                       className="w-9 h-7 bg-transparent text-center font-mono font-black text-xs text-[#172B4D] focus:bg-white focus:outline-none rounded"
                     />
 
@@ -816,7 +872,11 @@ export const MobileBillingView: React.FC<MobileBillingViewProps> = ({
                       type="button"
                       onClick={() => {
                         triggerHaptic(15);
-                        updateItemQty(item.id, item.qty + 1);
+                        const ok = updateItemQty(item.id, item.qty + 1);
+                        if (!ok) {
+                          playError();
+                          onToast('error', 'Stock Limit Reached', `Only ${item.availableStock} ${item.unit} available in stock.`);
+                        }
                       }}
                       className="w-8 h-8 rounded bg-white text-[#172B4D] flex items-center justify-center font-bold text-sm shadow-2xs active:bg-gray-100 cursor-pointer active:scale-90 transition-transform"
                     >
@@ -1075,6 +1135,20 @@ export const MobileBillingView: React.FC<MobileBillingViewProps> = ({
         isOpen={isQuickPriceOpen}
         onClose={() => setIsQuickPriceOpen(false)}
         onToast={onToast}
+      />
+
+      <QuickAddProductModal
+        isOpen={quickAddQuery !== null}
+        initialQuery={quickAddQuery || ''}
+        onClose={() => setQuickAddQuery(null)}
+        onToast={onToast}
+        onProductCreated={(created) => {
+          const added = handleQuickTapProduct(created);
+          if (added) {
+            setSearchQuery('');
+            onToast('success', 'Added to Bill', `"${created.name}" added to cart.`);
+          }
+        }}
       />
     </div>
   );

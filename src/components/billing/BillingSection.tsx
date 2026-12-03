@@ -12,6 +12,7 @@ import { useSettingsStore } from '../../store/useSettingsStore';
 import { useCustomerStore } from '../../store/useCustomerStore';
 import { calculateInvoiceTotals } from '../../lib/taxCalculator';
 import { ProductPickerModal } from './ProductPickerModal';
+import { QuickAddProductModal } from './QuickAddProductModal';
 import { HoldDraftsModal } from './HoldDraftsModal';
 import { QuickPayModal } from './QuickPayModal';
 import { AddCustomerModal } from './AddCustomerModal';
@@ -44,7 +45,7 @@ export const BillingSection: React.FC<BillingSectionProps> = ({ onToast, onOpenA
     restoreActiveCartFromIndexedDB
   } = useBillingStore();
 
-  const { products, isLoading: isCatalogLoading, loadProducts } = useProductStore();
+  const { products, isLoading: isCatalogLoading, loadProducts, updateProduct } = useProductStore();
   const { customers, findOrCreateCustomer } = useCustomerStore();
   const { createCompletedInvoice } = useSalesStore();
   const { shopProfile, printSettings, billingSettings } = useSettingsStore();
@@ -75,6 +76,7 @@ export const BillingSection: React.FC<BillingSectionProps> = ({ onToast, onOpenA
 
   // Modals state
   const [isProductPickerOpen, setIsProductPickerOpen] = useState(false);
+  const [quickAddQuery, setQuickAddQuery] = useState<string | null>(null);
   const [isHoldDraftsOpen, setIsHoldDraftsOpen] = useState(false);
   const [isQuickPayOpen, setIsQuickPayOpen] = useState(false);
   const [isNewBillModalOpen, setIsNewBillModalOpen] = useState(false);
@@ -236,6 +238,15 @@ export const BillingSection: React.FC<BillingSectionProps> = ({ onToast, onOpenA
     }).slice(0, 15);
   }, [products, fastSearch]);
 
+  const handleSyncProductSp = async (itemId: string, productId: string, productName: string, newRate: number) => {
+    if (billingSettings?.updateSpFromSalesCart !== true) return;
+    if (itemId.startsWith('custom_item_') || !newRate || newRate <= 0) return;
+    const prod = products.find(p => p.id === productId);
+    if (!prod || prod.saleRate === newRate) return;
+    await updateProduct(productId, { saleRate: newRate });
+    onToast('info', 'SP Updated', `"${productName}" master SP updated to ₹${newRate.toFixed(2)}.`);
+  };
+
   // Fast Product Pick Action: Configurable Fast Add vs Step-by-Step Entry
   const isQuickSearchAdd = billingSettings?.quickSearchAdd !== false;
 
@@ -253,7 +264,12 @@ export const BillingSection: React.FC<BillingSectionProps> = ({ onToast, onOpenA
       const freeQtyToAdd = fastFreeQty > 0 ? fastFreeQty : 0;
       const remarkToAdd = fastRemark.trim();
 
-      addItemByProduct(prod, qtyToAdd, 0, 0, freeQtyToAdd, remarkToAdd, serialToAdd);
+      const res = addItemByProduct(prod, qtyToAdd, 0, 0, freeQtyToAdd, remarkToAdd, serialToAdd);
+      if (!res.added) {
+        playError();
+        onToast('error', 'Stock Restricted', res.reason || `"${prod.name}" is out of stock.`);
+        return;
+      }
       playBeep();
       resetFastInputs();
       setShowSuggestions(false);
@@ -262,6 +278,11 @@ export const BillingSection: React.FC<BillingSectionProps> = ({ onToast, onOpenA
         barcodeInputRef.current?.focus();
       }, 50);
     } else {
+      if (billingSettings?.restrictZeroStockBilling && prod.stockQty <= 0) {
+        playError();
+        onToast('error', 'Stock Restricted', `"${prod.name}" is out of stock (0 ${prod.unit || 'Pcs'}). Zero-stock billing is restricted in Settings.`);
+        return;
+      }
       // Step-by-Step Mode: populate inputs and move focus to Qty
       setSelectedProduct(prod);
       setFastSearch(prod.name);
@@ -323,7 +344,15 @@ export const BillingSection: React.FC<BillingSectionProps> = ({ onToast, onOpenA
           const customProduct = fastRate > 0 && fastRate !== selectedProduct.saleRate
             ? { ...selectedProduct, saleRate: fastRate }
             : selectedProduct;
-          addItemByProduct(customProduct, qtyToAdd, 0, 0, freeQtyToAdd, fastRemark.trim());
+          const res = addItemByProduct(customProduct, qtyToAdd, 0, 0, freeQtyToAdd, fastRemark.trim());
+          if (!res.added) {
+            playError();
+            onToast('error', 'Stock Restricted', res.reason || `"${selectedProduct.name}" is out of stock.`);
+            return;
+          }
+          if (fastRate > 0 && fastRate !== selectedProduct.saleRate) {
+            void handleSyncProductSp(selectedProduct.id, selectedProduct.id, selectedProduct.name, fastRate);
+          }
           playBeep();
           resetFastInputs();
           onToast('success', 'Product Added', `Added ${qtyToAdd > 1 ? `${qtyToAdd}x ` : ''}"${selectedProduct.name}" to bill.`);
@@ -407,7 +436,15 @@ export const BillingSection: React.FC<BillingSectionProps> = ({ onToast, onOpenA
       const customProduct = fastRate > 0 && fastRate !== selectedProduct.saleRate
         ? { ...selectedProduct, saleRate: fastRate }
         : selectedProduct;
-      addItemByProduct(customProduct, fastQty > 0 ? fastQty : 1, 0, 0, fastFreeQty, fastRemark.trim());
+      const res = addItemByProduct(customProduct, fastQty > 0 ? fastQty : 1, 0, 0, fastFreeQty, fastRemark.trim());
+      if (!res.added) {
+        playError();
+        onToast('error', 'Stock Restricted', res.reason || `"${selectedProduct.name}" is out of stock.`);
+        return;
+      }
+      if (fastRate > 0 && fastRate !== selectedProduct.saleRate) {
+        void handleSyncProductSp(selectedProduct.id, selectedProduct.id, selectedProduct.name, fastRate);
+      }
       playBeep();
       resetFastInputs();
       onToast('success', 'Product Added', `Added "${selectedProduct.name}" to bill.`);
@@ -481,7 +518,9 @@ export const BillingSection: React.FC<BillingSectionProps> = ({ onToast, onOpenA
       onToast('info', 'Multiple Barcode Matches', `Barcode "${searchTerm}" matched multiple items. Please select from search picker.`);
       setIsProductPickerOpen(true);
     } else {
-      onToast('error', 'Product Not Found', `No product found matching barcode/SKU "${searchTerm}".`);
+      setShowSuggestions(false);
+      onToast('error', 'No Result — Add Product First', `"${searchTerm}" is not in the database. Add the product first.`);
+      setQuickAddQuery(searchTerm);
     }
   };
 
@@ -1113,6 +1152,30 @@ export const BillingSection: React.FC<BillingSectionProps> = ({ onToast, onOpenA
           </button>
 
           {/* High-Visibility Screen-Spanning Product Suggestions Overlay */}
+          {showSuggestions && fastSearch.trim().length > 0 && matchingProducts.length === 0 && (
+            <div className="absolute left-0 w-[680px] max-w-[90vw] top-full mt-2 bg-white border-2 border-[#FCA5A5] rounded-2xl shadow-2xl z-50 p-5 flex items-center justify-between gap-4">
+              <div>
+                <div className="text-sm font-extrabold text-[#B91C1C]">
+                  No result found for "{fastSearch.trim()}"
+                </div>
+                <div className="text-xs text-[#64748B] mt-0.5">
+                  This product/barcode is not in your database. Add it first to bill it.
+                </div>
+              </div>
+              <button
+                type="button"
+                onMouseDown={(e) => {
+                  e.preventDefault();
+                  setShowSuggestions(false);
+                  setQuickAddQuery(fastSearch.trim());
+                }}
+                className="shrink-0 px-4 py-2.5 bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-xs font-extrabold rounded-xl flex items-center gap-1.5 shadow-sm cursor-pointer"
+              >
+                <Plus className="w-4 h-4" />
+                Add Product First
+              </button>
+            </div>
+          )}
           {showSuggestions && matchingProducts.length > 0 && (
             <div className="absolute left-0 w-[1000px] max-w-[90vw] top-full mt-2 bg-white border-2 border-[#2563EB] rounded-2xl shadow-2xl z-50 max-h-[520px] overflow-y-auto">
               <div className="px-5 py-3 bg-[#123B70] text-white text-xs font-extrabold uppercase tracking-wider flex justify-between items-center rounded-t-xl sticky top-0 z-10 shadow-sm border-b border-[#0D2D56]">
@@ -1150,6 +1213,11 @@ export const BillingSection: React.FC<BillingSectionProps> = ({ onToast, onOpenA
                         )}
                       </div>
                       <div className="shrink-0 flex items-center gap-4 font-mono">
+                        {billingSettings?.restrictZeroStockBilling && prod.stockQty <= 0 && (
+                          <span className="text-xs text-[#DC2626] font-black bg-red-50 border border-red-200 px-2.5 py-1 rounded-md uppercase">
+                            Out of Stock
+                          </span>
+                        )}
                         <span className="text-xs text-[#172B4D] font-extrabold bg-blue-50 border border-blue-200 px-3 py-1 rounded-md">
                           Pack: {prod.packInfo || '1*1'}
                         </span>
@@ -1349,7 +1417,14 @@ export const BillingSection: React.FC<BillingSectionProps> = ({ onToast, onOpenA
                             type="number"
                             min={1}
                             value={item.qty}
-                            onChange={(e) => updateItemQty(item.id, parseInt(e.target.value) || 1)}
+                            onChange={(e) => {
+                              const nextQty = parseInt(e.target.value) || 1;
+                              const ok = updateItemQty(item.id, nextQty);
+                              if (!ok) {
+                                playError();
+                                onToast('error', 'Stock Limit Reached', `Only ${item.availableStock} ${item.unit} available in stock.`);
+                              }
+                            }}
                             className="w-18 h-9 px-2 py-1 bg-white border-2 border-[#CBD5E1] rounded-lg text-center text-[#15803D] text-base font-black font-mono shadow-2xs focus:border-[#2563EB] focus:ring-2 focus:ring-[#2563EB]/20 focus:outline-none"
                           />
                         </td>
@@ -1360,7 +1435,14 @@ export const BillingSection: React.FC<BillingSectionProps> = ({ onToast, onOpenA
                             type="number"
                             min={0}
                             value={item.freeQty}
-                            onChange={(e) => updateItemFreeQty(item.id, parseInt(e.target.value) || 0)}
+                            onChange={(e) => {
+                              const nextFree = parseInt(e.target.value) || 0;
+                              const ok = updateItemFreeQty(item.id, nextFree);
+                              if (!ok) {
+                                playError();
+                                onToast('error', 'Stock Limit Reached', `Only ${item.availableStock} ${item.unit} available in stock.`);
+                              }
+                            }}
                             className="w-14 h-9 px-2 py-1 bg-white border-2 border-[#CBD5E1] rounded-lg text-center text-[#2563EB] text-base font-black font-mono shadow-2xs focus:border-[#2563EB] focus:outline-none"
                           />
                         </td>
@@ -1372,6 +1454,13 @@ export const BillingSection: React.FC<BillingSectionProps> = ({ onToast, onOpenA
                             step="0.01"
                             value={item.unitRate}
                             onChange={(e) => updateItemRate(item.id, parseFloat(e.target.value) || 0)}
+                            onBlur={(e) => void handleSyncProductSp(item.id, item.productId, item.productName, parseFloat(e.target.value) || 0)}
+                            onKeyDown={(e) => {
+                              if (e.key === 'Enter') {
+                                (e.target as HTMLInputElement).blur();
+                              }
+                            }}
+                            title={billingSettings?.updateSpFromSalesCart ? 'Editing SP will also update master product SP' : 'Selling rate for this bill'}
                             className="w-24 h-9 px-2 py-1 bg-white border-2 border-[#CBD5E1] rounded-lg text-right text-[#0F172A] text-base font-black font-mono shadow-2xs focus:border-[#2563EB] focus:outline-none"
                           />
                         </td>
@@ -1662,8 +1751,32 @@ export const BillingSection: React.FC<BillingSectionProps> = ({ onToast, onOpenA
         onClose={() => setIsProductPickerOpen(false)}
         products={products}
         onSelectProduct={handleSelectProduct}
-        onOpenAddProduct={onOpenAddProductModal}
+        onOpenAddProduct={() => {
+          setIsProductPickerOpen(false);
+          setQuickAddQuery(fastSearch.trim());
+        }}
         initialSearch={fastSearch}
+      />
+
+      <QuickAddProductModal
+        isOpen={quickAddQuery !== null}
+        initialQuery={quickAddQuery || ''}
+        onClose={() => setQuickAddQuery(null)}
+        onToast={onToast}
+        onProductCreated={(created) => {
+          const res = addItemByProduct(created, 1);
+          if (res.added) {
+            playBeep();
+            resetFastInputs();
+            setShowSuggestions(false);
+            onToast('success', 'Added to Bill', `"${created.name}" added to active bill.`);
+          } else {
+            onToast('info', 'Product Saved', res.reason || `"${created.name}" saved.`);
+          }
+          setTimeout(() => {
+            barcodeInputRef.current?.focus();
+          }, 50);
+        }}
       />
 
       <HoldDraftsModal

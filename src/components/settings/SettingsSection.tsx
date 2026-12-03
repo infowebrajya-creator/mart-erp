@@ -1240,6 +1240,68 @@ export const SettingsSection: React.FC<SettingsSectionProps> = ({ onToast }) => 
                   <div className="w-11 h-6 bg-gray-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-[#2563EB]"></div>
                 </label>
               </div>
+
+              <div className="mt-3 p-4 bg-white border border-[#D8E1EC] rounded-xl flex items-center justify-between shadow-2xs hover:border-[#94A3B8] transition-all">
+                <div className="pr-4 space-y-1">
+                  <div className="flex items-center gap-2.5">
+                    <span className="text-sm font-extrabold text-[#172B4D]">
+                      Restrict Zero Stock Billing:
+                    </span>
+                    <span className={`text-[10px] px-2 py-0.5 rounded-full font-bold uppercase tracking-wider ${
+                      billingForm.restrictZeroStockBilling === true
+                        ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                        : 'bg-slate-100 text-slate-600 border border-slate-200'
+                    }`}>
+                      {billingForm.restrictZeroStockBilling === true ? 'ON (Blocked)' : 'OFF (Allowed)'}
+                    </span>
+                  </div>
+                  <p className="text-xs text-[#64748B] leading-relaxed">
+                    {billingForm.restrictZeroStockBilling === true
+                      ? 'Blocks adding or billing products with 0 or insufficient stock across POS search, barcode scan, cart qty edits, and final checkout.'
+                      : 'Allows billing items even when available stock is 0 or negative.'}
+                  </p>
+                </div>
+                <label className="relative inline-flex items-center cursor-pointer shrink-0">
+                  <input
+                    type="checkbox"
+                    checked={billingForm.restrictZeroStockBilling === true}
+                    onChange={(e) => handleToggleBillingSetting('restrictZeroStockBilling', e.target.checked)}
+                    className="sr-only peer"
+                  />
+                  <div className="w-11 h-6 bg-gray-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-[#2563EB]"></div>
+                </label>
+              </div>
+
+              <div className="mt-3 p-4 bg-white border border-[#D8E1EC] rounded-xl flex items-center justify-between shadow-2xs hover:border-[#94A3B8] transition-all">
+                <div className="pr-4 space-y-1">
+                  <div className="flex items-center gap-2.5">
+                    <span className="text-sm font-extrabold text-[#172B4D]">
+                      Update Selling Price (SP) from Sales Cart:
+                    </span>
+                    <span className={`text-[10px] px-2 py-0.5 rounded-full font-bold uppercase tracking-wider ${
+                      billingForm.updateSpFromSalesCart === true
+                        ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                        : 'bg-slate-100 text-slate-600 border border-slate-200'
+                    }`}>
+                      {billingForm.updateSpFromSalesCart === true ? 'ON (Auto-Sync SP)' : 'OFF (Bill Only)'}
+                    </span>
+                  </div>
+                  <p className="text-xs text-[#64748B] leading-relaxed">
+                    {billingForm.updateSpFromSalesCart === true
+                      ? 'Editing an item’s Selling Rate in the sales cart automatically updates the product’s master SP in Supabase for future bills.'
+                      : 'Editing rate in the sales cart applies only to the current bill without changing the product’s saved Selling Price.'}
+                  </p>
+                </div>
+                <label className="relative inline-flex items-center cursor-pointer shrink-0">
+                  <input
+                    type="checkbox"
+                    checked={billingForm.updateSpFromSalesCart === true}
+                    onChange={(e) => handleToggleBillingSetting('updateSpFromSalesCart', e.target.checked)}
+                    className="sr-only peer"
+                  />
+                  <div className="w-11 h-6 bg-gray-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-[#2563EB]"></div>
+                </label>
+              </div>
             </div>
 
             {/* Counter Document Display Settings */}

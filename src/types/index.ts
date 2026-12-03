@@ -217,6 +217,8 @@ export interface BillingSettings {
   whatsappFormat: WhatsAppReceiptFormat;
   whatsappPdfStyle: WhatsAppPdfStyle;
   quickSearchAdd?: boolean;
+  restrictZeroStockBilling?: boolean;
+  updateSpFromSalesCart?: boolean;
 }
 
 export interface SupabaseConfig {

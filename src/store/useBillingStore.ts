@@ -18,6 +18,7 @@ interface BillingState {
   isInterstate: boolean;
   notes: string;
   idempotencyKey: string;
+  restrictZeroStockBilling: boolean;
 
   // Actions
   setCustomerInfo: (name: string, mobile: string, gstin?: string, address?: string) => void;
@@ -30,11 +31,11 @@ interface BillingState {
   setIsInterstate: (isInterstate: boolean) => void;
   setNotes: (notes: string) => void;
 
-  addItemByProduct: (product: Product, qty?: number, schemeDiscPct?: number, addlDiscPct?: number, freeQty?: number, remark?: string, serialNumber?: string) => void;
+  addItemByProduct: (product: Product, qty?: number, schemeDiscPct?: number, addlDiscPct?: number, freeQty?: number, remark?: string, serialNumber?: string) => { added: boolean; reason?: string };
   addCustomItem: (custom: { name: string; rate: number; qty?: number; unit?: any; hsnCode?: string; gstRate?: any }) => void;
   updateItemRemark: (itemId: string, remark: string) => void;
-  updateItemQty: (itemId: string, qty: number) => void;
-  updateItemFreeQty: (itemId: string, freeQty: number) => void;
+  updateItemQty: (itemId: string, qty: number) => boolean;
+  updateItemFreeQty: (itemId: string, freeQty: number) => boolean;
   updateItemRate: (itemId: string, saleRate: number) => void;
   updateItemSchemeDiscount: (itemId: string, schemeDiscPct: number) => void;
   updateItemAddlDiscount: (itemId: string, addlDiscPct: number) => void;
@@ -72,6 +73,7 @@ export const useBillingStore = create<BillingState>((set, get) => ({
   isInterstate: false,
   notes: '',
   idempotencyKey: generateIdemKey(),
+  restrictZeroStockBilling: false,
   drafts: [],
 
   setCustomerInfo: (customerName, customerMobile, customerGstin = '', customerAddress = '') => {
@@ -133,8 +135,25 @@ export const useBillingStore = create<BillingState>((set, get) => ({
   },
 
   addItemByProduct: (product, qty = 1, schemeDiscPct = 0, addlDiscPct = 0, freeQty = 0, remark = '', serialNumber = '') => {
-    const { items, isInterstate } = get();
+    const { items, isInterstate, restrictZeroStockBilling } = get();
     const existingIndex = items.findIndex(i => i.productId === product.id);
+
+    if (restrictZeroStockBilling) {
+      if (product.stockQty <= 0) {
+        return {
+          added: false,
+          reason: `"${product.name}" is out of stock (0 ${product.unit || 'Pcs'}). Zero-stock billing is restricted in Settings.`
+        };
+      }
+      const existing = existingIndex >= 0 ? items[existingIndex] : null;
+      const requestedTotal = (existing ? existing.qty + (existing.freeQty || 0) : 0) + qty + freeQty;
+      if (requestedTotal > product.stockQty) {
+        return {
+          added: false,
+          reason: `Only ${product.stockQty} ${product.unit || 'Pcs'} of "${product.name}" available in stock.`
+        };
+      }
+    }
 
     if (existingIndex >= 0) {
       const existing = items[existingIndex];
@@ -197,6 +216,7 @@ export const useBillingStore = create<BillingState>((set, get) => ({
       set({ items: [...items, newItem] });
     }
     get().persistActiveCartToIndexedDB();
+    return { added: true };
   },
 
   addCustomItem: ({ name, rate, qty = 1, unit = 'Pcs', hsnCode = '9983', gstRate = 12 }) => {
@@ -246,9 +266,15 @@ export const useBillingStore = create<BillingState>((set, get) => ({
   updateItemQty: (itemId, qty) => {
     if (qty <= 0) {
       get().removeItem(itemId);
-      return;
+      return true;
     }
-    const { items, isInterstate } = get();
+    const { items, isInterstate, restrictZeroStockBilling } = get();
+    if (restrictZeroStockBilling) {
+      const target = items.find(item => item.id === itemId);
+      if (target && !target.id.startsWith('custom_item_') && (qty + (target.freeQty || 0)) > target.availableStock) {
+        return false;
+      }
+    }
     const updated = items.map(item => {
       if (item.id === itemId) {
         const taxes = calculateItemTaxes(qty, item.unitRate, item.schemeDiscountPct, item.addlDiscountPct, item.gstRate, item.taxType, isInterstate);
@@ -258,18 +284,27 @@ export const useBillingStore = create<BillingState>((set, get) => ({
     });
     set({ items: updated });
     get().persistActiveCartToIndexedDB();
+    return true;
   },
 
   updateItemFreeQty: (itemId, freeQty) => {
-    const { items } = get();
+    const { items, restrictZeroStockBilling } = get();
+    const cleanFreeQty = Math.max(0, freeQty);
+    if (restrictZeroStockBilling) {
+      const target = items.find(item => item.id === itemId);
+      if (target && !target.id.startsWith('custom_item_') && (target.qty + cleanFreeQty) > target.availableStock) {
+        return false;
+      }
+    }
     const updated = items.map(item => {
       if (item.id === itemId) {
-        return { ...item, freeQty: Math.max(0, freeQty) };
+        return { ...item, freeQty: cleanFreeQty };
       }
       return item;
     });
     set({ items: updated });
     get().persistActiveCartToIndexedDB();
+    return true;
   },
 
   updateItemRate: (itemId, saleRate) => {

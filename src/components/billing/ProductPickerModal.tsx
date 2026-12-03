@@ -119,7 +119,25 @@ export const ProductPickerModal: React.FC<ProductPickerModalProps> = ({
                 <tr>
                   <td colSpan={9} className="py-8 text-center text-[#64748B]">
                     <Package className="w-8 h-8 mx-auto mb-2 text-[#94A3B8]" />
-                    No products matching "{search}" found.
+                    <div className="font-semibold text-[#172B4D]">
+                      No result found for "{search}".
+                    </div>
+                    <div className="text-[11px] text-[#64748B] mt-1 mb-3">
+                      This product is not in your database yet.
+                    </div>
+                    {onOpenAddProduct && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          onClose();
+                          onOpenAddProduct();
+                        }}
+                        className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-xs font-extrabold rounded-lg shadow-xs cursor-pointer"
+                      >
+                        <Plus className="w-3.5 h-3.5" />
+                        Add Product First
+                      </button>
+                    )}
                   </td>
                 </tr>
               ) : (

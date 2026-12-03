@@ -61,6 +61,9 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
         supabaseConfig: supaRec ? supaRec.value : DEFAULT_SUPABASE_CONFIG,
         isLoading: false
       });
+      useBillingStore.setState({
+        restrictZeroStockBilling: currentBilling.restrictZeroStockBilling === true
+      });
 
       // 3. Non-blocking Cloud Sync: Fetch Shop Profile from Supabase
       const client = getSupabaseClient();
@@ -103,6 +106,9 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
             const remoteBilling: BillingSettings = { ...DEFAULT_BILLING_SETTINGS, ...remoteData.billing_settings };
             await db.keyValueSettings.put({ key: 'billingSettings', value: remoteBilling });
             set({ billingSettings: remoteBilling });
+            useBillingStore.setState({
+              restrictZeroStockBilling: remoteBilling.restrictZeroStockBilling === true
+            });
           }
         } catch (_) {}
       }
@@ -182,6 +188,9 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
     }
     await db.keyValueSettings.put({ key: 'billingSettings', value: billingSettings });
     set({ billingSettings });
+    useBillingStore.setState({
+      restrictZeroStockBilling: billingSettings.restrictZeroStockBilling === true
+    });
 
     const client = getSupabaseClient();
     if (client) {
