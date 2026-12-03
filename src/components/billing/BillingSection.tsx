@@ -1025,11 +1025,11 @@ export const BillingSection: React.FC<BillingSectionProps> = ({ onToast, onOpenA
 
   return (
     <div className={`flex flex-col ${isDenseLaptop ? 'h-[calc(100vh-3.5rem)] gap-1.5' : 'h-[calc(100vh-4.25rem)] gap-2.5'} font-sans text-[#172B4D]`}>
-      {/* Customer Info & Bill Type Row */}
-      <div className="grid grid-cols-12 gap-2.5 bg-white border border-[#D8E1EC] rounded-xl p-3 shrink-0 shadow-sm items-center">
+      {/* STEP 1: Customer Info & Bill Type Row */}
+      <div className="grid grid-cols-12 gap-2.5 bg-white border-2 border-[#0F172A] rounded-xl p-3 shrink-0 shadow-sm items-center">
         {/* Customer Autocomplete Input */}
         <div className="relative col-span-3" ref={customerContainerRef}>
-          <div className="flex items-center gap-1.5 bg-[#F5F9FF] border border-[#D8E1EC] rounded-lg px-2.5 py-1.5 focus-within:border-[#2563EB] focus-within:ring-1 focus-within:ring-[#2563EB]">
+          <div className="flex items-center gap-1.5 bg-[#F8FAFC] border-2 border-[#0F172A] rounded-lg px-2.5 py-1.5 focus-within:border-[#2563EB] focus-within:ring-2 focus-within:ring-[#2563EB]/30">
             <User className="w-4 h-4 text-[#2563EB] shrink-0" />
             <input
               type="text"
@@ -1092,7 +1092,7 @@ export const BillingSection: React.FC<BillingSectionProps> = ({ onToast, onOpenA
         </div>
 
         {/* Mobile Number */}
-        <div className="col-span-2 flex items-center gap-1.5 bg-[#F5F9FF] border border-[#D8E1EC] rounded-lg px-2.5 py-1.5 focus-within:border-[#2563EB] focus-within:ring-1 focus-within:ring-[#2563EB]">
+        <div className="col-span-2 flex items-center gap-1.5 bg-[#F8FAFC] border-2 border-[#0F172A] rounded-lg px-2.5 py-1.5 focus-within:border-[#2563EB] focus-within:ring-2 focus-within:ring-[#2563EB]/30">
           <Phone className="w-4 h-4 text-[#64748B] shrink-0" />
           <input
             type="text"
@@ -1104,7 +1104,7 @@ export const BillingSection: React.FC<BillingSectionProps> = ({ onToast, onOpenA
         </div>
 
         {/* Customer GSTIN */}
-        <div className="col-span-2 flex items-center gap-1.5 bg-[#F5F9FF] border border-[#D8E1EC] rounded-lg px-2.5 py-1.5 focus-within:border-[#2563EB] focus-within:ring-1 focus-within:ring-[#2563EB]">
+        <div className="col-span-2 flex items-center gap-1.5 bg-[#F8FAFC] border-2 border-[#0F172A] rounded-lg px-2.5 py-1.5 focus-within:border-[#2563EB] focus-within:ring-2 focus-within:ring-[#2563EB]/30">
           <FileText className="w-4 h-4 text-[#64748B] shrink-0" />
           <input
             type="text"
@@ -1116,7 +1116,7 @@ export const BillingSection: React.FC<BillingSectionProps> = ({ onToast, onOpenA
         </div>
 
         {/* Bill Remark / Narration */}
-        <div className="col-span-3 flex items-center gap-1.5 bg-[#F5F9FF] border border-[#D8E1EC] rounded-lg px-2.5 py-1.5 focus-within:border-[#2563EB] focus-within:ring-1 focus-within:ring-[#2563EB]">
+        <div className="col-span-3 flex items-center gap-1.5 bg-[#F8FAFC] border-2 border-[#0F172A] rounded-lg px-2.5 py-1.5 focus-within:border-[#2563EB] focus-within:ring-2 focus-within:ring-[#2563EB]/30">
           <button
             type="button"
             onClick={() => setIsNewBillModalOpen(true)}
@@ -1247,8 +1247,8 @@ export const BillingSection: React.FC<BillingSectionProps> = ({ onToast, onOpenA
         </div>
       </div>
 
-      {/* Prominent Barcode / Search Fast Add Form - High Visibility (More Big) */}
-      <form onSubmit={handleAddFastItem} className="grid grid-cols-12 gap-2.5 bg-[#DBEAFE]/50 border-2 border-[#BFDBFE] rounded-2xl p-3.5 items-center shrink-0 shadow-sm">
+      {/* STEP 2: Prominent Barcode / Search Fast Add Form */}
+      <form onSubmit={handleAddFastItem} className="grid grid-cols-12 gap-2.5 bg-[#EFF6FF] border-2 border-[#0F172A] rounded-2xl p-3.5 items-center shrink-0 shadow-sm">
         <div className="col-span-6 relative">
           <input
             ref={barcodeInputRef}
@@ -1266,7 +1266,7 @@ export const BillingSection: React.FC<BillingSectionProps> = ({ onToast, onOpenA
               if (fastSearch.trim().length > 0) setShowSuggestions(true);
             }}
             onKeyDown={handleSearchKeyDown}
-            className="w-full h-14 pl-4 pr-12 bg-white border-2 border-[#D8E1EC] rounded-xl text-base font-mono text-[#172B4D] placeholder-[#94A3B8] focus:outline-none focus:border-[#2563EB] focus:ring-4 focus:ring-[#2563EB]/20 font-bold shadow-xs"
+            className="w-full h-14 pl-4 pr-12 bg-white border-2 border-[#0F172A] rounded-xl text-base font-mono text-[#172B4D] placeholder-[#64748B] focus:outline-none focus:border-[#2563EB] focus:ring-4 focus:ring-[#2563EB]/20 font-bold shadow-xs"
           />
           <button
             type="button"
@@ -1359,7 +1359,7 @@ export const BillingSection: React.FC<BillingSectionProps> = ({ onToast, onOpenA
           )}
         </div>
 
-        <div className="col-span-1 h-14 flex flex-col justify-center bg-white border-2 border-[#D8E1EC] focus-within:border-[#2563EB] focus-within:ring-2 focus-within:ring-[#2563EB]/20 rounded-xl px-2 py-1 shadow-xs transition-all relative">
+        <div className="col-span-1 h-14 flex flex-col justify-center bg-white border-2 border-[#0F172A] focus-within:border-[#2563EB] focus-within:ring-2 focus-within:ring-[#2563EB]/20 rounded-xl px-2 py-1 shadow-xs transition-all relative">
           <div className="flex items-center gap-1">
             <span className="text-[10px] text-[#64748B] font-mono font-black uppercase">Qty:</span>
             <input
@@ -1396,7 +1396,7 @@ export const BillingSection: React.FC<BillingSectionProps> = ({ onToast, onOpenA
           )}
         </div>
 
-        <div className="col-span-1 h-14 flex items-center gap-1 bg-white border-2 border-[#D8E1EC] focus-within:border-[#2563EB] focus-within:ring-2 focus-within:ring-[#2563EB]/20 rounded-xl px-2 py-1 shadow-xs transition-all">
+        <div className="col-span-1 h-14 flex items-center gap-1 bg-white border-2 border-[#0F172A] focus-within:border-[#2563EB] focus-within:ring-2 focus-within:ring-[#2563EB]/20 rounded-xl px-2 py-1 shadow-xs transition-all">
           <span className="text-xs text-[#64748B] font-mono font-black uppercase">Free:</span>
           <input
             ref={freeInputRef}
@@ -1409,7 +1409,7 @@ export const BillingSection: React.FC<BillingSectionProps> = ({ onToast, onOpenA
           />
         </div>
 
-        <div className="col-span-1 h-14 flex items-center gap-1.5 bg-white border-2 border-[#D8E1EC] focus-within:border-[#2563EB] focus-within:ring-2 focus-within:ring-[#2563EB]/20 rounded-xl px-2 py-1 shadow-xs transition-all">
+        <div className="col-span-1 h-14 flex items-center gap-1.5 bg-white border-2 border-[#0F172A] focus-within:border-[#2563EB] focus-within:ring-2 focus-within:ring-[#2563EB]/20 rounded-xl px-2 py-1 shadow-xs transition-all">
           <span className="text-xs text-[#64748B] font-mono font-black uppercase">Rate:</span>
           <input
             ref={rateInputRef}
@@ -1424,7 +1424,7 @@ export const BillingSection: React.FC<BillingSectionProps> = ({ onToast, onOpenA
         </div>
 
         {/* Optional Item Remark Input */}
-        <div className="col-span-2 h-14 flex items-center gap-1.5 bg-white border-2 border-[#D8E1EC] focus-within:border-[#2563EB] focus-within:ring-2 focus-within:ring-[#2563EB]/20 rounded-xl px-2.5 py-1 shadow-xs transition-all">
+        <div className="col-span-2 h-14 flex items-center gap-1.5 bg-white border-2 border-[#0F172A] focus-within:border-[#2563EB] focus-within:ring-2 focus-within:ring-[#2563EB]/20 rounded-xl px-2.5 py-1 shadow-xs transition-all">
           <span className="text-xs text-[#64748B] font-mono font-black uppercase shrink-0">Rem:</span>
           <input
             ref={itemRemarkInputRef}
@@ -1451,8 +1451,8 @@ export const BillingSection: React.FC<BillingSectionProps> = ({ onToast, onOpenA
       {/* Main Billing Split: Dense Product Table & Right Totals Panel */}
       <div className="grid grid-cols-12 gap-3 flex-1 min-h-0">
         {/* Left Marg ERP Dense Product Entry Table */}
-        <div className="col-span-9 bg-white border border-[#D8E1EC] rounded-xl overflow-hidden flex flex-col shadow-sm">
-          <div className="p-3 bg-[#F5F9FF] border-b border-[#D8E1EC] flex items-center justify-between">
+        <div className="col-span-9 bg-white border-2 border-[#0F172A] rounded-xl overflow-hidden flex flex-col shadow-sm">
+          <div className="p-3 bg-[#F5F9FF] border-b-2 border-[#0F172A] flex items-center justify-between">
             <h3 className="text-sm font-black text-[#172B4D] uppercase tracking-wider flex items-center gap-2">
               <ShoppingBag className="w-4 h-4 text-[#2563EB]" /> Product Entry Table ({items.length} Items)
             </h3>
@@ -1653,12 +1653,22 @@ export const BillingSection: React.FC<BillingSectionProps> = ({ onToast, onOpenA
         </div>
 
         {/* Right Totals Panel */}
-        <div className="col-span-3 bg-white border border-[#D8E1EC] rounded-xl p-5 flex flex-col justify-between shadow-sm font-sans">
+        <div className="col-span-3 bg-white border-2 border-[#0F172A] rounded-xl p-5 flex flex-col justify-between shadow-sm font-sans">
           <div className="space-y-4">
-            <div className="flex items-center justify-between border-b-2 border-[#D8E1EC] pb-2.5">
-              <h3 className="text-sm font-black text-[#0F172A] uppercase tracking-wider">
-                Bill Summary
-              </h3>
+            <div className="flex items-center justify-between border-b-2 border-[#0F172A] pb-2.5">
+              <div className="flex items-center gap-2">
+                <h3 className="text-sm font-black text-[#0F172A] uppercase tracking-wider">
+                  Bill Summary
+                </h3>
+                <button
+                  type="button"
+                  onClick={() => setIsShortcutsDrawerOpen(true)}
+                  title="POS Hotkeys & Shortcuts"
+                  className="p-1 rounded-md bg-slate-100 hover:bg-slate-200 text-[#0F172A] border border-[#0F172A]/30 cursor-pointer"
+                >
+                  <Keyboard className="w-3.5 h-3.5" />
+                </button>
+              </div>
               <button
                 type="button"
                 onClick={() => setInvoiceType(invoiceType === 'gst' ? 'simple' : 'gst')}
@@ -1823,7 +1833,7 @@ export const BillingSection: React.FC<BillingSectionProps> = ({ onToast, onOpenA
           <div className="space-y-2.5 pt-3 border-t border-[#D8E1EC]">
 
             {/* ── EDITABLE CASH + ONLINE PAYMENT BOX (WITH AUTO CHANGE & CREDIT) ── */}
-            <div className="p-3 bg-[#F8FAFC] border border-[#CBD5E1] rounded-xl space-y-2">
+            <div className="p-3 bg-[#F8FAFC] border-2 border-[#0F172A] rounded-xl space-y-2">
               <div className="flex items-center justify-between text-[11px] font-extrabold text-[#172B4D] uppercase tracking-wider">
                 <span>Customer Payment</span>
                 {(cashTenderedInput !== '' || onlineTenderedInput !== '') && (
@@ -1868,7 +1878,7 @@ export const BillingSection: React.FC<BillingSectionProps> = ({ onToast, onOpenA
                     if (onlineTenderedInput === '') setOnlineTenderedInput('0');
                   }}
                   placeholder={items.length > 0 ? totals.netPayable.toFixed(0) : '0'}
-                  className="w-28 h-8 px-2.5 bg-white border-2 border-[#CBD5E1] rounded-lg text-right font-mono font-black text-sm text-[#15803D] focus:border-[#2563EB] focus:outline-none disabled:bg-slate-100"
+                  className="w-28 h-8 px-2.5 bg-white border-2 border-[#0F172A] rounded-lg text-right font-mono font-black text-sm text-[#15803D] focus:border-[#2563EB] focus:outline-none disabled:bg-slate-100"
                 />
               </div>
 
@@ -1897,7 +1907,7 @@ export const BillingSection: React.FC<BillingSectionProps> = ({ onToast, onOpenA
                     if (cashTenderedInput === '') setCashTenderedInput('0');
                   }}
                   placeholder="0"
-                  className="w-28 h-8 px-2.5 bg-white border-2 border-[#CBD5E1] rounded-lg text-right font-mono font-black text-sm text-[#6D28D9] focus:border-[#2563EB] focus:outline-none disabled:bg-slate-100"
+                  className="w-28 h-8 px-2.5 bg-white border-2 border-[#0F172A] rounded-lg text-right font-mono font-black text-sm text-[#6D28D9] focus:border-[#2563EB] focus:outline-none disabled:bg-slate-100"
                 />
               </div>
 
@@ -1968,7 +1978,7 @@ export const BillingSection: React.FC<BillingSectionProps> = ({ onToast, onOpenA
             <button
               type="button"
               onClick={() => setIsHoldDraftsOpen(true)}
-              className="w-full py-2 bg-white hover:bg-[#F8FAFC] text-[#172B4D] rounded-xl text-xs font-bold flex items-center justify-center gap-2 transition-colors border-2 border-[#D8E1EC] cursor-pointer"
+              className="w-full py-2 bg-white hover:bg-[#F8FAFC] text-[#172B4D] rounded-xl text-xs font-bold flex items-center justify-center gap-2 transition-colors border-2 border-[#0F172A] cursor-pointer"
             >
               <Save className="w-3.5 h-3.5 text-[#B45309]" /> Hold Draft [F10]
             </button>
@@ -2051,20 +2061,6 @@ export const BillingSection: React.FC<BillingSectionProps> = ({ onToast, onOpenA
           onToast('success', `Client "${cust.name}" Saved!`, 'Added to client directory and selected.');
         }}
       />
-
-      {/* Floating Side Button for POS Shortcuts */}
-      <button
-        type="button"
-        onClick={() => setIsShortcutsDrawerOpen(true)}
-        title="POS Hotkeys & Actions (Click to open)"
-        className="fixed right-0 top-1/2 -translate-y-1/2 z-30 flex items-center justify-center py-3 px-2 bg-[#0F172A] hover:bg-[#2563EB] text-white rounded-l-xl shadow-xl border-l border-y border-slate-700/80 hover:border-blue-400 transition-all duration-200 group cursor-pointer active:scale-95"
-        style={{ writingMode: 'vertical-rl' }}
-      >
-        <span className="flex items-center gap-1.5 rotate-180 text-[11px] font-bold tracking-wider uppercase font-mono">
-          <Keyboard className="w-3.5 h-3.5 text-blue-400 group-hover:text-white transition-colors rotate-90" />
-          <span>Shortcuts</span>
-        </span>
-      </button>
 
       {/* Slide-Over Drawer for POS Shortcuts & Actions */}
       {isShortcutsDrawerOpen && (
