@@ -631,40 +631,47 @@ export function App() {
         </div>
       )}
 
-      {/* Workspace Body: Compact Icon-Only Left Sidebar (Desktop) + Main Content */}
-      <div className="flex-1 flex min-h-0">
-        <aside className="no-print hidden md:flex flex-col items-center w-[72px] shrink-0 bg-[#123B70] text-white border-r border-[#0D2D56] py-3.5 px-2 gap-2.5 sticky top-[52px] h-[calc(100vh-52px)] overflow-y-auto">
-          {navItems.map((item) => {
-            const isActive = activeSection === item.id;
-            const tooltip = item.shortcut ? `${item.label} (${item.shortcut})` : item.label;
-            return (
-              <button
-                key={item.id}
-                onClick={() => setActiveSection(item.id)}
-                title={tooltip}
-                aria-label={item.label}
-                className={`relative w-12 h-12 flex items-center justify-center rounded-2xl transition-all cursor-pointer [&>svg]:w-6 [&>svg]:h-6 [&>svg]:stroke-[2.1] ${
-                  isActive
-                    ? 'bg-[#2563EB] text-white shadow-md ring-1 ring-white/25 scale-[1.03]'
-                    : 'text-white/80 hover:bg-white/12 hover:text-white active:scale-95'
-                }`}
-              >
-                {item.icon}
-                {item.id === 'billing' && cartItemsCount > 0 && (
-                  <span className="absolute -top-1 -right-1 min-w-[16px] h-4 px-1 rounded-full bg-[#EF4444] text-white text-[9px] font-mono font-black flex items-center justify-center border border-[#123B70]">
-                    {cartItemsCount}
-                  </span>
-                )}
-                {item.id === 'inventory' && lowStockCount > 0 && (
-                  <span className="absolute -top-1 -right-1 min-w-[16px] h-4 px-1 rounded-full bg-amber-500 text-white text-[9px] font-mono font-black flex items-center justify-center border border-[#123B70]">
-                    {lowStockCount}
-                  </span>
-                )}
-              </button>
-            );
-          })}
-        </aside>
+      {/* Top Horizontal Navigation Bar with Icons & Names (Desktop) */}
+      <nav className="no-print hidden md:flex items-center gap-1.5 px-3 py-2 bg-[#123B70] text-white border-b border-[#0D2D56] sticky top-[52px] z-30 shadow-xs overflow-x-auto">
+        {navItems.map((item) => {
+          const isActive = activeSection === item.id;
+          const tooltip = item.shortcut ? `${item.label} (${item.shortcut})` : item.label;
+          return (
+            <button
+              key={item.id}
+              onClick={() => setActiveSection(item.id)}
+              title={tooltip}
+              aria-label={item.label}
+              className={`relative flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-extrabold tracking-wide transition-all cursor-pointer shrink-0 [&>svg]:w-4 [&>svg]:h-4 [&>svg]:stroke-[2.2] ${
+                isActive
+                  ? 'bg-[#2563EB] text-white shadow-sm ring-1 ring-white/25'
+                  : 'text-white/85 hover:bg-white/12 hover:text-white active:scale-[0.98]'
+              }`}
+            >
+              {item.icon}
+              <span>{item.label}</span>
+              {item.shortcut && (
+                <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-white/15 text-blue-100">
+                  {item.shortcut}
+                </span>
+              )}
+              {item.id === 'billing' && cartItemsCount > 0 && (
+                <span className="min-w-[18px] h-4.5 px-1.5 rounded-full bg-[#EF4444] text-white text-[10px] font-mono font-black flex items-center justify-center">
+                  {cartItemsCount}
+                </span>
+              )}
+              {item.id === 'inventory' && lowStockCount > 0 && (
+                <span className="min-w-[18px] h-4.5 px-1.5 rounded-full bg-amber-500 text-white text-[10px] font-mono font-black flex items-center justify-center">
+                  {lowStockCount}
+                </span>
+              )}
+            </button>
+          );
+        })}
+      </nav>
 
+      {/* Workspace Body: Full-Width Main Content */}
+      <div className="flex-1 flex flex-col min-h-0">
         {/* Main Workspace Area (#F5F9FF background) */}
         <main className="no-print flex-1 min-w-0 p-2 pb-28 md:p-3 md:pb-4 w-full mx-auto overflow-x-hidden">
           <Suspense fallback={
