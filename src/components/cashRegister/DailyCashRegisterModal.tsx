@@ -132,22 +132,26 @@ export const DailyCashRegisterModal: React.FC<DailyCashRegisterModalProps> = ({
     localStorage.setItem(denomsKey, JSON.stringify(updated));
   };
 
-  // Calculations
+  // Calculations (include split bills accurately in Cash & UPI totals)
   const cashSalesTotal = useMemo(() => {
-    return todayInvoices
-      .filter(i => i.paymentMode === 'cash')
-      .reduce((sum, i) => sum + i.netPayable, 0);
+    return todayInvoices.reduce((sum, i) => {
+      if (i.paymentMode === 'cash') return sum + i.netPayable;
+      if (i.paymentMode === 'split') return sum + Number(i.cashAmount || 0);
+      return sum;
+    }, 0);
   }, [todayInvoices]);
 
   const upiSalesTotal = useMemo(() => {
-    return todayInvoices
-      .filter(i => i.paymentMode === 'upi')
-      .reduce((sum, i) => sum + i.netPayable, 0);
+    return todayInvoices.reduce((sum, i) => {
+      if (i.paymentMode === 'upi') return sum + i.netPayable;
+      if (i.paymentMode === 'split') return sum + Number(i.upiAmount || 0);
+      return sum;
+    }, 0);
   }, [todayInvoices]);
 
   const otherSalesTotal = useMemo(() => {
     return todayInvoices
-      .filter(i => i.paymentMode !== 'cash' && i.paymentMode !== 'upi')
+      .filter(i => i.paymentMode !== 'cash' && i.paymentMode !== 'upi' && i.paymentMode !== 'split')
       .reduce((sum, i) => sum + i.netPayable, 0);
   }, [todayInvoices]);
 

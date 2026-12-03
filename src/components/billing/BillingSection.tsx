@@ -81,6 +81,8 @@ export const BillingSection: React.FC<BillingSectionProps> = ({ onToast, onOpenA
   // Modals state
   const [isProductPickerOpen, setIsProductPickerOpen] = useState(false);
   const [quickAddQuery, setQuickAddQuery] = useState<string | null>(null);
+  const [splitCashAmount, setSplitCashAmount] = useState<string>('');
+  const [splitUpiAmount, setSplitUpiAmount] = useState<string>('');
   const [isHoldDraftsOpen, setIsHoldDraftsOpen] = useState(false);
   const [isQuickPayOpen, setIsQuickPayOpen] = useState(false);
   const [isNewBillModalOpen, setIsNewBillModalOpen] = useState(false);
@@ -539,12 +541,26 @@ export const BillingSection: React.FC<BillingSectionProps> = ({ onToast, onOpenA
   };
 
   // Complete & Save Bill Action
+  const getValidatedSplitAmounts = (): { valid: boolean; cashAmount?: number; upiAmount?: number } => {
+    if (paymentMode !== 'split') return { valid: true };
+    const cashVal = Number(parseFloat(splitCashAmount || '0').toFixed(2));
+    const upiVal = Number(parseFloat(splitUpiAmount || '0').toFixed(2));
+    if (cashVal < 0 || upiVal < 0 || Math.abs((cashVal + upiVal) - totals.netPayable) > 0.05) {
+      playError();
+      onToast('error', 'Split Amount Mismatch', `Cash (₹${cashVal}) + Online (₹${upiVal}) must equal ₹${totals.netPayable.toFixed(2)}.`);
+      return { valid: false };
+    }
+    return { valid: true, cashAmount: cashVal, upiAmount: upiVal };
+  };
+
   const handleConfirmSaveBill = async (receivedAmount: number, shouldPrint: boolean, upiRef?: string) => {
     if (isSubmitting) return;
     if (items.length === 0) {
       onToast('error', 'Empty Bill', 'Cannot save bill without items.');
       return;
     }
+    const splitCheck = getValidatedSplitAmounts();
+    if (!splitCheck.valid) return;
     setIsSubmitting(true);
 
 
@@ -573,6 +589,8 @@ export const BillingSection: React.FC<BillingSectionProps> = ({ onToast, onOpenA
         roundOff: totals.roundOff,
         netPayable: totals.netPayable,
         paymentMode,
+        cashAmount: splitCheck.cashAmount,
+        upiAmount: splitCheck.upiAmount,
         paidAmount: receivedAmount,
         balanceAmount: Math.max(0, receivedAmount - totals.netPayable),
         isInterstate,
@@ -588,6 +606,8 @@ export const BillingSection: React.FC<BillingSectionProps> = ({ onToast, onOpenA
       }, shopProfile.invoicePrefix);
 
       setIsQuickPayOpen(false);
+      setSplitCashAmount('');
+      setSplitUpiAmount('');
       clearBill();
 
       playCashChime();
@@ -642,6 +662,8 @@ export const BillingSection: React.FC<BillingSectionProps> = ({ onToast, onOpenA
         roundOff: totals.roundOff,
         netPayable: totals.netPayable,
         paymentMode: paymentMode || 'cash',
+        cashAmount: paymentMode === 'split' ? Number(parseFloat(splitCashAmount || '0').toFixed(2)) : undefined,
+        upiAmount: paymentMode === 'split' ? Number(parseFloat(splitUpiAmount || '0').toFixed(2)) : undefined,
         paidAmount: totals.netPayable,
         balanceAmount: 0,
         isInterstate,
@@ -654,6 +676,8 @@ export const BillingSection: React.FC<BillingSectionProps> = ({ onToast, onOpenA
         idempotencyKey,
       }, shopProfile.invoicePrefix);
 
+      setSplitCashAmount('');
+      setSplitUpiAmount('');
       clearBill();
       playCashChime();
       onToast('success', `Bill #${inv.invoiceNumber} Saved!`, `Net Payable: ₹${inv.netPayable.toLocaleString('en-IN')}`);
@@ -1674,8 +1698,8 @@ export const BillingSection: React.FC<BillingSectionProps> = ({ onToast, onOpenA
           {/* Action Buttons */}
           <div className="space-y-2.5 pt-3 border-t border-[#D8E1EC]">
 
-            {/* ── CASH / UPI QUICK PAY BUTTONS ── */}
-            <div className="grid grid-cols-2 gap-2">
+            {/* ── CASH / UPI / SPLIT QUICK PAY BUTTONS ── */}
+            <div className="grid grid-cols-3 gap-2">
               <button
                 type="button"
                 disabled={items.length === 0 || isSubmitting}
@@ -1683,13 +1707,13 @@ export const BillingSection: React.FC<BillingSectionProps> = ({ onToast, onOpenA
                   setPaymentMode('cash');
                   handleConfirmSaveBill(totals.netPayable, false);
                 }}
-                className={`py-2.5 rounded-xl text-sm font-black flex items-center justify-center gap-1.5 border-2 transition-all cursor-pointer active:scale-[0.98] shadow-sm
+                className={`py-2.5 rounded-xl text-xs sm:text-sm font-black flex items-center justify-center gap-1 border-2 transition-all cursor-pointer active:scale-[0.98] shadow-sm
                   ${paymentMode === 'cash'
                     ? 'bg-emerald-600 border-emerald-600 text-white shadow-emerald-200'
                     : 'bg-white border-emerald-400 text-emerald-700 hover:bg-emerald-50'}
                   disabled:opacity-40 disabled:cursor-not-allowed`}
               >
-                <IndianRupee className="w-4 h-4" />
+                <IndianRupee className="w-3.5 h-3.5" />
                 Cash
               </button>
 
@@ -1700,16 +1724,79 @@ export const BillingSection: React.FC<BillingSectionProps> = ({ onToast, onOpenA
                   setPaymentMode('upi');
                   setIsQuickPayOpen(true);
                 }}
-                className={`py-2.5 rounded-xl text-sm font-black flex items-center justify-center gap-1.5 border-2 transition-all cursor-pointer active:scale-[0.98] shadow-sm
+                className={`py-2.5 rounded-xl text-xs sm:text-sm font-black flex items-center justify-center gap-1 border-2 transition-all cursor-pointer active:scale-[0.98] shadow-sm
                   ${paymentMode === 'upi'
                     ? 'bg-violet-600 border-violet-600 text-white shadow-violet-200'
                     : 'bg-white border-violet-400 text-violet-700 hover:bg-violet-50'}
                   disabled:opacity-40 disabled:cursor-not-allowed`}
               >
-                <QrCode className="w-4 h-4" />
+                <QrCode className="w-3.5 h-3.5" />
                 UPI
               </button>
+
+              <button
+                type="button"
+                disabled={items.length === 0 || isSubmitting}
+                onClick={() => {
+                  setPaymentMode('split');
+                  const halfCash = Number((totals.netPayable / 2).toFixed(2));
+                  const halfUpi = Number((totals.netPayable - halfCash).toFixed(2));
+                  setSplitCashAmount(String(halfCash));
+                  setSplitUpiAmount(String(halfUpi));
+                }}
+                className={`py-2.5 rounded-xl text-xs sm:text-sm font-black flex items-center justify-center gap-1 border-2 transition-all cursor-pointer active:scale-[0.98] shadow-sm
+                  ${paymentMode === 'split'
+                    ? 'bg-blue-600 border-blue-600 text-white shadow-blue-200'
+                    : 'bg-white border-blue-400 text-blue-700 hover:bg-blue-50'}
+                  disabled:opacity-40 disabled:cursor-not-allowed`}
+              >
+                Split
+              </button>
             </div>
+
+            {paymentMode === 'split' && (
+              <div className="p-2.5 bg-[#EFF6FF] border border-[#BFDBFE] rounded-xl space-y-2">
+                <div className="text-[11px] font-extrabold text-[#1E3A8A] uppercase">
+                  Split Payment (Total: ₹{totals.netPayable.toFixed(2)})
+                </div>
+                <div className="grid grid-cols-2 gap-2">
+                  <div>
+                    <label className="block text-[10px] font-bold text-[#475569] uppercase mb-0.5">Cash (₹)</label>
+                    <input
+                      type="number"
+                      step="0.01"
+                      min={0}
+                      max={totals.netPayable}
+                      value={splitCashAmount}
+                      onChange={(e) => {
+                        const raw = e.target.value;
+                        setSplitCashAmount(raw);
+                        const num = Math.max(0, Math.min(totals.netPayable, parseFloat(raw) || 0));
+                        setSplitUpiAmount(Number((totals.netPayable - num).toFixed(2)).toString());
+                      }}
+                      className="w-full h-9 px-2.5 bg-white border border-[#93C5FD] rounded-lg text-sm font-mono font-black text-[#15803D] focus:border-[#2563EB] focus:outline-none"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[10px] font-bold text-[#475569] uppercase mb-0.5">Online / UPI (₹)</label>
+                    <input
+                      type="number"
+                      step="0.01"
+                      min={0}
+                      max={totals.netPayable}
+                      value={splitUpiAmount}
+                      onChange={(e) => {
+                        const raw = e.target.value;
+                        setSplitUpiAmount(raw);
+                        const num = Math.max(0, Math.min(totals.netPayable, parseFloat(raw) || 0));
+                        setSplitCashAmount(Number((totals.netPayable - num).toFixed(2)).toString());
+                      }}
+                      className="w-full h-9 px-2.5 bg-white border border-[#93C5FD] rounded-lg text-sm font-mono font-black text-[#6D28D9] focus:border-[#2563EB] focus:outline-none"
+                    />
+                  </div>
+                </div>
+              </div>
+            )}
 
             {/* ONLY SAVE Button - High Visibility for Fast Retail Checkout */}
             <button

@@ -165,13 +165,17 @@ export const SalesSection: React.FC<SalesSectionProps> = ({ onToast, onNavigateT
     const todayCompleted = activeStatsInvoices.filter(i => i.status === 'completed' && i.invoiceType !== 'quotation');
     const todayCompletedSalesAmt = todayCompleted.reduce((sum, i) => sum + i.netPayable, 0);
 
-    const todayCashAmt = todayCompleted
-      .filter(i => i.paymentMode === 'cash')
-      .reduce((sum, i) => sum + i.paidAmount, 0);
+    const todayCashAmt = todayCompleted.reduce((sum, i) => {
+      if (i.paymentMode === 'cash') return sum + i.paidAmount;
+      if (i.paymentMode === 'split') return sum + Number(i.cashAmount || 0);
+      return sum;
+    }, 0);
 
-    const todayUpiAmt = todayCompleted
-      .filter(i => i.paymentMode === 'upi')
-      .reduce((sum, i) => sum + i.paidAmount, 0);
+    const todayUpiAmt = todayCompleted.reduce((sum, i) => {
+      if (i.paymentMode === 'upi') return sum + i.paidAmount;
+      if (i.paymentMode === 'split') return sum + Number(i.upiAmount || 0);
+      return sum;
+    }, 0);
 
     const todayCompletedCount = todayCompleted.length;
 
@@ -665,6 +669,11 @@ export const SalesSection: React.FC<SalesSectionProps> = ({ onToast, onNavigateT
                       <Badge variant={inv.paymentMode === 'cash' ? 'emerald' : inv.paymentMode === 'upi' ? 'indigo' : 'cyan'}>
                         {inv.paymentMode}
                       </Badge>
+                      {inv.paymentMode === 'split' && (
+                        <div className="text-[10px] text-[#1E40AF] font-bold mt-0.5">
+                          ₹{Number(inv.cashAmount || 0).toFixed(0)} Cash + ₹{Number(inv.upiAmount || 0).toFixed(0)} Online
+                        </div>
+                      )}
                       {inv.transactionRef && <div className="text-[10px] text-[#64748B] mt-0.5 truncate max-w-[100px]" title={inv.transactionRef}>Ref: {inv.transactionRef}</div>}
                     </td>
                     <td className="p-3 text-right font-mono text-[#172B4D]">{inv.items.length} items</td>

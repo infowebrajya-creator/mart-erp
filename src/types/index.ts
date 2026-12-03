@@ -1,7 +1,7 @@
 export type UnitType = 'Pcs' | 'Pkt' | 'Box' | 'Dozen' | 'Ream' | 'Set' | 'Roll' | 'Pad';
 export type TaxType = 'inclusive' | 'exclusive';
 export type GstRate = 0 | 5 | 12 | 18 | 28;
-export type PaymentMode = 'cash' | 'upi' | 'card' | 'credit';
+export type PaymentMode = 'cash' | 'upi' | 'card' | 'credit' | 'split';
 export type InvoiceStatus = 'completed' | 'draft' | 'cancelled';
 export type InvoiceType = 'gst' | 'bill_of_supply' | 'delivery_challan' | 'credit_note' | 'quotation' | 'simple';
 export type StockMovementType = 'sale' | 'purchase' | 'adjustment' | 'return';
@@ -100,6 +100,8 @@ export interface Invoice {
   roundOff: number;
   netPayable: number;
   paymentMode: PaymentMode;
+  cashAmount?: number;
+  upiAmount?: number;
   paidAmount: number;
   balanceAmount: number;
   status: InvoiceStatus;

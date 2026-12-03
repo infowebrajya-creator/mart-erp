@@ -41,6 +41,10 @@ let realtimeSubscribed = false;
 function mapLocalInvoiceToRemote(inv: Invoice) {
   const cleanNotes = (inv.notes || '').replace(/\[\[meta:[^\]]+\]\]/g, '').trim();
   const metaParts = [`pm=${inv.paymentMode}`, `type=${inv.invoiceType}`, `status=${inv.status}`];
+  if (inv.paymentMode === 'split') {
+    metaParts.push(`cashAmt=${Number(inv.cashAmount || 0).toFixed(2)}`);
+    metaParts.push(`upiAmt=${Number(inv.upiAmount || 0).toFixed(2)}`);
+  }
   if (inv.originalInvoiceNumber) metaParts.push(`origNum=${inv.originalInvoiceNumber}`);
   if (inv.originalInvoiceDate) metaParts.push(`origDate=${inv.originalInvoiceDate}`);
   if (inv.returnReason) metaParts.push(`retReason=${encodeURIComponent(inv.returnReason)}`);
@@ -108,6 +112,8 @@ export function mapRemoteInvoiceToLocal(remoteInv: any): Invoice {
   let originalInvoiceNumber: string | undefined;
   let originalInvoiceDate: string | undefined;
   let returnReason: string | undefined;
+  let cashAmount: number | undefined;
+  let upiAmount: number | undefined;
   let cleanNotes = remoteInv.notes || '';
 
   if (cleanNotes.includes('[[meta:')) {
@@ -122,6 +128,8 @@ export function mapRemoteInvoiceToLocal(remoteInv: any): Invoice {
         if (k === 'origNum' && v) originalInvoiceNumber = v;
         if (k === 'origDate' && v) originalInvoiceDate = v;
         if (k === 'retReason' && v) returnReason = decodeURIComponent(v);
+        if (k === 'cashAmt' && v) cashAmount = Number(v) || 0;
+        if (k === 'upiAmt' && v) upiAmount = Number(v) || 0;
       }
       cleanNotes = cleanNotes.replace(/\[\[meta:[^\]]+\]\]/, '').trim();
     }
@@ -192,6 +200,8 @@ export function mapRemoteInvoiceToLocal(remoteInv: any): Invoice {
     roundOff: Number(remoteInv.round_off || 0),
     netPayable: Number(remoteInv.net_payable || 0),
     paymentMode,
+    cashAmount,
+    upiAmount,
     paidAmount: Number(remoteInv.paid_amount || 0),
     balanceAmount: Number(remoteInv.balance_amount || 0),
     status,
