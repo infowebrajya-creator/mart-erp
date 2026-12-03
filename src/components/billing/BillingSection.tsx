@@ -1137,23 +1137,25 @@ export const BillingSection: React.FC<BillingSectionProps> = ({ onToast, onOpenA
               className={`group flex items-center gap-2.5 px-5 py-2.5 rounded-t-xl border-2 text-sm font-black cursor-pointer transition-all shrink-0 select-none ${
                 isActive
                   ? isRet
-                    ? 'bg-rose-100 text-[#9F1239] border-rose-400 shadow-sm'
+                    ? 'bg-[#B91C1C] text-white border-[#7F1D1D] ring-2 ring-red-300 shadow-md'
                     : 'bg-amber-100 text-[#92400E] border-amber-400 shadow-sm'
                   : isRet
-                  ? 'bg-rose-50/70 text-[#BE123C] border-rose-200 hover:bg-rose-100/70'
+                  ? 'bg-[#DC2626] text-white border-[#B91C1C] hover:bg-[#B91C1C] shadow-xs'
                   : 'bg-white text-[#1E293B] border-[#CBD5E1] hover:bg-[#F5F9FF] hover:border-[#94A3B8]'
               }`}
             >
               {isRet ? (
-                <RotateCcw className={`w-4 h-4 ${isActive ? 'text-[#BE123C]' : 'text-[#E11D48]'}`} />
+                <RotateCcw className="w-4 h-4 text-white" />
               ) : (
                 <ShoppingBag className={`w-4 h-4 ${isActive ? 'text-[#B45309]' : 'text-[#475569]'}`} />
               )}
               <span>{displayCustomer ? `${cart.label} (${displayCustomer})` : cart.label}</span>
               {count > 0 && (
                 <span className={`px-2 py-0.5 rounded-full text-xs font-mono font-black ${
-                  isActive
-                    ? isRet ? 'bg-[#BE123C] text-white' : 'bg-[#B45309] text-white'
+                  isRet
+                    ? 'bg-white text-[#B91C1C]'
+                    : isActive
+                    ? 'bg-[#B45309] text-white'
                     : 'bg-[#2563EB] text-white'
                 }`}>
                   {count}
