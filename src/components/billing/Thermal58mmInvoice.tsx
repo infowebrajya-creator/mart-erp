@@ -128,7 +128,14 @@ export const Thermal58mmInvoice: React.FC<Thermal58mmInvoiceProps> = ({
         </div>
       </div>
 
-      {invoice.balanceAmount > 0 && (
+      {(invoice.paidAmount || 0) > invoice.netPayable && (
+        <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '9px', fontWeight: 'bold', marginTop: '2px', color: '#15803d' }}>
+          <span>Change Returned:</span>
+          <span>₹{((invoice.paidAmount || 0) - invoice.netPayable).toFixed(2)}</span>
+        </div>
+      )}
+
+      {invoice.balanceAmount > 0 && (invoice.paidAmount || 0) <= invoice.netPayable && (
         <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '9px', fontWeight: 'bold', marginTop: '2px', color: '#b91c1c' }}>
           <span>Due Balance:</span>
           <span>₹{invoice.balanceAmount.toFixed(2)}</span>

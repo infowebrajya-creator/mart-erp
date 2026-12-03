@@ -93,6 +93,23 @@ export const BillingSection: React.FC<BillingSectionProps> = ({ onToast, onOpenA
   const barcodeInputRef = useRef<HTMLInputElement>(null);
   const remarkInputRef = useRef<HTMLInputElement>(null);
   const qtyInputRef = useRef<HTMLInputElement>(null);
+  const cashInputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    const handleCtrlZ = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z' && !e.shiftKey) {
+        const tag = (e.target as HTMLElement)?.tagName;
+        if (tag === 'INPUT' || tag === 'TEXTAREA') return;
+        if (items.length > 0 && cashInputRef.current) {
+          e.preventDefault();
+          cashInputRef.current.focus();
+          cashInputRef.current.select();
+        }
+      }
+    };
+    window.addEventListener('keydown', handleCtrlZ);
+    return () => window.removeEventListener('keydown', handleCtrlZ);
+  }, [items.length]);
   const freeInputRef = useRef<HTMLInputElement>(null);
   const rateInputRef = useRef<HTMLInputElement>(null);
   const itemRemarkInputRef = useRef<HTMLInputElement>(null);
@@ -541,6 +558,10 @@ export const BillingSection: React.FC<BillingSectionProps> = ({ onToast, onOpenA
   };
 
   // Complete & Save Bill Action
+  const totalCustomerSavings = useMemo(() => {
+    return items.reduce((sum, it) => sum + Math.max(0, (it.mrp - it.unitRate) * it.qty), 0);
+  }, [items]);
+
   const effectiveCashPaid =
     cashTenderedInput === '' && onlineTenderedInput === ''
       ? totals.netPayable
@@ -562,7 +583,7 @@ export const BillingSection: React.FC<BillingSectionProps> = ({ onToast, onOpenA
       return {
         mode: 'split',
         paidAmount: totalTenderedAmount,
-        balanceAmount: changeReturnAmount,
+        balanceAmount: 0,
         cashAmount: netCash,
         upiAmount: effectiveOnlinePaid
       };
@@ -571,7 +592,7 @@ export const BillingSection: React.FC<BillingSectionProps> = ({ onToast, onOpenA
       return {
         mode: 'upi',
         paidAmount: effectiveOnlinePaid,
-        balanceAmount: changeReturnAmount
+        balanceAmount: 0
       };
     }
     if (creditDueAmount > 0.05) {
@@ -584,7 +605,7 @@ export const BillingSection: React.FC<BillingSectionProps> = ({ onToast, onOpenA
     return {
       mode: 'cash',
       paidAmount: effectiveCashPaid,
-      balanceAmount: changeReturnAmount
+      balanceAmount: 0
     };
   };
 
@@ -645,7 +666,13 @@ export const BillingSection: React.FC<BillingSectionProps> = ({ onToast, onOpenA
       clearBill();
 
       playCashChime();
-      onToast('success', `Invoice #${inv.invoiceNumber} Saved!`, `Net Payable: ₹${inv.netPayable.toLocaleString('en-IN')}`);
+      onToast(
+        'success',
+        `Invoice #${inv.invoiceNumber} Saved!`,
+        changeReturnAmount > 0
+          ? `Net: ₹${inv.netPayable.toLocaleString('en-IN')} • Return Change: ₹${changeReturnAmount.toFixed(2)}`
+          : `Net Payable: ₹${inv.netPayable.toLocaleString('en-IN')}`
+      );
 
       if (shouldPrint) {
         const printRes = await triggerInvoicePrint(inv, shopProfile, printSettings);
@@ -714,7 +741,13 @@ export const BillingSection: React.FC<BillingSectionProps> = ({ onToast, onOpenA
       setOnlineTenderedInput('');
       clearBill();
       playCashChime();
-      onToast('success', `Bill #${inv.invoiceNumber} Saved!`, `Net Payable: ₹${inv.netPayable.toLocaleString('en-IN')}`);
+      onToast(
+        'success',
+        `Bill #${inv.invoiceNumber} Saved!`,
+        changeReturnAmount > 0
+          ? `Net: ₹${inv.netPayable.toLocaleString('en-IN')} • Return Change: ₹${changeReturnAmount.toFixed(2)}`
+          : `Net Payable: ₹${inv.netPayable.toLocaleString('en-IN')}`
+      );
       setTimeout(() => barcodeInputRef.current?.focus(), 150);
       return inv;
     } catch (err: any) {
@@ -1604,6 +1637,13 @@ export const BillingSection: React.FC<BillingSectionProps> = ({ onToast, onOpenA
                 </div>
               )}
 
+              {totalCustomerSavings > 0 && (
+                <div className="flex justify-between items-center text-[#15803D] text-xs font-bold">
+                  <span>Customer Savings (MRP − SP):</span>
+                  <span className="font-mono font-black">₹{totalCustomerSavings.toFixed(2)}</span>
+                </div>
+              )}
+
               {isGstEnabled ? (
                 isInterstate ? (
                   <div className="flex justify-between items-center text-[#475569]">
@@ -1760,12 +1800,14 @@ export const BillingSection: React.FC<BillingSectionProps> = ({ onToast, onOpenA
                     setOnlineTenderedInput('0');
                     setPaymentMode('cash');
                   }}
-                  className="text-xs font-extrabold text-[#15803D] hover:underline cursor-pointer shrink-0"
-                  title="Click to fill full amount in Cash"
+                  className="text-xs font-extrabold text-[#15803D] hover:underline cursor-pointer shrink-0 flex items-center gap-1"
+                  title="Click to fill full amount in Cash (Ctrl+Z)"
                 >
-                  Cash (₹)
+                  <span>Cash (₹)</span>
+                  <span className="text-[9px] font-mono text-[#64748B] font-bold">(Ctrl+Z)</span>
                 </button>
                 <input
+                  ref={cashInputRef}
                   type="number"
                   step="0.01"
                   min={0}
@@ -1811,13 +1853,15 @@ export const BillingSection: React.FC<BillingSectionProps> = ({ onToast, onOpenA
 
               {/* Change & Credit Auto Rows */}
               <div className="pt-1.5 border-t border-[#E2E8F0] space-y-1 text-xs font-mono">
-                <div className="flex items-center justify-between">
-                  <span className="font-sans font-bold text-[#475569]">Change</span>
-                  <span className={`font-black ${changeReturnAmount > 0 ? 'text-[#15803D]' : 'text-[#64748B]'}`}>
+                <div className={`flex items-center justify-between px-2 py-1 rounded-lg ${changeReturnAmount > 0 ? 'bg-emerald-50 border border-emerald-200' : ''}`}>
+                  <span className="font-sans font-bold text-[#475569]">
+                    {changeReturnAmount > 0 ? 'Change (Return to Customer)' : 'Change'}
+                  </span>
+                  <span className={`font-black ${changeReturnAmount > 0 ? 'text-[#15803D] text-sm' : 'text-[#64748B]'}`}>
                     ₹{changeReturnAmount.toFixed(2)}
                   </span>
                 </div>
-                <div className="flex items-center justify-between">
+                <div className="flex items-center justify-between px-2">
                   <span className="font-sans font-bold text-[#475569]">Credit</span>
                   <span className={`font-black ${creditDueAmount > 0 ? 'text-[#DC2626]' : 'text-[#64748B]'}`}>
                     ₹{creditDueAmount.toFixed(2)}

@@ -225,12 +225,18 @@ export const Thermal80mmInvoice: React.FC<Thermal80mmInvoiceProps> = ({
           <span style={{ fontFamily: 'monospace' }}>₹{invoice.netPayable.toFixed(2)}</span>
         </div>
 
-        {/* Paid & Balance */}
+        {/* Paid, Change & Balance */}
         <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '10.5px', fontWeight: 'bold' }}>
           <span>Paid ({invoice.paymentMode.toUpperCase()}):</span>
           <span style={{ fontFamily: 'monospace' }}>₹{(invoice.paidAmount || invoice.netPayable).toFixed(2)}</span>
         </div>
-        {invoice.balanceAmount > 0 && (
+        {(invoice.paidAmount || 0) > invoice.netPayable && (
+          <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '10.5px', fontWeight: 'bold', color: '#15803d', marginTop: '1px' }}>
+            <span>CHANGE RETURNED:</span>
+            <span style={{ fontFamily: 'monospace' }}>₹{((invoice.paidAmount || 0) - invoice.netPayable).toFixed(2)}</span>
+          </div>
+        )}
+        {invoice.balanceAmount > 0 && (invoice.paidAmount || 0) <= invoice.netPayable && (
           <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '11px', fontWeight: 900, color: '#b91c1c', marginTop: '1px' }}>
             <span>BALANCE DUE (KHATA):</span>
             <span style={{ fontFamily: 'monospace' }}>₹{invoice.balanceAmount.toFixed(2)}</span>
