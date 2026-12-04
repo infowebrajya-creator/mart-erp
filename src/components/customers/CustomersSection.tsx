@@ -3,7 +3,7 @@ import {
   Users, AlertCircle, IndianRupee, Search, 
   Plus, Share2, Download, Phone, 
   ArrowDownRight, X,
-  ChevronLeft, ChevronRight, Receipt, Wallet, BookOpen, UserCheck, TrendingUp
+  ChevronLeft, ChevronRight, Receipt, Wallet, BookOpen, UserCheck, TrendingUp, Edit2, Trash2
 } from 'lucide-react';
 import { useCustomerStore } from '../../store/useCustomerStore';
 import { useSalesStore } from '../../store/useSalesStore';
@@ -16,7 +16,7 @@ interface CustomersSectionProps {
 }
 
 export const CustomersSection: React.FC<CustomersSectionProps> = ({ onToast }) => {
-  const { customers, loadCustomers, addCustomer, recordCustomerPayment } = useCustomerStore();
+  const { customers, loadCustomers, addCustomer, updateCustomer, deleteCustomer, recordCustomerPayment } = useCustomerStore();
   const { invoices, loadInvoices } = useSalesStore();
   const shopProfile = useSettingsStore((state) => state.shopProfile);
 
@@ -39,6 +39,62 @@ export const CustomersSection: React.FC<CustomersSectionProps> = ({ onToast }) =
   const [newGstin, setNewGstin] = useState('');
   const [newAddress, setNewAddress] = useState('');
   const [newInitialCredit, setNewInitialCredit] = useState(0);
+
+  // Edit Customer & Total Due Modal State
+  const [editingCustomer, setEditingCustomer] = useState<Customer | null>(null);
+  const [editName, setEditName] = useState('');
+  const [editMobile, setEditMobile] = useState('');
+  const [editGstin, setEditGstin] = useState('');
+  const [editAddress, setEditAddress] = useState('');
+  const [editCreditBalance, setEditCreditBalance] = useState(0);
+  const [editWalletBalance, setEditWalletBalance] = useState(0);
+  const [isSavingEdit, setIsSavingEdit] = useState(false);
+
+  const handleOpenEditCustomer = (cust: Customer) => {
+    setEditingCustomer(cust);
+    setEditName(cust.name);
+    setEditMobile(cust.mobile || '');
+    setEditGstin(cust.gstin || '');
+    setEditAddress(cust.address || '');
+    setEditCreditBalance(cust.creditBalance || 0);
+    setEditWalletBalance(cust.walletBalance || 0);
+  };
+
+  const handleSaveEditCustomer = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editingCustomer || !editName.trim()) {
+      onToast('error', 'Name Required', 'Customer name cannot be empty.');
+      return;
+    }
+    setIsSavingEdit(true);
+    try {
+      await updateCustomer(editingCustomer.id, {
+        name: editName.trim(),
+        mobile: editMobile.trim(),
+        gstin: editGstin.trim().toUpperCase(),
+        address: editAddress.trim(),
+        creditBalance: Math.max(0, Number(editCreditBalance) || 0),
+        walletBalance: Math.max(0, Number(editWalletBalance) || 0),
+      });
+      setEditingCustomer(null);
+    } catch {
+      onToast('error', 'Update Failed', 'Could not update customer details.');
+    } finally {
+      setIsSavingEdit(false);
+    }
+  };
+
+  const handleDeleteCustomer = async (cust: Customer) => {
+    if (!window.confirm(`Delete customer "${cust.name}"? This cannot be undone.`)) return;
+    try {
+      await deleteCustomer(cust.id);
+      if (selectedCustomerId === cust.id) {
+        setSelectedCustomerId(null);
+      }
+    } catch {
+      onToast('error', 'Delete Failed', 'Could not delete customer.');
+    }
+  };
 
   useEffect(() => {
     loadCustomers();
@@ -368,9 +424,9 @@ export const CustomersSection: React.FC<CustomersSectionProps> = ({ onToast }) =
       </div>
 
       {/* 3. CUSTOMER LIST (DESKTOP TABLE & MOBILE CARDS) */}
-      <div className="bg-white border border-[#D8E1EC] rounded-xl overflow-hidden flex flex-col shadow-xs flex-1">
-        {/* Desktop Table View */}
-        <div className="hidden md:block overflow-x-auto flex-1">
+      <div className="bg-white border border-[#D8E1EC] rounded-xl overflow-hidden flex flex-col shadow-xs shrink-0">
+        {/* Desktop Scrollable Table View */}
+        <div className="hidden md:block overflow-x-auto overflow-y-auto max-h-[260px]">
           <table className="w-full text-left border-collapse text-xs">
             <thead className="bg-[#F5F9FF] text-[#123B70] uppercase font-bold sticky top-0 border-b border-[#D8E1EC] text-[11px]">
               <tr>
@@ -460,6 +516,26 @@ export const CustomersSection: React.FC<CustomersSectionProps> = ({ onToast }) =
                             title="Send WhatsApp Khata Statement"
                           >
                             <Share2 className="w-4 h-4" />
+                          </button>
+                          <button
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              handleOpenEditCustomer(cust);
+                            }}
+                            className="p-1.5 text-[#2161E8] hover:bg-blue-50 rounded-lg transition-colors cursor-pointer"
+                            title="Edit Customer & Total Due"
+                          >
+                            <Edit2 className="w-4 h-4" />
+                          </button>
+                          <button
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              void handleDeleteCustomer(cust);
+                            }}
+                            className="p-1.5 text-[#DC2626] hover:bg-red-50 rounded-lg transition-colors cursor-pointer"
+                            title="Delete Customer"
+                          >
+                            <Trash2 className="w-4 h-4" />
                           </button>
                         </div>
                       </td>
@@ -584,11 +660,29 @@ export const CustomersSection: React.FC<CustomersSectionProps> = ({ onToast }) =
               <div className="w-10 h-10 rounded-full bg-[#2161E8] text-white font-black flex items-center justify-center text-sm shrink-0">
                 {selectedCustomer.name.charAt(0).toUpperCase()}
               </div>
-              <div className="min-w-0">
+              <div className="min-w-0 flex-1">
                 <div className="text-sm font-black text-[#10213F] truncate">{selectedCustomer.name}</div>
                 <div className="text-[11px] text-[#64748B] font-mono">
                   {selectedCustomer.mobile || 'No Phone'}
                 </div>
+              </div>
+              <div className="flex items-center gap-1 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => handleOpenEditCustomer(selectedCustomer)}
+                  className="p-1.5 rounded-lg bg-white border border-[#DFE6F1] hover:bg-blue-50 text-[#2161E8] cursor-pointer"
+                  title="Edit Customer & Due"
+                >
+                  <Edit2 className="w-3.5 h-3.5" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => void handleDeleteCustomer(selectedCustomer)}
+                  className="p-1.5 rounded-lg bg-white border border-[#DFE6F1] hover:bg-red-50 text-[#DC2626] cursor-pointer"
+                  title="Delete Customer"
+                >
+                  <Trash2 className="w-3.5 h-3.5" />
+                </button>
               </div>
             </div>
 
@@ -874,6 +968,109 @@ export const CustomersSection: React.FC<CustomersSectionProps> = ({ onToast }) =
                 </div>
               )}
             </div>
+          </div>
+        </div>
+      )}
+
+      {/* 3C. EDIT CUSTOMER & TOTAL DUE MODAL */}
+      {editingCustomer && (
+        <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-2xs flex items-center justify-center p-3">
+          <div className="bg-white rounded-2xl max-w-md w-full p-4 space-y-3.5 shadow-2xl animate-in zoom-in-95 duration-150">
+            <div className="flex items-center justify-between border-b border-[#D8E1EC] pb-2.5">
+              <div className="flex items-center gap-1.5">
+                <Edit2 className="w-4 h-4 text-[#2161E8]" />
+                <span className="text-xs font-extrabold uppercase text-[#172B4D]">Edit Customer & Due Balance</span>
+              </div>
+              <button onClick={() => setEditingCustomer(null)} className="text-[#64748B] hover:text-[#172B4D] cursor-pointer">
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <form onSubmit={handleSaveEditCustomer} className="space-y-3 text-xs">
+              <div>
+                <label className="block font-bold text-[#172B4D] mb-1">Customer / Party Name *</label>
+                <input
+                  type="text"
+                  required
+                  value={editName}
+                  onChange={(e) => setEditName(e.target.value)}
+                  className="w-full px-3 py-2 border border-[#D8E1EC] rounded-lg focus:outline-none focus:border-[#2161E8]"
+                />
+              </div>
+
+              <div className="grid grid-cols-2 gap-2.5">
+                <div>
+                  <label className="block font-bold text-[#172B4D] mb-1">Phone / Mobile</label>
+                  <input
+                    type="text"
+                    value={editMobile}
+                    onChange={(e) => setEditMobile(e.target.value)}
+                    className="w-full px-3 py-2 border border-[#D8E1EC] rounded-lg font-mono focus:outline-none focus:border-[#2161E8]"
+                  />
+                </div>
+                <div>
+                  <label className="block font-bold text-[#172B4D] mb-1">GSTIN</label>
+                  <input
+                    type="text"
+                    value={editGstin}
+                    onChange={(e) => setEditGstin(e.target.value.toUpperCase())}
+                    className="w-full px-3 py-2 border border-[#D8E1EC] rounded-lg font-mono uppercase focus:outline-none focus:border-[#2161E8]"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block font-bold text-[#172B4D] mb-1">Address</label>
+                <input
+                  type="text"
+                  value={editAddress}
+                  onChange={(e) => setEditAddress(e.target.value)}
+                  className="w-full px-3 py-2 border border-[#D8E1EC] rounded-lg focus:outline-none focus:border-[#2161E8]"
+                />
+              </div>
+
+              <div className="grid grid-cols-2 gap-2.5 pt-1 border-t border-[#E2E8F0]">
+                <div>
+                  <label className="block font-bold text-[#DC2626] mb-1">Total Due / Udhar (₹)</label>
+                  <input
+                    type="number"
+                    min={0}
+                    step="0.01"
+                    value={editCreditBalance}
+                    onChange={(e) => setEditCreditBalance(parseFloat(e.target.value) || 0)}
+                    className="w-full px-3 py-2 border-2 border-red-200 rounded-lg font-mono font-black text-[#DC2626] focus:outline-none focus:border-[#DC2626]"
+                  />
+                </div>
+                <div>
+                  <label className="block font-bold text-[#1D4ED8] mb-1">Wallet Balance (₹)</label>
+                  <input
+                    type="number"
+                    min={0}
+                    step="0.01"
+                    value={editWalletBalance}
+                    onChange={(e) => setEditWalletBalance(parseFloat(e.target.value) || 0)}
+                    className="w-full px-3 py-2 border-2 border-blue-200 rounded-lg font-mono font-black text-[#1D4ED8] focus:outline-none focus:border-[#2161E8]"
+                  />
+                </div>
+              </div>
+
+              <div className="flex justify-end gap-2 pt-2 border-t border-[#E2E8F0]">
+                <button
+                  type="button"
+                  onClick={() => setEditingCustomer(null)}
+                  className="px-4 py-2 rounded-xl border border-[#D8E1EC] text-[#64748B] font-bold hover:bg-slate-50 cursor-pointer"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={isSavingEdit}
+                  className="px-5 py-2 rounded-xl bg-[#2161E8] hover:bg-[#174FC5] text-white font-extrabold cursor-pointer disabled:opacity-50"
+                >
+                  {isSavingEdit ? 'Saving...' : 'Save Changes'}
+                </button>
+              </div>
+            </form>
           </div>
         </div>
       )}
