@@ -1,10 +1,10 @@
 import React, { useEffect } from 'react';
-import { CheckCircle2, AlertCircle, Info, X } from 'lucide-react';
+import { CheckCircle2, AlertCircle, AlertTriangle, Info, X } from 'lucide-react';
 import { clsx } from 'clsx';
 
 export interface ToastMessage {
   id: string;
-  type: 'success' | 'error' | 'info';
+  type: 'success' | 'error' | 'info' | 'warning';
   title: string;
   description?: string;
 }
@@ -37,18 +37,21 @@ const ToastItem: React.FC<{ toast: ToastMessage; onDismiss: (id: string) => void
   const icons = {
     success: <CheckCircle2 className="w-7 h-7 text-emerald-600 shrink-0" />,
     error: <AlertCircle className="w-7 h-7 text-red-600 shrink-0" />,
+    warning: <AlertTriangle className="w-7 h-7 text-amber-600 shrink-0" />,
     info: <Info className="w-7 h-7 text-blue-600 shrink-0" />,
   };
 
   const borderStyles = {
     success: 'border-2 border-emerald-500 border-l-8 border-l-emerald-600',
     error: 'border-2 border-red-500 border-l-8 border-l-red-600',
+    warning: 'border-2 border-amber-500 border-l-8 border-l-amber-600',
     info: 'border-2 border-blue-500 border-l-8 border-l-blue-600',
   };
 
   const badgeBg = {
     success: 'bg-emerald-100',
     error: 'bg-red-100',
+    warning: 'bg-amber-100',
     info: 'bg-blue-100',
   };
 

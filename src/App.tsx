@@ -34,6 +34,8 @@ const SupportModal = lazy(() => import('./components/common/SupportModal').then(
 const ShareReportsModal = lazy(() => import('./components/caReports/ShareReportsModal').then(m => ({ default: m.ShareReportsModal })));
 const PwaInstallModal = lazy(() => import('./components/common/PwaInstallModal').then(m => ({ default: m.PwaInstallModal })));
 const DailyCashRegisterModal = lazy(() => import('./components/cashRegister/DailyCashRegisterModal').then(m => ({ default: m.DailyCashRegisterModal })));
+const CashSessionFlowModal = lazy(() => import('./components/cashRegister/CashSessionFlowModal').then(m => ({ default: m.CashSessionFlowModal })));
+import { useCashSessionStore } from './store/useCashSessionStore';
 const AICopilotModal = lazy(() => import('./components/common/AICopilotModal').then(m => ({ default: m.AICopilotModal })));
 const MultiDeviceSyncModal = lazy(() => import('./components/common/MultiDeviceSyncModal').then(m => ({ default: m.MultiDeviceSyncModal })));
 
@@ -54,7 +56,14 @@ function getInitialSection(): MainSection {
 }
 
 export function App() {
-  const { isAuthenticated, logout, user } = useAuthStore();
+  const { isAuthenticated, user } = useAuthStore();
+  const { openClosingModal, resetLoginGate } = useCashSessionStore();
+
+  useEffect(() => {
+    if (!isAuthenticated) {
+      resetLoginGate();
+    }
+  }, [isAuthenticated, resetLoginGate]);
   const loadProducts = useProductStore((state) => state.loadProducts);
   const loadCustomers = useCustomerStore((state) => state.loadCustomers);
   const loadInvoices = useSalesStore((state) => state.loadInvoices);
@@ -326,7 +335,8 @@ export function App() {
 
   const [showBackupAlert, setShowBackupAlert] = useState<boolean>(false);
 
-  const addToast = (type: 'success' | 'error' | 'info', title: string, description?: string) => {
+  const addToast = (type: 'success' | 'error' | 'info' | 'warning', title: string, description?: string) => {
+    if (type !== 'error' && type !== 'warning') return;
     const id = 'toast_' + Date.now() + '_' + Math.random().toString(36).substring(2, 6);
     setToasts((prev) => {
       // Avoid stacking duplicate toast messages
@@ -700,9 +710,9 @@ export function App() {
           </button>
 
           <button
-            onClick={() => logout()}
+            onClick={() => openClosingModal()}
             className="bg-[#192F56] hover:bg-[#223C6A] text-white/95 hover:text-white font-medium text-[13px] px-2.5 lg:px-3 py-1.5 rounded-[8px] border border-white/15 flex items-center gap-1.5 transition-colors cursor-pointer"
-            title="Logout of WebRajya Invoice"
+            title="Close Cash Session & Logout"
           >
             <LogOut className="w-3.5 h-3.5 text-white/85" />
             <span className="hidden sm:inline">Logout</span>
@@ -870,6 +880,9 @@ export function App() {
             initialTab={installModalTab}
           />
         )}
+
+        {/* Mandatory Login / Logout Cash Session Flow */}
+        <CashSessionFlowModal />
 
         {/* Daily Cash Register & Day-End Cash Closure Modal */}
         {isCashRegisterOpen && (

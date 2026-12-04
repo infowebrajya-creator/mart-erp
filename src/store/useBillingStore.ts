@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import type { InvoiceItem, Product, PaymentMode, InvoiceType, DraftInvoice, Invoice } from '../types';
+import type { InvoiceItem, Product, PaymentMode, InvoiceType, DraftInvoice, Invoice, UnitType } from '../types';
 import { calculateItemTaxes } from '../lib/taxCalculator';
 import { db } from '../lib/db';
 
@@ -62,6 +62,7 @@ interface BillingState {
   addCustomItem: (custom: { name: string; rate: number; mrp?: number; qty?: number; unit?: any; hsnCode?: string; gstRate?: any }) => void;
   updateItemRemark: (itemId: string, remark: string) => void;
   updateItemQty: (itemId: string, qty: number) => boolean;
+  updateItemUnit: (itemId: string, newUnit: UnitType) => void;
   updateItemFreeQty: (itemId: string, freeQty: number) => boolean;
   updateItemRate: (itemId: string, saleRate: number) => void;
   updateItemSchemeDiscount: (itemId: string, schemeDiscPct: number) => void;
@@ -477,6 +478,52 @@ export const useBillingStore = create<BillingState>((set, get) => ({
     set({ items: updated });
     get().persistActiveCartToIndexedDB();
     return true;
+  },
+
+  updateItemUnit: (itemId, newUnit) => {
+    const { items, isInterstate } = get();
+    const updated = items.map((item) => {
+      if (item.id !== itemId || item.unit === newUnit) return item;
+
+      let nextQty = item.qty;
+      let nextRate = item.unitRate;
+      let nextMrp = item.mrp;
+      let nextAvail = item.availableStock;
+
+      if (item.unit === 'Kg' && newUnit === 'Gm') {
+        nextQty = Number((item.qty * 1000).toFixed(2));
+        nextRate = Number((item.unitRate / 1000).toFixed(4));
+        nextMrp = Number((item.mrp / 1000).toFixed(4));
+        nextAvail = Number((item.availableStock * 1000).toFixed(2));
+      } else if (item.unit === 'Gm' && newUnit === 'Kg') {
+        nextQty = Number((item.qty / 1000).toFixed(3));
+        nextRate = Number((item.unitRate * 1000).toFixed(2));
+        nextMrp = Number((item.mrp * 1000).toFixed(2));
+        nextAvail = Number((item.availableStock / 1000).toFixed(3));
+      }
+
+      const taxes = calculateItemTaxes(
+        nextQty,
+        nextRate,
+        item.schemeDiscountPct,
+        item.addlDiscountPct,
+        item.gstRate,
+        item.taxType,
+        isInterstate
+      );
+
+      return {
+        ...item,
+        unit: newUnit,
+        qty: nextQty,
+        unitRate: nextRate,
+        mrp: nextMrp,
+        availableStock: nextAvail,
+        ...taxes,
+      };
+    });
+    set({ items: updated });
+    get().persistActiveCartToIndexedDB();
   },
 
   updateItemFreeQty: (itemId, freeQty) => {

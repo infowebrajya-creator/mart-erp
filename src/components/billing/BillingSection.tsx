@@ -23,6 +23,7 @@ import { useDeviceTier } from '../../utils/useDeviceTier';
 import { useBarcodeGun } from '../../hooks/useBarcodeGun';
 const MobileBillingView = lazy(() => import('./MobileBillingView').then(m => ({ default: m.MobileBillingView })));
 import { KeyboardBadge } from '../common/KeyboardBadge';
+import { NumericCellInput } from '../common/NumericCellInput';
 import type { Product, Invoice, InvoiceType, Customer } from '../../types';
 import { formatCurrency } from '../../utils/formatters';
 import { triggerA5Print, triggerInvoicePrint, openWhatsAppReceipt } from '../../lib/print';
@@ -42,7 +43,7 @@ export const BillingSection: React.FC<BillingSectionProps> = ({ onToast, onOpenA
     customerName, customerMobile, customerGstin, customerAddress, invoiceType,
     items, paymentMode, paidAmount, billDiscountAmount, billDiscountPct, freightAmount, isInterstate, notes, idempotencyKey,
     setCustomerInfo, setInvoiceType, setPaymentMode, setBillDiscountAmount, setBillDiscountPct, setFreightAmount, setIsInterstate, setNotes,
-    addItemByProduct, updateItemQty, updateItemFreeQty, updateItemRate,
+    addItemByProduct, updateItemQty, updateItemUnit, updateItemFreeQty, updateItemRate,
     updateItemSchemeDiscount, updateItemAddlDiscount, updateItemAddlDiscountFlat, setItemAddlDiscountMode, removeItem, clearBill,
     restoreActiveCartFromIndexedDB,
     isReturnMode, carts, activeCartId, switchCart, addNewCart, closeCart
@@ -107,6 +108,18 @@ export const BillingSection: React.FC<BillingSectionProps> = ({ onToast, onOpenA
   const remarkInputRef = useRef<HTMLInputElement>(null);
   const qtyInputRef = useRef<HTMLInputElement>(null);
   const cashInputRef = useRef<HTMLInputElement>(null);
+
+  const selectAllOnTap = {
+    onFocus: (e: React.FocusEvent<HTMLInputElement>) => {
+      const el = e.currentTarget;
+      requestAnimationFrame(() => el.select());
+    },
+    onMouseUp: (e: React.MouseEvent<HTMLInputElement>) => {
+      if (document.activeElement === e.currentTarget) {
+        e.preventDefault();
+      }
+    },
+  };
 
   useEffect(() => {
     const handleCtrlZ = (e: KeyboardEvent) => {
@@ -1218,11 +1231,7 @@ export const BillingSection: React.FC<BillingSectionProps> = ({ onToast, onOpenA
               <ShoppingCart className={`w-4 h-4 ${isActive ? 'text-white' : 'text-[#15294D]'}`} />
               <span>{displayCustomer ? `${cart.label} (${displayCustomer})` : cart.label}</span>
               {count > 0 && (
-                <span className={`px-1.5 py-0.5 rounded-full text-[11px] tabular-nums font-semibold ${
-                  isActive
-                    ? 'bg-white/20 text-white'
-                    : 'bg-[#E8F0FF] text-[#2161E8]'
-                }`}>
+                <span className="min-w-[20px] h-5 px-1.5 rounded-full bg-[#DC2626] text-white text-[11px] tabular-nums font-extrabold flex items-center justify-center shadow-2xs">
                   {count}
                 </span>
               )}
@@ -1700,7 +1709,7 @@ export const BillingSection: React.FC<BillingSectionProps> = ({ onToast, onOpenA
               value={fastQty}
               onChange={(e) => setFastQty(parseFloat(e.target.value) || 1)}
               onKeyDown={handleQtyKeyDown}
-              onFocus={(e) => e.target.select()}
+              {...selectAllOnTap}
               className="w-full bg-transparent text-[13px] tabular-nums text-[#15294D] font-semibold focus:outline-none"
             />
           </div>
@@ -1748,7 +1757,7 @@ export const BillingSection: React.FC<BillingSectionProps> = ({ onToast, onOpenA
             min={0}
             value={fastFreeQty}
             onChange={(e) => setFastFreeQty(parseInt(e.target.value) || 0)}
-            onFocus={(e) => e.target.select()}
+            {...selectAllOnTap}
             className="w-full bg-transparent text-[13px] tabular-nums text-[#15294D] font-semibold focus:outline-none"
           />
         </div>
@@ -1762,7 +1771,7 @@ export const BillingSection: React.FC<BillingSectionProps> = ({ onToast, onOpenA
             value={fastRate}
             onChange={(e) => setFastRate(parseFloat(e.target.value) || 0)}
             onKeyDown={handleRateKeyDown}
-            onFocus={(e) => e.target.select()}
+            {...selectAllOnTap}
             className="w-full bg-transparent text-[13px] tabular-nums text-[#15294D] font-semibold focus:outline-none"
           />
         </div>
@@ -1883,7 +1892,13 @@ export const BillingSection: React.FC<BillingSectionProps> = ({ onToast, onOpenA
                           <div className="font-extrabold text-sm text-[#0F172A] leading-snug">{item.productName}</div>
                           {(() => {
                             const liveProd = products.find(p => p.id === item.productId);
-                            const baseStock = liveProd ? liveProd.stockQty : item.availableStock;
+                            const rawBaseStock = liveProd ? liveProd.stockQty : item.availableStock;
+                            const baseStock =
+                              liveProd?.unit === 'Kg' && item.unit === 'Gm'
+                                ? rawBaseStock * 1000
+                                : liveProd?.unit === 'Gm' && item.unit === 'Kg'
+                                ? rawBaseStock / 1000
+                                : rawBaseStock;
                             const remainingQty = item.id.startsWith('custom_item_')
                               ? null
                               : Number((baseStock - item.qty - (item.freeQty || 0)).toFixed(3));
@@ -1912,43 +1927,46 @@ export const BillingSection: React.FC<BillingSectionProps> = ({ onToast, onOpenA
                           })()}
                         </td>
 
-                        {/* Quantity (Editable — supports decimals for Kg/Gm) */}
+                        {/* Quantity + Inline Unit Switcher (PC v / KG v / GM v) */}
                         <td className="py-3 px-2 text-center font-mono">
                           <div className="inline-flex items-center gap-1">
-                            <input
-                              type="number"
+                            <NumericCellInput
+                              value={item.qty}
                               min={item.unit === 'Kg' || item.unit === 'Gm' ? 0.01 : 1}
                               step={item.unit === 'Kg' || item.unit === 'Gm' ? '0.01' : '1'}
-                              value={item.qty}
-                              onChange={(e) => {
-                                const isWeight = item.unit === 'Kg' || item.unit === 'Gm';
-                                const nextQty = isWeight
-                                  ? (parseFloat(e.target.value) || 0.01)
-                                  : (parseInt(e.target.value) || 1);
+                              allowDecimal={item.unit === 'Kg' || item.unit === 'Gm'}
+                              fallbackValue={1}
+                              onCommit={(nextQty) => {
                                 const ok = updateItemQty(item.id, nextQty);
                                 if (!ok) {
                                   playError();
                                   onToast('error', 'Stock Limit Reached', `Only ${item.availableStock} ${item.unit} available in stock.`);
                                 }
                               }}
-                              className="w-18 h-9 px-2 py-1 bg-white border-2 border-[#CBD5E1] rounded-lg text-center text-[#15803D] text-base font-black font-mono shadow-2xs focus:border-[#2563EB] focus:ring-2 focus:ring-[#2563EB]/20 focus:outline-none"
+                              className="w-16 h-9 px-1.5 py-1 bg-white border-2 border-[#CBD5E1] rounded-lg text-center text-[#15803D] text-base font-black font-mono shadow-2xs focus:border-[#2563EB] focus:ring-2 focus:ring-[#2563EB]/20 focus:outline-none"
                             />
-                            {(item.unit === 'Kg' || item.unit === 'Gm') && (
-                              <span className="text-[10px] font-bold text-amber-700 bg-amber-50 border border-amber-200 px-1 py-0.5 rounded">
-                                {item.unit}
-                              </span>
-                            )}
+                            <select
+                              value={item.unit}
+                              onChange={(e) => updateItemUnit(item.id, e.target.value as any)}
+                              title="Change unit (e.g. Kg ↔ Gm)"
+                              className="h-9 px-1 bg-[#F8FAFC] hover:bg-[#E8F0FF] border border-[#CBD5E1] rounded-lg text-[11px] font-black text-[#15294D] uppercase cursor-pointer focus:border-[#2563EB] focus:outline-none"
+                            >
+                              {['Pcs', 'Kg', 'Gm', 'Pkt', 'Box', 'Dozen', 'Ream', 'Set', 'Roll', 'Pad'].map((u) => (
+                                <option key={u} value={u}>
+                                  {u === 'Pcs' ? 'PC' : u.toUpperCase()}
+                                </option>
+                              ))}
+                            </select>
                           </div>
                         </td>
 
                         {/* Free Quantity (Editable) */}
                         <td className="py-3 px-2 text-center font-mono">
-                          <input
-                            type="number"
-                            min={0}
+                          <NumericCellInput
                             value={item.freeQty}
-                            onChange={(e) => {
-                              const nextFree = parseInt(e.target.value) || 0;
+                            min={0}
+                            fallbackValue={0}
+                            onCommit={(nextFree) => {
                               const ok = updateItemFreeQty(item.id, nextFree);
                               if (!ok) {
                                 playError();
@@ -1961,18 +1979,15 @@ export const BillingSection: React.FC<BillingSectionProps> = ({ onToast, onOpenA
 
                         {/* Rate (Editable) */}
                         <td className="py-3 px-2 text-right font-mono">
-                          <input
-                            type="number"
-                            step="0.01"
-                            disabled={!canEditPrice}
+                          <NumericCellInput
                             value={item.unitRate}
-                            onChange={(e) => updateItemRate(item.id, parseFloat(e.target.value) || 0)}
-                            onBlur={(e) => void handleSyncProductSp(item.id, item.productId, item.productName, parseFloat(e.target.value) || 0)}
-                            onKeyDown={(e) => {
-                              if (e.key === 'Enter') {
-                                (e.target as HTMLInputElement).blur();
-                              }
-                            }}
+                            min={0}
+                            step="0.01"
+                            allowDecimal
+                            fallbackValue={0}
+                            disabled={!canEditPrice}
+                            onCommit={(val) => updateItemRate(item.id, val)}
+                            onBlurCommit={(val) => void handleSyncProductSp(item.id, item.productId, item.productName, val)}
                             title={!canEditPrice ? 'Price editing disabled for your role' : billingSettings?.updateSpFromSalesCart ? 'Editing SP will also update master product SP' : 'Selling rate for this bill'}
                             className="w-24 h-9 px-2 py-1 bg-white border-2 border-[#CBD5E1] rounded-lg text-right text-[#0F172A] text-base font-black font-mono shadow-2xs focus:border-[#2563EB] focus:outline-none disabled:bg-slate-100 disabled:text-[#64748B] disabled:cursor-not-allowed"
                           />
@@ -1984,15 +1999,15 @@ export const BillingSection: React.FC<BillingSectionProps> = ({ onToast, onOpenA
                         {/* Addl Disc (% or ₹ toggle) */}
                         <td className="py-3 px-2 text-center font-mono">
                           <div className="inline-flex items-center gap-1">
-                            <input
-                              type="number"
+                            <NumericCellInput
+                              value={(item.addlDiscountMode || 'pct') === 'flat' ? item.addlDiscountAmount : item.addlDiscountPct}
                               min={0}
                               max={(item.addlDiscountMode || 'pct') === 'pct' ? 100 : undefined}
                               step="0.01"
+                              allowDecimal
+                              fallbackValue={0}
                               disabled={!canGiveDiscount}
-                              value={(item.addlDiscountMode || 'pct') === 'flat' ? item.addlDiscountAmount : item.addlDiscountPct}
-                              onChange={(e) => {
-                                const val = parseFloat(e.target.value) || 0;
+                              onCommit={(val) => {
                                 if ((item.addlDiscountMode || 'pct') === 'flat') {
                                   updateItemAddlDiscountFlat(item.id, val);
                                 } else {
@@ -2053,9 +2068,6 @@ export const BillingSection: React.FC<BillingSectionProps> = ({ onToast, onOpenA
                 <FileText className="w-3.5 h-3.5 text-[#E5AD45]" />
                 {isReturnMode ? 'Return Summary' : 'Bill Summary'}
               </h3>
-              <span className="px-2 py-0.5 rounded bg-white/10 text-white text-[11px] font-bold tabular-nums">
-                Items / Qty: {items.length} / {Number(items.reduce((sum, item) => sum + item.qty + (item.freeQty || 0), 0).toFixed(2))}
-              </span>
               {items.length > 0 && (
                 <span className="px-2 py-0.5 rounded bg-emerald-500/20 border border-emerald-400/30 text-emerald-200 text-[11px] font-bold tabular-nums">
                   Est. Margin: +₹{cartGrossProfit.toFixed(0)} ({cartMarginPct.toFixed(1)}%)
@@ -2083,6 +2095,12 @@ export const BillingSection: React.FC<BillingSectionProps> = ({ onToast, onOpenA
               <div className="flex justify-between items-center">
                 <span className="font-medium text-[#64748B]">{isGstEnabled ? 'Taxable Subtotal:' : 'Item Subtotal:'}</span>
                 <span className="text-[#15294D] tabular-nums font-bold">₹{totals.subtotal.toFixed(2)}</span>
+              </div>
+              <div className="flex justify-between items-center">
+                <span className="font-black text-[#10213F]">ITEMS / QTY:</span>
+                <span className="text-[#10213F] tabular-nums font-black">
+                  {items.length} / {Number(items.reduce((sum, item) => sum + item.qty + (item.freeQty || 0), 0).toFixed(2))}
+                </span>
               </div>
               {totals.totalDiscount > 0 && (
                 <div className="flex justify-between items-center text-[#15803D]">
@@ -2133,6 +2151,7 @@ export const BillingSection: React.FC<BillingSectionProps> = ({ onToast, onOpenA
                 type="number"
                 min={0}
                 value={freightAmount || ''}
+                {...selectAllOnTap}
                 onChange={(e) => setFreightAmount(parseFloat(e.target.value) || 0)}
                 className="w-full h-8 px-2 py-1 bg-white border-2 border-[#CBD5E1] rounded-lg text-right text-[#0F172A] text-xs font-mono font-bold focus:border-[#2563EB] focus:outline-none"
                 placeholder="0"
@@ -2155,6 +2174,7 @@ export const BillingSection: React.FC<BillingSectionProps> = ({ onToast, onOpenA
                     max={100}
                     step="any"
                     value={billDiscountPct > 0 ? billDiscountPct : ''}
+                    {...selectAllOnTap}
                     onChange={(e) => {
                       const val = e.target.value;
                       handleBillDiscountPctChange(val === '' ? 0 : (parseFloat(val) || 0));
@@ -2171,6 +2191,7 @@ export const BillingSection: React.FC<BillingSectionProps> = ({ onToast, onOpenA
                     min={0}
                     step="any"
                     value={billDiscountAmount > 0 ? billDiscountAmount : ''}
+                    {...selectAllOnTap}
                     onChange={(e) => {
                       const val = e.target.value;
                       handleBillDiscountAmountChange(val === '' ? 0 : (parseFloat(val) || 0));
@@ -2349,6 +2370,7 @@ export const BillingSection: React.FC<BillingSectionProps> = ({ onToast, onOpenA
                   min={0}
                   disabled={items.length === 0}
                   value={cashTenderedInput}
+                  {...selectAllOnTap}
                   onChange={(e) => {
                     setCashTenderedInput(e.target.value);
                     if (onlineTenderedInput === '') setOnlineTenderedInput('0');
@@ -2388,6 +2410,7 @@ export const BillingSection: React.FC<BillingSectionProps> = ({ onToast, onOpenA
                   min={0}
                   disabled={items.length === 0}
                   value={onlineTenderedInput}
+                  {...selectAllOnTap}
                   onChange={(e) => {
                     setOnlineTenderedInput(e.target.value);
                     if (cashTenderedInput === '') setCashTenderedInput('0');
