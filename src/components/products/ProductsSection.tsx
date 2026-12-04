@@ -959,7 +959,7 @@ export const ProductsSection: React.FC<ProductsSectionProps> = ({
                 onChange={(e) => setFormData({ ...formData, unit: e.target.value as UnitType })}
                 className="w-full px-3 py-2 bg-white border border-[#D8E1EC] rounded-lg text-xs text-[#172B4D] focus:outline-none focus:border-[#2563EB]"
               >
-                {['Pcs', 'Pkt', 'Box', 'Dozen', 'Ream', 'Set', 'Roll', 'Pad'].map(u => (
+                {['Pcs', 'Pkt', 'Box', 'Dozen', 'Ream', 'Set', 'Roll', 'Pad', 'Kg', 'Gm'].map(u => (
                   <option key={u} value={u}>{u}</option>
                 ))}
               </select>

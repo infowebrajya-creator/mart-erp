@@ -17,7 +17,9 @@ const UOM_OPTIONS: { label: string; value: UnitType }[] = [
   { label: 'DOZ', value: 'Dozen' },
   { label: 'SET', value: 'Set' },
   { label: 'ROLL', value: 'Roll' },
-  { label: 'PAD', value: 'Pad' }
+  { label: 'PAD', value: 'Pad' },
+  { label: 'KG', value: 'Kg' },
+  { label: 'GM', value: 'Gm' }
 ];
 
 export const AddQuickProductModal: React.FC<AddQuickProductModalProps> = ({

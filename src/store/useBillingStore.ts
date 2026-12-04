@@ -66,6 +66,8 @@ interface BillingState {
   updateItemRate: (itemId: string, saleRate: number) => void;
   updateItemSchemeDiscount: (itemId: string, schemeDiscPct: number) => void;
   updateItemAddlDiscount: (itemId: string, addlDiscPct: number) => void;
+  updateItemAddlDiscountFlat: (itemId: string, flatAmount: number) => void;
+  setItemAddlDiscountMode: (itemId: string, mode: 'pct' | 'flat') => void;
   removeItem: (itemId: string) => void;
   clearBill: () => void;
 
@@ -359,8 +361,7 @@ export const useBillingStore = create<BillingState>((set, get) => ({
         isInterstate
       );
       
-      const updated = [...items];
-      updated[existingIndex] = {
+      const updatedItem: InvoiceItem = {
         ...existing,
         qty: newQty,
         freeQty: existing.freeQty + freeQty,
@@ -369,7 +370,7 @@ export const useBillingStore = create<BillingState>((set, get) => ({
         availableStock: product.stockQty,
         ...taxes
       };
-      set({ items: updated });
+      set({ items: [updatedItem, ...items.filter((_, idx) => idx !== existingIndex)] });
     } else {
       const taxes = calculateItemTaxes(
         qty, 
@@ -404,7 +405,7 @@ export const useBillingStore = create<BillingState>((set, get) => ({
         availableStock: product.stockQty,
         ...taxes
       };
-      set({ items: [...items, newItem] });
+      set({ items: [newItem, ...items] });
     }
     get().persistActiveCartToIndexedDB();
     return { added: true };
@@ -438,7 +439,7 @@ export const useBillingStore = create<BillingState>((set, get) => ({
       ...taxes
     };
 
-    set({ items: [...items, newItem] });
+    set({ items: [newItem, ...items] });
     get().persistActiveCartToIndexedDB();
   },
 
@@ -526,13 +527,45 @@ export const useBillingStore = create<BillingState>((set, get) => ({
 
   updateItemAddlDiscount: (itemId, addlDiscountPct) => {
     const { items, isInterstate } = get();
+    const cleanPct = Math.max(0, Math.min(100, addlDiscountPct));
     const updated = items.map(item => {
       if (item.id === itemId) {
-        const taxes = calculateItemTaxes(item.qty, item.unitRate, item.schemeDiscountPct, addlDiscountPct, item.gstRate, item.taxType, isInterstate);
-        return { ...item, addlDiscountPct, ...taxes };
+        const taxes = calculateItemTaxes(item.qty, item.unitRate, item.schemeDiscountPct, cleanPct, item.gstRate, item.taxType, isInterstate);
+        return { ...item, addlDiscountPct: cleanPct, addlDiscountMode: 'pct' as const, ...taxes };
       }
       return item;
     });
+    set({ items: updated });
+    get().persistActiveCartToIndexedDB();
+  },
+
+  updateItemAddlDiscountFlat: (itemId, flatAmount) => {
+    const { items, isInterstate } = get();
+    const updated = items.map(item => {
+      if (item.id === itemId) {
+        const grossAmount = Math.max(0, item.qty * item.unitRate);
+        const schemeAmt = Math.round((grossAmount * (item.schemeDiscountPct / 100)) * 100) / 100;
+        const afterScheme = Math.max(0, grossAmount - schemeAmt);
+        const clampedFlat = Math.max(0, Math.min(afterScheme, flatAmount));
+        const derivedPct = afterScheme > 0 ? Number(((clampedFlat / afterScheme) * 100).toFixed(4)) : 0;
+        const taxes = calculateItemTaxes(item.qty, item.unitRate, item.schemeDiscountPct, derivedPct, item.gstRate, item.taxType, isInterstate);
+        return {
+          ...item,
+          addlDiscountPct: derivedPct,
+          addlDiscountMode: 'flat' as const,
+          ...taxes,
+          addlDiscountAmount: Number(clampedFlat.toFixed(2)),
+        };
+      }
+      return item;
+    });
+    set({ items: updated });
+    get().persistActiveCartToIndexedDB();
+  },
+
+  setItemAddlDiscountMode: (itemId, mode) => {
+    const { items } = get();
+    const updated = items.map(item => (item.id === itemId ? { ...item, addlDiscountMode: mode } : item));
     set({ items: updated });
     get().persistActiveCartToIndexedDB();
   },

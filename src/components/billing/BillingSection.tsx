@@ -42,8 +42,8 @@ export const BillingSection: React.FC<BillingSectionProps> = ({ onToast, onOpenA
     customerName, customerMobile, customerGstin, customerAddress, invoiceType,
     items, paymentMode, paidAmount, billDiscountAmount, billDiscountPct, freightAmount, isInterstate, notes, idempotencyKey,
     setCustomerInfo, setInvoiceType, setPaymentMode, setBillDiscountAmount, setBillDiscountPct, setFreightAmount, setIsInterstate, setNotes,
-    addItemByProduct, updateItemQty, updateItemFreeQty, updateItemRate, updateItemRemark,
-    updateItemSchemeDiscount, updateItemAddlDiscount, removeItem, clearBill,
+    addItemByProduct, updateItemQty, updateItemFreeQty, updateItemRate,
+    updateItemSchemeDiscount, updateItemAddlDiscount, updateItemAddlDiscountFlat, setItemAddlDiscountMode, removeItem, clearBill,
     restoreActiveCartFromIndexedDB,
     isReturnMode, carts, activeCartId, switchCart, addNewCart, closeCart
   } = useBillingStore();
@@ -72,9 +72,16 @@ export const BillingSection: React.FC<BillingSectionProps> = ({ onToast, onOpenA
 
   // Customer Autocomplete & Directory State
   const [isCustomerDropdownOpen, setIsCustomerDropdownOpen] = useState(false);
+  const [isMobileDropdownOpen, setIsMobileDropdownOpen] = useState(false);
   const [isAddCustomerModalOpen, setIsAddCustomerModalOpen] = useState(false);
   const [selectedCustomerIndex, setSelectedCustomerIndex] = useState(-1);
+  const [selectedMobileIndex, setSelectedMobileIndex] = useState(-1);
   const customerContainerRef = useRef<HTMLDivElement>(null);
+  const mobileContainerRef = useRef<HTMLDivElement>(null);
+
+  // Chillar / Loose Kg Weight Picker Modal State
+  const [pendingKgProduct, setPendingKgProduct] = useState<{ product: Product; serial?: string } | null>(null);
+  const [kgInput, setKgInput] = useState<string>('1');
 
   // Connection Status
   const [isOnline, setIsOnline] = useState<boolean>(true);
@@ -151,6 +158,9 @@ export const BillingSection: React.FC<BillingSectionProps> = ({ onToast, onOpenA
       if (customerContainerRef.current && !customerContainerRef.current.contains(e.target as Node)) {
         setIsCustomerDropdownOpen(false);
       }
+      if (mobileContainerRef.current && !mobileContainerRef.current.contains(e.target as Node)) {
+        setIsMobileDropdownOpen(false);
+      }
     };
     document.addEventListener('mousedown', handleClickOutside);
     return () => document.removeEventListener('mousedown', handleClickOutside);
@@ -176,10 +186,44 @@ export const BillingSection: React.FC<BillingSectionProps> = ({ onToast, onOpenA
     ).slice(0, 50);
   }, [customers, customerName]);
 
+  const filteredCustomersByMobile = useMemo(() => {
+    const term = customerMobile.replace(/\D/g, '').trim();
+    if (!term) return customers.filter((c) => Boolean(c.mobile)).slice(0, 50);
+    const startsWithMatches: Customer[] = [];
+    const includesMatches: Customer[] = [];
+    for (const c of customers) {
+      const mobileDigits = (c.mobile || '').replace(/\D/g, '');
+      if (!mobileDigits) continue;
+      if (mobileDigits.startsWith(term)) startsWithMatches.push(c);
+      else if (mobileDigits.includes(term)) includesMatches.push(c);
+    }
+    return [...startsWithMatches, ...includesMatches].slice(0, 50);
+  }, [customers, customerMobile]);
+
   const handleSelectCustomer = (cust: Customer) => {
     setCustomerInfo(cust.name, cust.mobile || '', cust.gstin || '', cust.address || '');
     setIsCustomerDropdownOpen(false);
+    setIsMobileDropdownOpen(false);
     setSelectedCustomerIndex(-1);
+    setSelectedMobileIndex(-1);
+  };
+
+  const handleMobileKeyDown = (e: React.KeyboardEvent) => {
+    if (!isMobileDropdownOpen || filteredCustomersByMobile.length === 0) return;
+    if (e.key === 'ArrowDown') {
+      e.preventDefault();
+      setSelectedMobileIndex((prev) => Math.min(prev + 1, Math.min(filteredCustomersByMobile.length - 1, 7)));
+    } else if (e.key === 'ArrowUp') {
+      e.preventDefault();
+      setSelectedMobileIndex((prev) => Math.max(prev - 1, 0));
+    } else if (e.key === 'Enter') {
+      if (selectedMobileIndex >= 0 && selectedMobileIndex < filteredCustomersByMobile.length) {
+        e.preventDefault();
+        handleSelectCustomer(filteredCustomersByMobile[selectedMobileIndex]);
+      }
+    } else if (e.key === 'Escape') {
+      setIsMobileDropdownOpen(false);
+    }
   };
 
   const handleCustomerKeyDown = (e: React.KeyboardEvent) => {
@@ -279,6 +323,31 @@ export const BillingSection: React.FC<BillingSectionProps> = ({ onToast, onOpenA
   // Fast Product Pick Action: Configurable Fast Add vs Step-by-Step Entry
   const isQuickSearchAdd = billingSettings?.quickSearchAdd !== false;
 
+  const confirmKgProductAdd = (weightQty: number) => {
+    if (!pendingKgProduct) return;
+    const { product, serial } = pendingKgProduct;
+    const cleanQty = Number(weightQty);
+    if (!cleanQty || cleanQty <= 0) {
+      onToast('error', 'Invalid Weight', `Please enter a valid ${product.unit} quantity greater than 0.`);
+      return;
+    }
+    const freeQtyToAdd = fastFreeQty > 0 ? fastFreeQty : 0;
+    const res = addItemByProduct(product, cleanQty, 0, 0, freeQtyToAdd, '', serial);
+    if (!res.added) {
+      playError();
+      onToast('error', 'Stock Restricted', res.reason || `"${product.name}" is out of stock.`);
+      return;
+    }
+    playBeep();
+    setPendingKgProduct(null);
+    setKgInput('1');
+    resetFastInputs();
+    setShowSuggestions(false);
+    setTimeout(() => {
+      barcodeInputRef.current?.focus();
+    }, 50);
+  };
+
   const handleSelectProduct = (prod: Product, scannedSerial?: string) => {
     const rawSearch = fastSearch.trim();
     const cleanCode = rawSearch.replace(/[\s\r\n\t>]+/g, '');
@@ -286,6 +355,18 @@ export const BillingSection: React.FC<BillingSectionProps> = ({ onToast, onOpenA
       cleanCode === prod.barcode?.replace(/[\s\r\n\t>]+/g, '') ||
       (prod.alternateBarcodes || []).some(b => b.replace(/[\s\r\n\t>]+/g, '') === cleanCode)
     ) ? cleanCode : undefined);
+
+    if (prod.unit === 'Kg' || prod.unit === 'Gm') {
+      if (billingSettings?.restrictZeroStockBilling && !isReturnMode && prod.stockQty <= 0) {
+        playError();
+        onToast('error', 'Stock Restricted', `"${prod.name}" is out of stock (0 ${prod.unit}).`);
+        return;
+      }
+      setPendingKgProduct({ product: prod, serial: serialToAdd });
+      setKgInput(fastQty > 0 && fastQty !== 1 ? String(fastQty) : '1');
+      setShowSuggestions(false);
+      return;
+    }
 
     if (isQuickSearchAdd) {
       // Instant Mode: Qty, Free, Rate, and Remark are purely optional
@@ -302,7 +383,6 @@ export const BillingSection: React.FC<BillingSectionProps> = ({ onToast, onOpenA
       playBeep();
       resetFastInputs();
       setShowSuggestions(false);
-      onToast('success', 'Product Added', `Added ${qtyToAdd > 1 ? `${qtyToAdd}x ` : ''}"${prod.name}"${serialToAdd ? ` (SN: ${serialToAdd})` : ''} to bill.`);
       setTimeout(() => {
         barcodeInputRef.current?.focus();
       }, 50);
@@ -349,16 +429,12 @@ export const BillingSection: React.FC<BillingSectionProps> = ({ onToast, onOpenA
   const handleRateKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
     if (e.key === 'Enter') {
       e.preventDefault();
-      if (!isQuickSearchAdd) {
-        itemRemarkInputRef.current?.focus();
+      if (selectedProduct) {
+        handleSelectProduct(selectedProduct);
+      } else if (matchingProducts.length > 0) {
+        handleSelectProduct(matchingProducts[suggestionIndex] || matchingProducts[0]);
       } else {
-        if (selectedProduct) {
-          handleSelectProduct(selectedProduct);
-        } else if (matchingProducts.length > 0) {
-          handleSelectProduct(matchingProducts[suggestionIndex] || matchingProducts[0]);
-        } else {
-          barcodeInputRef.current?.focus();
-        }
+        barcodeInputRef.current?.focus();
       }
     }
   };
@@ -384,7 +460,6 @@ export const BillingSection: React.FC<BillingSectionProps> = ({ onToast, onOpenA
           }
           playBeep();
           resetFastInputs();
-          onToast('success', 'Product Added', `Added ${qtyToAdd > 1 ? `${qtyToAdd}x ` : ''}"${selectedProduct.name}" to bill.`);
           setTimeout(() => {
             barcodeInputRef.current?.focus();
           }, 50);
@@ -476,7 +551,6 @@ export const BillingSection: React.FC<BillingSectionProps> = ({ onToast, onOpenA
       }
       playBeep();
       resetFastInputs();
-      onToast('success', 'Product Added', `Added "${selectedProduct.name}" to bill.`);
       setTimeout(() => {
         barcodeInputRef.current?.focus();
       }, 50);
@@ -1121,51 +1195,38 @@ export const BillingSection: React.FC<BillingSectionProps> = ({ onToast, onOpenA
   }
 
   return (
-    <div className={`flex flex-col ${isDenseLaptop ? 'h-[calc(100vh-5.4rem)] gap-2' : 'h-[calc(100vh-6rem)] gap-2.5'} text-[#15294D] transition-colors ${
+    <div className={`pos-bold-page font-bold flex flex-col ${isDenseLaptop ? 'h-[calc(100vh-5.4rem)] gap-2' : 'h-[calc(100vh-6rem)] gap-2.5'} text-[#15294D] transition-colors ${
       isReturnMode ? 'bg-red-50/80 p-2 rounded-[10px] border-2 border-red-300' : ''
     }`}>
       {/* Multiple Billing Carts Tab Bar */}
       {billingSettings?.enableMultipleBillingCarts !== false && (
       <div className="flex items-center gap-2 overflow-x-auto shrink-0 pb-0.5">
-        {carts.map((cart) => {
+        {carts.filter((c) => !c.isReturn).map((cart) => {
           const isActive = cart.id === activeCartId;
           const count = isActive ? items.length : cart.items.length;
           const displayCustomer = isActive ? customerName : cart.customerName;
-          const isRet = Boolean(cart.isReturn);
           return (
             <div
               key={cart.id}
               onClick={() => switchCart(cart.id)}
               className={`group flex items-center gap-2 px-3.5 py-2 rounded-[8px] border text-[13px] font-semibold cursor-pointer transition-colors shrink-0 select-none ${
                 isActive
-                  ? isRet
-                    ? 'bg-[#DC2626] text-white border-[#B91C1C]'
-                    : 'bg-[#2161E8] text-white border-[#2161E8]'
-                  : isRet
-                  ? 'bg-[#FEE2E2] text-[#B91C1C] border-[#FCA5A5] hover:bg-[#FECACA]'
+                  ? 'bg-[#2161E8] text-white border-[#2161E8]'
                   : 'bg-white text-[#15294D] border-[#DFE6F1] hover:bg-[#F3F6FC]'
               }`}
             >
-              {isRet ? (
-                <RotateCcw className={`w-4 h-4 ${isActive ? 'text-white' : 'text-[#DC2626]'}`} />
-              ) : (
-                <ShoppingCart className={`w-4 h-4 ${isActive ? 'text-white' : 'text-[#15294D]'}`} />
-              )}
+              <ShoppingCart className={`w-4 h-4 ${isActive ? 'text-white' : 'text-[#15294D]'}`} />
               <span>{displayCustomer ? `${cart.label} (${displayCustomer})` : cart.label}</span>
               {count > 0 && (
                 <span className={`px-1.5 py-0.5 rounded-full text-[11px] tabular-nums font-semibold ${
-                  isRet
-                    ? isActive
-                      ? 'bg-white text-[#B91C1C]'
-                      : 'bg-[#DC2626] text-white'
-                    : isActive
+                  isActive
                     ? 'bg-white/20 text-white'
                     : 'bg-[#E8F0FF] text-[#2161E8]'
                 }`}>
                   {count}
                 </span>
               )}
-              {carts.length > 1 && !isRet && (
+              {carts.length > 1 && (
                 <button
                   type="button"
                   onClick={(e) => {
@@ -1194,6 +1255,36 @@ export const BillingSection: React.FC<BillingSectionProps> = ({ onToast, onOpenA
           <Plus className="w-4 h-4 text-[#2161E8]" />
           New Cart
         </button>
+
+        {/* Return Cart pinned to the right side */}
+        {carts.filter((c) => Boolean(c.isReturn)).map((cart) => {
+          const isActive = cart.id === activeCartId;
+          const count = isActive ? items.length : cart.items.length;
+          const displayCustomer = isActive ? customerName : cart.customerName;
+          return (
+            <div
+              key={cart.id}
+              onClick={() => switchCart(cart.id)}
+              className={`ml-auto group flex items-center gap-2 px-3.5 py-2 rounded-[8px] border text-[13px] font-semibold cursor-pointer transition-colors shrink-0 select-none ${
+                isActive
+                  ? 'bg-[#DC2626] text-white border-[#B91C1C]'
+                  : 'bg-[#FEE2E2] text-[#B91C1C] border-[#FCA5A5] hover:bg-[#FECACA]'
+              }`}
+            >
+              <RotateCcw className={`w-4 h-4 ${isActive ? 'text-white' : 'text-[#DC2626]'}`} />
+              <span>{displayCustomer ? `${cart.label} (${displayCustomer})` : cart.label}</span>
+              {count > 0 && (
+                <span className={`px-1.5 py-0.5 rounded-full text-[11px] tabular-nums font-semibold ${
+                  isActive
+                    ? 'bg-white text-[#B91C1C]'
+                    : 'bg-[#DC2626] text-white'
+                }`}>
+                  {count}
+                </span>
+              )}
+            </div>
+          );
+        })}
       </div>
       )}
 
@@ -1273,20 +1364,54 @@ export const BillingSection: React.FC<BillingSectionProps> = ({ onToast, onOpenA
           )}
         </div>
 
-        {/* Mobile Number */}
-        <div className={`col-span-2 h-9 flex items-center gap-2 border rounded-[7px] px-2.5 ${
-          isReturnMode
-            ? 'bg-white border-red-200 focus-within:border-[#DC2626] focus-within:ring-1 focus-within:ring-[#DC2626]'
-            : 'bg-white border-[#DFE6F1] focus-within:border-[#2161E8] focus-within:ring-1 focus-within:ring-[#2161E8]'
-        }`}>
-          <Phone className={`w-4 h-4 shrink-0 ${isReturnMode ? 'text-[#DC2626]' : 'text-[#2161E8]'}`} />
-          <input
-            type="text"
-            placeholder="Mobile (10 Digits)..."
-            value={customerMobile}
-            onChange={(e) => setCustomerInfo(customerName, e.target.value, customerGstin, customerAddress)}
-            className="w-full bg-transparent text-[13px] text-[#15294D] placeholder-[#64748B] focus:outline-none tabular-nums"
-          />
+        {/* Mobile Number with Contact Search Dropdown */}
+        <div className="relative col-span-2" ref={mobileContainerRef}>
+          <div className={`h-9 flex items-center gap-2 border rounded-[7px] px-2.5 ${
+            isReturnMode
+              ? 'bg-white border-red-200 focus-within:border-[#DC2626] focus-within:ring-1 focus-within:ring-[#DC2626]'
+              : 'bg-white border-[#DFE6F1] focus-within:border-[#2161E8] focus-within:ring-1 focus-within:ring-[#2161E8]'
+          }`}>
+            <Phone className={`w-4 h-4 shrink-0 ${isReturnMode ? 'text-[#DC2626]' : 'text-[#2161E8]'}`} />
+            <input
+              type="text"
+              placeholder="Mobile (10 Digits)..."
+              value={customerMobile}
+              onFocus={() => setIsMobileDropdownOpen(true)}
+              onChange={(e) => {
+                setCustomerInfo(customerName, e.target.value, customerGstin, customerAddress);
+                setIsMobileDropdownOpen(true);
+                setSelectedMobileIndex(0);
+              }}
+              onKeyDown={handleMobileKeyDown}
+              className="w-full bg-transparent text-[13px] text-[#15294D] placeholder-[#64748B] focus:outline-none tabular-nums"
+            />
+          </div>
+
+          {isMobileDropdownOpen && filteredCustomersByMobile.length > 0 && (
+            <div className="absolute left-0 w-72 top-full mt-1 bg-white border border-[#D8E1EC] rounded-xl shadow-xl z-50 max-h-60 overflow-y-auto divide-y divide-gray-100 animate-in fade-in duration-100">
+              {filteredCustomersByMobile.slice(0, 8).map((cust, idx) => (
+                <div
+                  key={cust.id}
+                  onClick={() => handleSelectCustomer(cust)}
+                  className={`p-2.5 hover:bg-[#F5F9FF] cursor-pointer flex items-center justify-between transition-colors ${
+                    idx === selectedMobileIndex ? 'bg-[#DBEAFE]/60' : ''
+                  }`}
+                >
+                  <div className="min-w-0 pr-2">
+                    <div className="font-bold text-xs text-[#172B4D] truncate">{cust.name}</div>
+                    <div className="text-[11px] text-[#2161E8] font-mono font-semibold flex items-center gap-2 mt-0.5">
+                      <span>📱 {cust.mobile}</span>
+                    </div>
+                  </div>
+                  {cust.creditBalance > 0 && (
+                    <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-amber-50 text-amber-700 border border-amber-200 shrink-0">
+                      Khata: ₹{cust.creditBalance.toFixed(0)}
+                    </span>
+                  )}
+                </div>
+              ))}
+            </div>
+          )}
         </div>
 
         {/* Customer GSTIN */}
@@ -1443,8 +1568,8 @@ export const BillingSection: React.FC<BillingSectionProps> = ({ onToast, onOpenA
         </div>
       </div>
 
-      {/* Prominent Barcode / Search Fast Add Form - Reference Proportions (50/8/8/9/14/10) */}
-      <form onSubmit={handleAddFastItem} className={`grid grid-cols-12 lg:grid-cols-[minmax(0,50fr)_minmax(0,8fr)_minmax(0,8fr)_minmax(0,9fr)_minmax(0,14fr)_minmax(0,10fr)] gap-2 border rounded-[10px] p-2.5 items-center shrink-0 transition-colors ${
+      {/* Prominent Barcode / Search Fast Add Form */}
+      <form onSubmit={handleAddFastItem} className={`grid grid-cols-12 lg:grid-cols-[minmax(0,56fr)_minmax(0,10fr)_minmax(0,10fr)_minmax(0,12fr)_minmax(0,12fr)] gap-2 border rounded-[10px] p-2.5 items-center shrink-0 transition-colors ${
         isReturnMode ? 'bg-red-100/80 border-2 border-[#EF4444]' : 'bg-white border-[#DFE6F1]'
       }`}>
         <div className="col-span-6 lg:col-span-1 relative">
@@ -1570,16 +1695,30 @@ export const BillingSection: React.FC<BillingSectionProps> = ({ onToast, onOpenA
             <input
               ref={qtyInputRef}
               type="number"
-              min={1}
+              min={0.01}
+              step="0.01"
               value={fastQty}
-              onChange={(e) => setFastQty(parseInt(e.target.value) || 1)}
+              onChange={(e) => setFastQty(parseFloat(e.target.value) || 1)}
               onKeyDown={handleQtyKeyDown}
               onFocus={(e) => e.target.select()}
               className="w-full bg-transparent text-[13px] tabular-nums text-[#15294D] font-semibold focus:outline-none"
             />
           </div>
-          {/* Wholesale Box / Pack Quick Switcher */}
-          {selectedProduct && (
+          {/* Wholesale Box / Pack Quick Switcher or Kg Chillar Quick Chips */}
+          {selectedProduct && (selectedProduct.unit === 'Kg' || selectedProduct.unit === 'Gm') ? (
+            <div className="flex items-center gap-1 mt-0.5 overflow-hidden">
+              {[0.5, 1, 5, 12, 15].map((w) => (
+                <button
+                  key={w}
+                  type="button"
+                  onClick={() => setFastQty(w)}
+                  className="text-[9px] font-black px-1 rounded bg-amber-50 text-amber-800 hover:bg-amber-100 border border-amber-200 cursor-pointer transition-colors"
+                >
+                  {w}Kg
+                </button>
+              ))}
+            </div>
+          ) : selectedProduct && (
             <div className="flex items-center gap-1 mt-0.5 overflow-hidden">
               <button
                 type="button"
@@ -1628,20 +1767,6 @@ export const BillingSection: React.FC<BillingSectionProps> = ({ onToast, onOpenA
           />
         </div>
 
-        {/* Optional Item Remark Input */}
-        <div className="col-span-2 lg:col-span-1 h-11 flex items-center gap-1.5 bg-white border border-[#DFE6F1] focus-within:border-[#2161E8] focus-within:ring-2 focus-within:ring-[#2161E8]/20 rounded-[7px] px-2.5 py-1 transition-all">
-          <input
-            ref={itemRemarkInputRef}
-            type="text"
-            placeholder="REMARK..."
-            value={fastRemark}
-            onChange={(e) => setFastRemark(e.target.value)}
-            onKeyDown={handleItemRemarkKeyDown}
-            className="w-full bg-transparent text-[13px] font-medium text-[#15294D] focus:outline-none placeholder:text-[#64748B]"
-            title="Optional item remark (e.g. 10th EM, Damaged, Sample)"
-          />
-        </div>
-
         <div className="col-span-1">
           <button
             type="submit"
@@ -1654,13 +1779,14 @@ export const BillingSection: React.FC<BillingSectionProps> = ({ onToast, onOpenA
         </div>
       </form>
 
-      {/* Main Billing Split: Dense Product Table & Right Totals Panel */}
+      {/* Main Billing Split: Left (Product Table + Bottom Bill Summary) & Right (Customer Payment & Actions) */}
       <div className="grid grid-cols-12 gap-3 flex-1 min-h-0">
-        {/* Left Marg ERP Dense Product Entry Table */}
-        <div className={`col-span-9 rounded-[10px] overflow-hidden flex flex-col transition-colors ${
+        {/* Left Column: Scrollable Product Table + Compact Bottom Bill Summary */}
+        <div className="col-span-9 min-h-0 h-full flex flex-col gap-2.5">
+        <div className={`flex-1 min-h-0 rounded-[10px] overflow-hidden flex flex-col transition-colors ${
           isReturnMode ? 'bg-red-50/40 border-2 border-red-300' : 'bg-white border border-[#DFE6F1]'
         }`}>
-          <div className={`px-3.5 py-2.5 border-b flex items-center justify-between ${
+          <div className={`px-3.5 py-2.5 border-b flex items-center justify-between shrink-0 ${
             isReturnMode ? 'bg-[#DC2626] border-[#B91C1C]' : 'bg-[#10213F] border-[#0B1830]'
           }`}>
             <h3 className="text-[13px] font-semibold text-white uppercase tracking-wider flex items-center gap-2">
@@ -1695,23 +1821,20 @@ export const BillingSection: React.FC<BillingSectionProps> = ({ onToast, onOpenA
             </div>
           </div>
 
-          <div className="flex-1 overflow-y-auto">
+          <div className="flex-1 overflow-y-auto min-h-0">
             <table className="w-full text-left border-collapse">
-              <thead className={`font-semibold border-b sticky top-0 uppercase tracking-wider text-[12px] ${
+              <thead className={`font-semibold border-b sticky top-0 z-10 uppercase tracking-wider text-[12px] ${
                 isReturnMode
                   ? 'bg-red-100 text-[#7F1D1D] border-red-300'
                   : 'bg-[#F8FAFC] text-[#15294D] border-[#DFE6F1]'
               }`}>
                 <tr>
-                  <th className="py-2.5 px-3 text-center w-10">S.</th>
                   <th className="py-2.5 px-3">Product Description</th>
-                  <th className="py-2.5 px-2 text-center w-20">Pack</th>
-                  <th className="py-2.5 px-2 text-center w-28">Remark</th>
                   <th className="py-2.5 px-2 text-center w-24">Qty.</th>
                   <th className="py-2.5 px-2 text-center w-20">Free</th>
                   <th className="py-2.5 px-2 text-right w-28">Rate (₹)</th>
                   <th className="py-2.5 px-2 text-right w-20">MRP</th>
-                  <th className="py-2.5 px-2 text-center w-16" title="Discount %">%</th>
+                  <th className="py-2.5 px-2 text-center w-24" title="Discount (% or ₹)">Disc</th>
                   <th className="py-2.5 px-3 text-right w-32">Amount (₹)</th>
                   <th className="py-2.5 px-2 text-center w-10">Del</th>
                 </tr>
@@ -1719,7 +1842,7 @@ export const BillingSection: React.FC<BillingSectionProps> = ({ onToast, onOpenA
               <tbody className="divide-y divide-[#E2E8F0]">
                 {items.length === 0 ? (
                   <tr>
-                    <td colSpan={11} className="py-16 text-center text-[#64748B]">
+                    <td colSpan={8} className="py-16 text-center text-[#64748B]">
                       <div className={`w-16 h-16 rounded-full mx-auto mb-3 flex items-center justify-center ${
                         isReturnMode ? 'bg-red-100 text-[#DC2626]' : 'bg-[#E8F0FF] text-[#2161E8]'
                       }`}>
@@ -1755,9 +1878,6 @@ export const BillingSection: React.FC<BillingSectionProps> = ({ onToast, onOpenA
                           isExceededStock ? 'bg-[#FEF2F2]' : index % 2 === 0 ? 'bg-white' : 'bg-[#FAFCEF]/30'
                         }`}
                       >
-                        {/* Serial Number */}
-                        <td className="py-3 px-3 text-center font-mono font-bold text-sm text-[#475569]">{index + 1}</td>
-                        
                         {/* Product Name & Qty Remaining */}
                         <td className="py-3 px-3">
                           <div className="font-extrabold text-sm text-[#0F172A] leading-snug">{item.productName}</div>
@@ -1792,37 +1912,33 @@ export const BillingSection: React.FC<BillingSectionProps> = ({ onToast, onOpenA
                           })()}
                         </td>
 
-                        {/* Pack */}
-                        <td className="py-3 px-2 text-center font-mono font-bold text-xs text-[#334155]">{item.pack}</td>
-
-                        {/* Remark (Optional - Editable) */}
-                        <td className="py-3 px-2 text-center">
-                          <input
-                            type="text"
-                            placeholder="-"
-                            value={item.remark || ''}
-                            onChange={(e) => updateItemRemark(item.id, e.target.value)}
-                            className="w-24 h-9 px-2 py-1 bg-white border-2 border-[#CBD5E1] rounded-lg text-center text-[#1E293B] text-xs font-semibold shadow-2xs focus:border-[#2563EB] focus:outline-none placeholder:text-[#94A3B8]"
-                            title="Optional item remark (prints on invoice)"
-                          />
-                        </td>
-
-                        {/* Quantity (Editable) */}
+                        {/* Quantity (Editable — supports decimals for Kg/Gm) */}
                         <td className="py-3 px-2 text-center font-mono">
-                          <input
-                            type="number"
-                            min={1}
-                            value={item.qty}
-                            onChange={(e) => {
-                              const nextQty = parseInt(e.target.value) || 1;
-                              const ok = updateItemQty(item.id, nextQty);
-                              if (!ok) {
-                                playError();
-                                onToast('error', 'Stock Limit Reached', `Only ${item.availableStock} ${item.unit} available in stock.`);
-                              }
-                            }}
-                            className="w-18 h-9 px-2 py-1 bg-white border-2 border-[#CBD5E1] rounded-lg text-center text-[#15803D] text-base font-black font-mono shadow-2xs focus:border-[#2563EB] focus:ring-2 focus:ring-[#2563EB]/20 focus:outline-none"
-                          />
+                          <div className="inline-flex items-center gap-1">
+                            <input
+                              type="number"
+                              min={item.unit === 'Kg' || item.unit === 'Gm' ? 0.01 : 1}
+                              step={item.unit === 'Kg' || item.unit === 'Gm' ? '0.01' : '1'}
+                              value={item.qty}
+                              onChange={(e) => {
+                                const isWeight = item.unit === 'Kg' || item.unit === 'Gm';
+                                const nextQty = isWeight
+                                  ? (parseFloat(e.target.value) || 0.01)
+                                  : (parseInt(e.target.value) || 1);
+                                const ok = updateItemQty(item.id, nextQty);
+                                if (!ok) {
+                                  playError();
+                                  onToast('error', 'Stock Limit Reached', `Only ${item.availableStock} ${item.unit} available in stock.`);
+                                }
+                              }}
+                              className="w-18 h-9 px-2 py-1 bg-white border-2 border-[#CBD5E1] rounded-lg text-center text-[#15803D] text-base font-black font-mono shadow-2xs focus:border-[#2563EB] focus:ring-2 focus:ring-[#2563EB]/20 focus:outline-none"
+                            />
+                            {(item.unit === 'Kg' || item.unit === 'Gm') && (
+                              <span className="text-[10px] font-bold text-amber-700 bg-amber-50 border border-amber-200 px-1 py-0.5 rounded">
+                                {item.unit}
+                              </span>
+                            )}
+                          </div>
                         </td>
 
                         {/* Free Quantity (Editable) */}
@@ -1865,18 +1981,40 @@ export const BillingSection: React.FC<BillingSectionProps> = ({ onToast, onOpenA
                         {/* MRP (Snapshot) */}
                         <td className="py-3 px-2 text-right font-mono font-bold text-xs text-[#64748B]">₹{item.mrp}</td>
 
-                        {/* Addl Disc % (Editable) */}
+                        {/* Addl Disc (% or ₹ toggle) */}
                         <td className="py-3 px-2 text-center font-mono">
-                          <input
-                            type="number"
-                            min={0}
-                            max={100}
-                            disabled={!canGiveDiscount}
-                            value={item.addlDiscountPct}
-                            onChange={(e) => updateItemAddlDiscount(item.id, parseFloat(e.target.value) || 0)}
-                            title={!canGiveDiscount ? 'Discount editing disabled for your role' : 'Additional discount %'}
-                            className="w-14 h-9 px-1 py-1 bg-white border-2 border-[#CBD5E1] rounded-lg text-center text-[#B45309] text-sm font-black font-mono shadow-2xs focus:border-[#2563EB] focus:ring-2 focus:ring-[#2563EB]/20 focus:outline-none disabled:bg-slate-100 disabled:text-[#64748B] disabled:cursor-not-allowed"
-                          />
+                          <div className="inline-flex items-center gap-1">
+                            <input
+                              type="number"
+                              min={0}
+                              max={(item.addlDiscountMode || 'pct') === 'pct' ? 100 : undefined}
+                              step="0.01"
+                              disabled={!canGiveDiscount}
+                              value={(item.addlDiscountMode || 'pct') === 'flat' ? item.addlDiscountAmount : item.addlDiscountPct}
+                              onChange={(e) => {
+                                const val = parseFloat(e.target.value) || 0;
+                                if ((item.addlDiscountMode || 'pct') === 'flat') {
+                                  updateItemAddlDiscountFlat(item.id, val);
+                                } else {
+                                  updateItemAddlDiscount(item.id, val);
+                                }
+                              }}
+                              title={!canGiveDiscount ? 'Discount editing disabled for your role' : (item.addlDiscountMode || 'pct') === 'flat' ? 'Discount in ₹' : 'Discount in %'}
+                              className="w-14 h-9 px-1 py-1 bg-white border-2 border-[#CBD5E1] rounded-lg text-center text-[#B45309] text-sm font-black font-mono shadow-2xs focus:border-[#2563EB] focus:ring-2 focus:ring-[#2563EB]/20 focus:outline-none disabled:bg-slate-100 disabled:text-[#64748B] disabled:cursor-not-allowed"
+                            />
+                            <button
+                              type="button"
+                              disabled={!canGiveDiscount}
+                              onClick={() => {
+                                const nextMode = (item.addlDiscountMode || 'pct') === 'pct' ? 'flat' : 'pct';
+                                setItemAddlDiscountMode(item.id, nextMode);
+                              }}
+                              title="Switch between % and ₹ discount"
+                              className="h-9 px-1.5 rounded-lg border border-[#CBD5E1] bg-[#F8FAFC] hover:bg-[#E8F0FF] text-[11px] font-extrabold text-[#15294D] cursor-pointer disabled:opacity-50"
+                            >
+                              {(item.addlDiscountMode || 'pct') === 'flat' ? '₹' : '%'}
+                            </button>
+                          </div>
                         </td>
 
                         {/* Final Line Amount */}
@@ -1903,162 +2041,182 @@ export const BillingSection: React.FC<BillingSectionProps> = ({ onToast, onOpenA
           </div>
         </div>
 
-        {/* Right Totals Panel */}
-        <div className={`col-span-3 rounded-[10px] overflow-hidden flex flex-col justify-between transition-colors ${
-          isReturnMode ? 'bg-red-50/50 border-2 border-red-300' : 'bg-white border border-[#DFE6F1]'
+        {/* Bottom Bill Summary Card (Below Product Entry Table) */}
+        <div className={`shrink-0 rounded-[10px] overflow-hidden transition-colors ${
+          isReturnMode ? 'bg-red-50/60 border-2 border-red-300' : 'bg-white border border-[#DFE6F1]'
         }`}>
-          <div>
-            <div className={`px-3.5 py-2.5 flex items-center justify-between border-b ${
-              isReturnMode ? 'bg-[#991B1B] border-[#7F1D1D]' : 'bg-[#10213F] border-[#0B1830]'
-            }`}>
-              <h3 className="text-[13px] font-semibold text-white uppercase tracking-wider flex items-center gap-2">
-                <FileText className="w-4 h-4 text-[#E5AD45]" />
+          <div className={`px-3.5 py-2 flex items-center justify-between border-b ${
+            isReturnMode ? 'bg-[#991B1B] border-[#7F1D1D]' : 'bg-[#10213F] border-[#0B1830]'
+          }`}>
+            <div className="flex items-center gap-3">
+              <h3 className="text-[12px] font-semibold text-white uppercase tracking-wider flex items-center gap-2">
+                <FileText className="w-3.5 h-3.5 text-[#E5AD45]" />
                 {isReturnMode ? 'Return Summary' : 'Bill Summary'}
               </h3>
-              <button
-                type="button"
-                onClick={() => setInvoiceType(invoiceType === 'gst' ? 'simple' : 'gst')}
-                className={`px-2.5 py-1 rounded-[7px] text-[11px] font-semibold flex items-center gap-1.5 transition-colors cursor-pointer border ${
-                  isGstEnabled
-                    ? 'bg-[#159B55] text-white border-[#159B55] hover:bg-[#128347]'
-                    : 'bg-[#0B1830] text-white/90 border-white/20 hover:bg-[#192F56]'
-                }`}
-                title={isGstEnabled ? 'Click to turn GST OFF' : 'Click to turn GST ON'}
-              >
-                <span className={`w-1.5 h-1.5 rounded-full ${isGstEnabled ? 'bg-white' : 'bg-slate-400'}`}></span>
-                <span>{isGstEnabled ? 'GST: ON' : 'GST: OFF'}</span>
-              </button>
+              <span className="px-2 py-0.5 rounded bg-white/10 text-white text-[11px] font-bold tabular-nums">
+                Items / Qty: {items.length} / {Number(items.reduce((sum, item) => sum + item.qty + (item.freeQty || 0), 0).toFixed(2))}
+              </span>
+              {items.length > 0 && (
+                <span className="px-2 py-0.5 rounded bg-emerald-500/20 border border-emerald-400/30 text-emerald-200 text-[11px] font-bold tabular-nums">
+                  Est. Margin: +₹{cartGrossProfit.toFixed(0)} ({cartMarginPct.toFixed(1)}%)
+                </span>
+              )}
             </div>
+            <button
+              type="button"
+              onClick={() => setInvoiceType(invoiceType === 'gst' ? 'simple' : 'gst')}
+              className={`px-2.5 py-1 rounded-[7px] text-[11px] font-semibold flex items-center gap-1.5 transition-colors cursor-pointer border ${
+                isGstEnabled
+                  ? 'bg-[#159B55] text-white border-[#159B55] hover:bg-[#128347]'
+                  : 'bg-[#0B1830] text-white/90 border-white/20 hover:bg-[#192F56]'
+              }`}
+              title={isGstEnabled ? 'Click to turn GST OFF' : 'Click to turn GST ON'}
+            >
+              <span className={`w-1.5 h-1.5 rounded-full ${isGstEnabled ? 'bg-white' : 'bg-slate-400'}`}></span>
+              <span>{isGstEnabled ? 'GST: ON' : 'GST: OFF'}</span>
+            </button>
+          </div>
 
-            <div className="p-3.5 space-y-2 text-[13px]">
-              <div className="flex justify-between items-center text-[#64748B]">
-                <span className="font-medium text-[#15294D]">{isGstEnabled ? 'Taxable Subtotal:' : 'Item Subtotal:'}</span>
-                <span className="text-[#15294D] tabular-nums font-semibold">₹{totals.subtotal.toFixed(2)}</span>
+          <div className="px-3.5 py-2.5 grid grid-cols-12 gap-3 items-center text-[12px]">
+            {/* Subtotal & Savings */}
+            <div className="col-span-3 space-y-1">
+              <div className="flex justify-between items-center">
+                <span className="font-medium text-[#64748B]">{isGstEnabled ? 'Taxable Subtotal:' : 'Item Subtotal:'}</span>
+                <span className="text-[#15294D] tabular-nums font-bold">₹{totals.subtotal.toFixed(2)}</span>
               </div>
-
               {totals.totalDiscount > 0 && (
                 <div className="flex justify-between items-center text-[#15803D]">
-                  <span className="font-semibold">Total Discount:</span>
-                  <span className="font-mono font-bold text-sm">- ₹{totals.totalDiscount.toFixed(2)}</span>
+                  <span className="font-semibold">Item Discount:</span>
+                  <span className="font-mono font-bold">- ₹{totals.totalDiscount.toFixed(2)}</span>
                 </div>
               )}
-
               {totalCustomerSavings > 0 && (
-                <div className="flex justify-between items-center text-[#15803D] text-xs font-bold">
-                  <span>Customer Savings (MRP − SP):</span>
-                  <span className="font-mono font-black">₹{totalCustomerSavings.toFixed(2)}</span>
+                <div className="flex justify-between items-center text-[#15803D] text-[11px] font-bold">
+                  <span>Savings (MRP − SP):</span>
+                  <span className="font-mono">₹{totalCustomerSavings.toFixed(2)}</span>
                 </div>
               )}
+            </div>
 
+            {/* GST & Round Off */}
+            <div className="col-span-3 space-y-1 border-l border-[#E2E8F0] pl-3">
               {isGstEnabled ? (
                 isInterstate ? (
                   <div className="flex justify-between items-center text-[#475569]">
                     <span className="font-medium">IGST Total:</span>
-                    <span className="text-[#0F172A] font-mono font-bold text-sm">₹{totals.igstTotal.toFixed(2)}</span>
+                    <span className="text-[#0F172A] font-mono font-bold">₹{totals.igstTotal.toFixed(2)}</span>
                   </div>
                 ) : (
-                  <>
-                    <div className="flex justify-between items-center text-[#475569]">
-                      <span className="font-medium">CGST:</span>
-                      <span className="text-[#0F172A] font-mono font-bold text-sm">₹{totals.cgstTotal.toFixed(2)}</span>
-                    </div>
-                    <div className="flex justify-between items-center text-[#475569]">
-                      <span className="font-medium">SGST:</span>
-                      <span className="text-[#0F172A] font-mono font-bold text-sm">₹{totals.sgstTotal.toFixed(2)}</span>
-                    </div>
-                  </>
+                  <div className="flex justify-between items-center text-[#475569]">
+                    <span className="font-medium">CGST + SGST:</span>
+                    <span className="text-[#0F172A] font-mono font-bold">₹{(totals.cgstTotal + totals.sgstTotal).toFixed(2)}</span>
+                  </div>
                 )
               ) : (
-                <div className="flex justify-between items-center text-[#94A3B8] italic py-0.5">
-                  <span className="text-xs">GST (Tax Amount):</span>
-                  <span className="font-mono font-bold text-xs bg-gray-100 text-[#64748B] px-2 py-0.5 rounded border border-gray-200">
+                <div className="flex justify-between items-center text-[#94A3B8]">
+                  <span>GST (Tax):</span>
+                  <span className="font-mono font-bold text-[11px] bg-gray-100 text-[#64748B] px-1.5 py-0.5 rounded border border-gray-200">
                     OFF (₹0.00)
                   </span>
                 </div>
               )}
-
-              {/* Editable Freight Amount */}
-              <div className="flex justify-between items-center text-[#475569]">
-                <span className="font-medium">Freight / Delivery:</span>
-                <input
-                  type="number"
-                  min={0}
-                  value={freightAmount || ''}
-                  onChange={(e) => setFreightAmount(parseFloat(e.target.value) || 0)}
-                  className="w-20 h-8 px-2 py-1 bg-white border-2 border-[#CBD5E1] rounded-lg text-right text-[#0F172A] text-sm font-mono font-bold focus:border-[#2563EB] focus:outline-none"
-                  placeholder="0"
-                />
-              </div>
-
-              {/* Editable Bill Level Final Discount: Dual % and ₹ */}
-              <div className="space-y-1.5 py-0.5">
-                <div className="flex justify-between items-center text-[#475569]">
-                  <div className="flex flex-col">
-                    <span className="font-semibold text-sm text-[#172B4D]">Final Discount:</span>
-                    <span className="text-[10px] text-[#64748B]">
-                      {billDiscountPct > 0 ? `${billDiscountPct}% applied` : 'Enter in % or ₹'}
-                    </span>
-                  </div>
-                  <div className="flex items-center gap-1.5">
-                    {/* % input */}
-                    <div className="relative flex items-center" title="Final Discount in %">
-                      <input
-                        type="number"
-                        min={0}
-                        max={100}
-                        step="any"
-                        value={billDiscountPct > 0 ? billDiscountPct : ''}
-                        onChange={(e) => {
-                          const val = e.target.value;
-                          handleBillDiscountPctChange(val === '' ? 0 : (parseFloat(val) || 0));
-                        }}
-                        className="w-16 h-8 pl-1.5 pr-5 py-1 bg-white border-2 border-[#CBD5E1] rounded-lg text-right text-[#15803D] text-sm font-mono font-black focus:border-[#2563EB] focus:outline-none"
-                        placeholder="0"
-                      />
-                      <span className="absolute right-1.5 text-xs font-bold text-[#64748B] pointer-events-none select-none">%</span>
-                    </div>
-
-                    {/* ₹ input */}
-                    <div className="relative flex items-center" title="Discount Amount in ₹">
-                      <span className="absolute left-1.5 text-xs font-bold text-[#64748B] pointer-events-none select-none">₹</span>
-                      <input
-                        type="number"
-                        min={0}
-                        step="any"
-                        value={billDiscountAmount > 0 ? billDiscountAmount : ''}
-                        onChange={(e) => {
-                          const val = e.target.value;
-                          handleBillDiscountAmountChange(val === '' ? 0 : (parseFloat(val) || 0));
-                        }}
-                        className="w-20 h-8 pl-4 pr-1.5 py-1 bg-white border-2 border-[#CBD5E1] rounded-lg text-right text-[#15803D] text-sm font-mono font-black focus:border-[#2563EB] focus:outline-none"
-                        placeholder="0"
-                      />
-                    </div>
-                  </div>
-                </div>
-              </div>
-
-              <div className="flex justify-between items-center text-[#64748B] pt-1 border-t border-dashed border-[#DFE6F1]">
+              <div className="flex justify-between items-center text-[#64748B]">
                 <span className="font-medium text-[#15294D]">Round Off:</span>
                 <span className="text-[#15294D] tabular-nums font-semibold">{totals.roundOff >= 0 ? '+' : ''}₹{totals.roundOff.toFixed(2)}</span>
               </div>
             </div>
 
-            {/* Rule 46(e) Statutory B2C Alert for Bills >= ₹50,000 */}
-            {totals.netPayable >= 50000 && !customerGstin && (!customerAddress || !customerName || customerName.trim().toLowerCase() === 'cash customer') && (
-              <div className="mx-3.5 p-2.5 bg-amber-50 border border-amber-300 rounded-[8px] text-amber-900 text-xs my-1.5 flex items-start gap-2">
-                <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
-                <div className="text-[11px] leading-tight">
-                  <span className="font-semibold">GST Rule 46(e) Compliance Alert:</span> For unregistered supplies of ₹50,000 or more, recording Customer Name, Delivery Address, and State is mandatory on the Tax Invoice.
+            {/* Freight / Delivery */}
+            <div className="col-span-2 border-l border-[#E2E8F0] pl-3 flex flex-col gap-1">
+              <span className="font-medium text-[#64748B] text-[11px]">Freight / Delivery (₹)</span>
+              <input
+                type="number"
+                min={0}
+                value={freightAmount || ''}
+                onChange={(e) => setFreightAmount(parseFloat(e.target.value) || 0)}
+                className="w-full h-8 px-2 py-1 bg-white border-2 border-[#CBD5E1] rounded-lg text-right text-[#0F172A] text-xs font-mono font-bold focus:border-[#2563EB] focus:outline-none"
+                placeholder="0"
+              />
+            </div>
+
+            {/* Final Discount (% and ₹) */}
+            <div className="col-span-4 border-l border-[#E2E8F0] pl-3 flex flex-col gap-1">
+              <div className="flex items-center justify-between">
+                <span className="font-semibold text-[#172B4D] text-[11px]">Final Discount</span>
+                <span className="text-[10px] text-[#64748B]">
+                  {billDiscountPct > 0 ? `${billDiscountPct}% applied` : '% or ₹'}
+                </span>
+              </div>
+              <div className="flex items-center gap-1.5">
+                <div className="relative flex-1 flex items-center" title="Final Discount in %">
+                  <input
+                    type="number"
+                    min={0}
+                    max={100}
+                    step="any"
+                    value={billDiscountPct > 0 ? billDiscountPct : ''}
+                    onChange={(e) => {
+                      const val = e.target.value;
+                      handleBillDiscountPctChange(val === '' ? 0 : (parseFloat(val) || 0));
+                    }}
+                    className="w-full h-8 pl-2 pr-5 py-1 bg-white border-2 border-[#CBD5E1] rounded-lg text-right text-[#15803D] text-xs font-mono font-black focus:border-[#2563EB] focus:outline-none"
+                    placeholder="0"
+                  />
+                  <span className="absolute right-1.5 text-[11px] font-bold text-[#64748B] pointer-events-none select-none">%</span>
+                </div>
+                <div className="relative flex-1 flex items-center" title="Discount Amount in ₹">
+                  <span className="absolute left-1.5 text-[11px] font-bold text-[#64748B] pointer-events-none select-none">₹</span>
+                  <input
+                    type="number"
+                    min={0}
+                    step="any"
+                    value={billDiscountAmount > 0 ? billDiscountAmount : ''}
+                    onChange={(e) => {
+                      const val = e.target.value;
+                      handleBillDiscountAmountChange(val === '' ? 0 : (parseFloat(val) || 0));
+                    }}
+                    className="w-full h-8 pl-4 pr-2 py-1 bg-white border-2 border-[#CBD5E1] rounded-lg text-right text-[#15803D] text-xs font-mono font-black focus:border-[#2563EB] focus:outline-none"
+                    placeholder="0"
+                  />
                 </div>
               </div>
-            )}
+            </div>
+          </div>
 
+          {/* Rule 46(e) Statutory B2C Alert for Bills >= ₹50,000 */}
+          {totals.netPayable >= 50000 && !customerGstin && (!customerAddress || !customerName || customerName.trim().toLowerCase() === 'cash customer') && (
+            <div className="mx-3.5 mb-2.5 p-2 bg-amber-50 border border-amber-300 rounded-[8px] text-amber-900 text-xs flex items-center gap-2">
+              <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0" />
+              <div className="text-[11px] leading-tight">
+                <span className="font-semibold">GST Rule 46(e) Compliance Alert:</span> For unregistered supplies of ₹50,000 or more, recording Customer Name, Delivery Address, and State is mandatory on the Tax Invoice.
+              </div>
+            </div>
+          )}
+        </div>
+        </div>
+
+        {/* Right Clean Payment & Settlement Panel */}
+        <div className={`col-span-3 min-h-0 h-full rounded-[10px] overflow-hidden flex flex-col transition-colors ${
+          isReturnMode ? 'bg-red-50/50 border-2 border-red-300' : 'bg-white border border-[#DFE6F1]'
+        }`}>
+          <div className={`px-3.5 py-2.5 flex items-center justify-between border-b shrink-0 ${
+            isReturnMode ? 'bg-[#991B1B] border-[#7F1D1D]' : 'bg-[#10213F] border-[#0B1830]'
+          }`}>
+            <h3 className="text-[13px] font-semibold text-white uppercase tracking-wider flex items-center gap-2">
+              <IndianRupee className="w-4 h-4 text-[#E5AD45]" />
+              {isReturnMode ? 'Return Settlement' : 'Payment & Settle'}
+            </h3>
+            <span className="text-[11px] font-bold text-blue-200 tabular-nums">
+              {items.length} {items.length === 1 ? 'Item' : 'Items'}
+            </span>
+          </div>
+
+          <div className="flex-1 overflow-y-auto min-h-0 p-3 space-y-2.5">
             {/* Wallet Balance Auto-Deduction Row (when Khata customer has Wallet balance) */}
             {availableWalletBalance > 0 && (
-              <div className="mx-3.5 p-2.5 bg-[#E8F0FF] border border-[#C7DAFF] rounded-[8px] space-y-1 text-xs mb-2">
+              <div className="p-2 bg-[#E8F0FF] border border-[#C7DAFF] rounded-[8px] space-y-1 text-xs">
                 <label className="flex items-center justify-between cursor-pointer">
-                  <span className="font-semibold text-[#15294D]">
+                  <span className="font-bold text-[#15294D]">
                     Adjust Wallet (Avail: ₹{availableWalletBalance.toFixed(2)})
                   </span>
                   <input
@@ -2078,10 +2236,10 @@ export const BillingSection: React.FC<BillingSectionProps> = ({ onToast, onOpenA
             )}
 
             {/* Grand Net Payable / Return Refund Highlight */}
-            <div className={`mx-3.5 p-3 border rounded-[8px] text-center my-2 ${
+            <div className={`p-2.5 border rounded-[8px] text-center ${
               isReturnMode ? 'bg-red-100 border-red-400' : 'bg-[#E8F0FF] border-[#C7DAFF]'
             }`}>
-              <span className={`text-[11px] font-semibold uppercase tracking-wider ${
+              <span className={`text-[10px] font-bold uppercase tracking-wider ${
                 isReturnMode ? 'text-[#991B1B]' : 'text-[#15294D]'
               }`}>
                 {isReturnMode
@@ -2090,26 +2248,13 @@ export const BillingSection: React.FC<BillingSectionProps> = ({ onToast, onOpenA
                   ? 'Net Payable (After Wallet)'
                   : 'Net Payable Grand Total'}
               </span>
-              <div className={`text-[32px] xl:text-[34px] font-bold tabular-nums mt-0.5 leading-tight tracking-tight ${
+              <div className={`text-[30px] xl:text-[32px] font-black tabular-nums leading-tight tracking-tight ${
                 isReturnMode ? 'text-[#DC2626]' : 'text-[#10213F]'
               }`}>
                 {formatCurrency(isReturnMode ? totals.netPayable : finalPayableAfterWallet)}
               </div>
             </div>
 
-            {/* Real-time Wholesale Margin & Profit Indicator */}
-            {items.length > 0 && (
-              <div className="mx-3.5 flex items-center justify-between px-3 py-1.5 bg-emerald-50 border border-emerald-200 rounded-[7px] text-[12px] mb-2">
-                <span className="font-semibold text-emerald-800">Est. Profit Margin:</span>
-                <span className="tabular-nums font-bold text-emerald-700">
-                  +₹{cartGrossProfit.toFixed(0)} ({cartMarginPct.toFixed(1)}%)
-                </span>
-              </div>
-            )}
-          </div>
-
-          {/* Action Buttons */}
-          <div className="px-3.5 pb-3.5 space-y-2 pt-2 border-t border-[#DFE6F1]">
             {isReturnMode ? (
               <div className="p-3 bg-red-100/80 border-2 border-red-300 rounded-xl space-y-2.5">
                 <div className="text-[11px] font-extrabold text-[#991B1B] uppercase tracking-wider">
@@ -2150,41 +2295,53 @@ export const BillingSection: React.FC<BillingSectionProps> = ({ onToast, onOpenA
               </div>
             ) : (
             <>
-            {/* ── EDITABLE CASH + ONLINE PAYMENT BOX (WITH AUTO CHANGE & CREDIT) ── */}
-            <div className="border border-[#DFE6F1] rounded-[8px] overflow-hidden bg-white">
-              <div className="px-3 py-1.5 bg-[#10213F] text-white flex items-center justify-between text-[11px] font-semibold uppercase tracking-wider">
-                <span>Customer Payment</span>
-                {(cashTenderedInput !== '' || onlineTenderedInput !== '') && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setCashTenderedInput('');
-                      setOnlineTenderedInput('');
-                      setPaymentMode('cash');
-                    }}
-                    className="text-[10px] font-semibold text-blue-200 hover:text-white cursor-pointer"
-                  >
-                    Reset
-                  </button>
-                )}
-              </div>
-              <div className="p-2.5 space-y-2">
-
-              {/* Cash Row */}
-              <div className="flex items-center justify-between gap-2">
+            {/* ── CLEAN QUICK-SETTLE + CASH / UPI PANEL ── */}
+            <div className="border border-[#DFE6F1] rounded-[8px] bg-[#F8FAFC] p-2.5 space-y-2">
+              {/* 1-Tap Payment Mode Selector */}
+              <div className="grid grid-cols-3 gap-1.5">
                 <button
                   type="button"
+                  disabled={items.length === 0}
                   onClick={() => {
                     setCashTenderedInput(String(finalPayableAfterWallet));
                     setOnlineTenderedInput('0');
                     setPaymentMode('cash');
                   }}
-                  className="text-xs font-extrabold text-[#15803D] hover:underline cursor-pointer shrink-0 flex items-center gap-1"
-                  title="Click to fill full amount in Cash (Ctrl+Z)"
+                  className="py-1.5 rounded-lg border border-emerald-300 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 text-[11px] font-extrabold cursor-pointer disabled:opacity-50 transition-colors"
                 >
-                  <span>Cash (₹)</span>
-                  <span className="text-[9px] font-mono text-[#64748B] font-bold">(Ctrl+Z)</span>
+                  Full Cash
                 </button>
+                <button
+                  type="button"
+                  disabled={items.length === 0}
+                  onClick={() => {
+                    setOnlineTenderedInput(String(finalPayableAfterWallet));
+                    setCashTenderedInput('0');
+                    setPaymentMode('upi');
+                  }}
+                  className="py-1.5 rounded-lg border border-violet-300 bg-violet-50 hover:bg-violet-100 text-violet-800 text-[11px] font-extrabold cursor-pointer disabled:opacity-50 transition-colors"
+                >
+                  Full UPI
+                </button>
+                <button
+                  type="button"
+                  disabled={items.length === 0}
+                  onClick={() => {
+                    setCashTenderedInput('0');
+                    setOnlineTenderedInput('0');
+                    setPaymentMode('credit');
+                  }}
+                  className="py-1.5 rounded-lg border border-amber-300 bg-amber-50 hover:bg-amber-100 text-amber-800 text-[11px] font-extrabold cursor-pointer disabled:opacity-50 transition-colors"
+                >
+                  Khata
+                </button>
+              </div>
+
+              {/* Cash Row */}
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-xs font-extrabold text-[#15803D] shrink-0">
+                  Cash (₹) <span className="text-[9px] font-mono text-[#64748B]">(Ctrl+Z)</span>
+                </span>
                 <input
                   ref={cashInputRef}
                   type="number"
@@ -2201,20 +2358,30 @@ export const BillingSection: React.FC<BillingSectionProps> = ({ onToast, onOpenA
                 />
               </div>
 
+              {/* Quick Cash Note Chips */}
+              {items.length > 0 && (
+                <div className="flex items-center gap-1">
+                  {[100, 200, 500, 2000].map((note) => (
+                    <button
+                      key={note}
+                      type="button"
+                      onClick={() => {
+                        setCashTenderedInput(String(note));
+                        if (onlineTenderedInput === '') setOnlineTenderedInput('0');
+                      }}
+                      className="flex-1 py-1 rounded bg-white hover:bg-[#E8F0FF] border border-[#CBD5E1] text-[10px] font-mono font-extrabold text-[#15294D] cursor-pointer transition-colors"
+                    >
+                      ₹{note}
+                    </button>
+                  ))}
+                </div>
+              )}
+
               {/* Online / UPI Row */}
               <div className="flex items-center justify-between gap-2">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setOnlineTenderedInput(String(finalPayableAfterWallet));
-                    setCashTenderedInput('0');
-                    setPaymentMode('upi');
-                  }}
-                  className="text-xs font-extrabold text-[#6D28D9] hover:underline cursor-pointer shrink-0"
-                  title="Click to fill full amount in Online / UPI"
-                >
+                <span className="text-xs font-extrabold text-[#6D28D9] shrink-0">
                   Online / UPI (₹)
-                </button>
+                </span>
                 <input
                   type="number"
                   step="0.01"
@@ -2234,7 +2401,7 @@ export const BillingSection: React.FC<BillingSectionProps> = ({ onToast, onOpenA
               <div className="pt-1.5 border-t border-[#E2E8F0] space-y-1 text-xs font-mono">
                 <div className={`flex items-center justify-between px-2 py-1 rounded-lg ${changeReturnAmount > 0 ? 'bg-emerald-50 border border-emerald-200' : ''}`}>
                   <span className="font-sans font-bold text-[#475569]">
-                    {changeReturnAmount > 0 ? (keepChangeInWallet ? 'Wallet Deposit' : 'Change (Return to Customer)') : 'Change'}
+                    {changeReturnAmount > 0 ? (keepChangeInWallet ? 'Wallet Deposit' : 'Return Change') : 'Change'}
                   </span>
                   <span className={`font-black ${changeReturnAmount > 0 ? 'text-[#15803D] text-sm' : 'text-[#64748B]'}`}>
                     ₹{changeReturnAmount.toFixed(2)}
@@ -2253,55 +2420,58 @@ export const BillingSection: React.FC<BillingSectionProps> = ({ onToast, onOpenA
                     />
                   </label>
                 )}
-                <div className="flex items-center justify-between px-2">
-                  <span className="font-sans font-semibold text-[#64748B]">Credit (Khata)</span>
-                  <span className={`font-bold tabular-nums ${creditDueAmount > 0 ? 'text-[#E5484D]' : 'text-[#15294D]'}`}>
+                <div className={`flex items-center justify-between px-2 py-1 rounded-lg ${creditDueAmount > 0 ? 'bg-red-50 border border-red-200' : ''}`}>
+                  <span className="font-sans font-bold text-[#475569]">Credit (Khata)</span>
+                  <span className={`font-black tabular-nums ${creditDueAmount > 0 ? 'text-[#E5484D] text-sm' : 'text-[#15294D]'}`}>
                     ₹{creditDueAmount.toFixed(2)}
                   </span>
                 </div>
               </div>
-              </div>
             </div>
 
-            {/* ONLY SAVE Button - High Visibility for Fast Retail Checkout */}
-            <button
-              type="button"
-              onClick={handleOnlySaveBill}
-              disabled={items.length === 0 || isSubmitting}
-              className="w-full py-2.5 bg-[#159B55] hover:bg-[#128347] disabled:opacity-50 text-white rounded-[8px] text-[13px] font-semibold flex items-center justify-center gap-2 transition-colors cursor-pointer"
-              title="Save bill directly without printing [F7]"
-            >
-              <Save className="w-4 h-4" /> Only Save [F7]
-            </button>
-
+            {/* Primary Action: Save & Print [F9] */}
             <button
               type="button"
               onClick={() => handleConfirmSaveBill(totals.netPayable, true)}
               disabled={items.length === 0 || isSubmitting}
-              className="w-full py-2.5 bg-[#2161E8] hover:bg-[#174FC5] disabled:opacity-50 text-white rounded-[8px] text-[13px] font-semibold flex items-center justify-center gap-2 transition-colors cursor-pointer"
+              className="w-full py-2.5 bg-[#2161E8] hover:bg-[#174FC5] disabled:opacity-50 text-white rounded-[8px] text-[13px] font-extrabold flex items-center justify-center gap-2 transition-colors cursor-pointer shadow-sm"
               title={`Save bill and print paper receipt [F9]`}
             >
               <Printer className="w-4 h-4" /> Save & Print {paperFormatLabel} [F9]
             </button>
+
+            {/* Secondary Actions Row: Only Save [F7] + Hold Draft [F10] */}
+            <div className="grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                onClick={handleOnlySaveBill}
+                disabled={items.length === 0 || isSubmitting}
+                className="py-2 bg-[#159B55] hover:bg-[#128347] disabled:opacity-50 text-white rounded-[8px] text-[12px] font-extrabold flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+                title="Save bill directly without printing [F7]"
+              >
+                <Save className="w-3.5 h-3.5" /> Only Save [F7]
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setIsHoldDraftsOpen(true)}
+                className="py-2 bg-white hover:bg-[#F8FAFC] text-[#172B4D] rounded-[8px] text-[12px] font-extrabold flex items-center justify-center gap-1.5 transition-colors border-2 border-[#D8E1EC] cursor-pointer"
+                title="Hold bill as draft [F10]"
+              >
+                <Save className="w-3.5 h-3.5 text-[#B45309]" /> Hold [F10]
+              </button>
+            </div>
 
             {billingSettings?.showQuickSettleButton === true && (
               <button
                 type="button"
                 onClick={() => setIsQuickPayOpen(true)}
                 disabled={items.length === 0 || isSubmitting}
-                className="w-full py-2.5 bg-[#2563EB] hover:bg-[#1D4ED8] active:scale-[0.99] disabled:opacity-50 text-white rounded-xl text-xs sm:text-sm font-black flex items-center justify-center gap-2 transition-all shadow-sm cursor-pointer hover:shadow-md"
+                className="w-full py-2 bg-[#10213F] hover:bg-[#192F56] disabled:opacity-50 text-white rounded-[8px] text-xs font-extrabold flex items-center justify-center gap-2 transition-colors cursor-pointer"
               >
                 <CheckCircle2 className="w-4 h-4" /> Quick Settle [F8]
               </button>
             )}
-
-            <button
-              type="button"
-              onClick={() => setIsHoldDraftsOpen(true)}
-              className="w-full py-2 bg-white hover:bg-[#F8FAFC] text-[#172B4D] rounded-xl text-xs font-bold flex items-center justify-center gap-2 transition-colors border-2 border-[#D8E1EC] cursor-pointer"
-            >
-              <Save className="w-3.5 h-3.5 text-[#B45309]" /> Hold Draft [F10]
-            </button>
             </>
             )}
           </div>
@@ -2619,6 +2789,92 @@ export const BillingSection: React.FC<BillingSectionProps> = ({ onToast, onOpenA
                 </a>
               )}
             </div>
+          </div>
+        </div>
+      )}
+      {/* Chillar / Loose Kg Weight Picker Modal */}
+      {pendingKgProduct && (
+        <div className="fixed inset-0 z-50 bg-black/40 backdrop-blur-[1px] flex items-center justify-center p-4">
+          <div className="bg-white rounded-2xl shadow-2xl border border-[#DFE6F1] w-full max-w-md overflow-hidden animate-in fade-in zoom-in-95 duration-150">
+            <div className="px-5 py-3.5 bg-[#10213F] text-white flex items-center justify-between">
+              <div>
+                <h3 className="text-sm font-bold">{pendingKgProduct.product.name}</h3>
+                <p className="text-[11px] text-blue-200 font-mono mt-0.5">
+                  Rate: ₹{pendingKgProduct.product.saleRate.toFixed(2)} / {pendingKgProduct.product.unit} · Stock: {pendingKgProduct.product.stockQty} {pendingKgProduct.product.unit}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setPendingKgProduct(null)}
+                className="p-1 rounded-lg hover:bg-white/15 text-white/80 hover:text-white cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                confirmKgProductAdd(parseFloat(kgInput) || 0);
+              }}
+              className="p-5 space-y-4"
+            >
+              <div>
+                <label className="block text-xs font-bold text-[#172B4D] mb-1.5">
+                  Enter Quantity ({pendingKgProduct.product.unit})
+                </label>
+                <div className="flex items-center gap-2">
+                  <input
+                    type="number"
+                    autoFocus
+                    min={0.01}
+                    step="0.01"
+                    value={kgInput}
+                    onFocus={(e) => e.target.select()}
+                    onChange={(e) => setKgInput(e.target.value)}
+                    className="flex-1 h-11 px-3 bg-white border-2 border-[#2161E8] rounded-xl text-lg font-black font-mono text-[#15294D] focus:outline-none"
+                    placeholder={`e.g. 12 or 0.5`}
+                  />
+                  <div className="px-3 h-11 rounded-xl bg-[#F8FAFC] border border-[#DFE6F1] flex items-center font-mono font-bold text-sm text-[#15803D]">
+                    ₹{((parseFloat(kgInput) || 0) * pendingKgProduct.product.saleRate).toFixed(2)}
+                  </div>
+                </div>
+              </div>
+
+              <div>
+                <div className="text-[11px] font-bold text-[#64748B] uppercase tracking-wider mb-2">
+                  Quick Select ({pendingKgProduct.product.unit})
+                </div>
+                <div className="grid grid-cols-5 gap-2">
+                  {[0.25, 0.5, 1, 2, 5, 10, 12, 15, 25, 30].map((w) => (
+                    <button
+                      key={w}
+                      type="button"
+                      onClick={() => confirmKgProductAdd(w)}
+                      className="py-2 rounded-lg bg-[#F0F6FF] hover:bg-[#2161E8] text-[#15294D] hover:text-white border border-[#DBEAFE] text-xs font-extrabold font-mono transition-colors cursor-pointer"
+                    >
+                      {w} {pendingKgProduct.product.unit}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div className="flex items-center justify-end gap-2 pt-2 border-t border-[#E2E8F0]">
+                <button
+                  type="button"
+                  onClick={() => setPendingKgProduct(null)}
+                  className="px-4 py-2 rounded-xl border border-[#DFE6F1] text-xs font-bold text-[#64748B] hover:bg-slate-50 cursor-pointer"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  className="px-5 py-2 rounded-xl bg-[#2161E8] hover:bg-[#174FC5] text-white text-xs font-extrabold cursor-pointer"
+                >
+                  Add to Bill
+                </button>
+              </div>
+            </form>
           </div>
         </div>
       )}

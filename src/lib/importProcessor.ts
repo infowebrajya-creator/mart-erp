@@ -177,7 +177,7 @@ export function validateImportBatch(
       errors.push('Low Stock Threshold must be a valid non-negative number.');
     }
 
-    const validUnits: UnitType[] = ['Pcs', 'Pkt', 'Box', 'Dozen', 'Ream', 'Set', 'Roll', 'Pad'];
+    const validUnits: UnitType[] = ['Pcs', 'Pkt', 'Box', 'Dozen', 'Ream', 'Set', 'Roll', 'Pad', 'Kg', 'Gm'];
     let unit: UnitType = 'Pcs';
     if (unitStr) {
       const match = validUnits.find(u => u.toLowerCase() === unitStr.toLowerCase());

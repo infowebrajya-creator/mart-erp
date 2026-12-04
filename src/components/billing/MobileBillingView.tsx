@@ -856,16 +856,19 @@ export const MobileBillingView: React.FC<MobileBillingViewProps> = ({
 
                     <input
                       type="number"
-                      min={1}
+                      min={item.unit === 'Kg' || item.unit === 'Gm' ? 0.01 : 1}
+                      step={item.unit === 'Kg' || item.unit === 'Gm' ? '0.01' : '1'}
                       value={item.qty}
                       onChange={(e) => {
-                        const ok = updateItemQty(item.id, Math.max(1, parseInt(e.target.value) || 1));
+                        const isWeight = item.unit === 'Kg' || item.unit === 'Gm';
+                        const parsed = isWeight ? (parseFloat(e.target.value) || 0.01) : (parseInt(e.target.value) || 1);
+                        const ok = updateItemQty(item.id, Math.max(isWeight ? 0.01 : 1, parsed));
                         if (!ok) {
                           playError();
                           onToast('error', 'Stock Limit Reached', `Only ${item.availableStock} ${item.unit} available in stock.`);
                         }
                       }}
-                      className="w-9 h-7 bg-transparent text-center font-mono font-black text-xs text-[#172B4D] focus:bg-white focus:outline-none rounded"
+                      className="w-12 h-7 bg-transparent text-center font-mono font-black text-xs text-[#172B4D] focus:bg-white focus:outline-none rounded"
                     />
 
                     <button

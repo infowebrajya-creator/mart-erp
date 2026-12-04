@@ -539,7 +539,7 @@ export function parseAndSanitizeBillJson(
   };
 
   const rawItems = Array.isArray(parsed?.items) ? parsed.items : [];
-  const validUnits: UnitType[] = ['Pcs', 'Pkt', 'Box', 'Dozen', 'Ream', 'Set', 'Roll', 'Pad'];
+  const validUnits: UnitType[] = ['Pcs', 'Pkt', 'Box', 'Dozen', 'Ream', 'Set', 'Roll', 'Pad', 'Kg', 'Gm'];
 
   const items: ExtractedBillItem[] = rawItems
     .filter((item: any) => !item?.isStruckThrough)

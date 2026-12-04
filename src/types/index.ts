@@ -1,4 +1,4 @@
-export type UnitType = 'Pcs' | 'Pkt' | 'Box' | 'Dozen' | 'Ream' | 'Set' | 'Roll' | 'Pad';
+export type UnitType = 'Pcs' | 'Pkt' | 'Box' | 'Dozen' | 'Ream' | 'Set' | 'Roll' | 'Pad' | 'Kg' | 'Gm';
 export type TaxType = 'inclusive' | 'exclusive';
 export type GstRate = 0 | 5 | 12 | 18 | 28;
 export type PaymentMode = 'cash' | 'upi' | 'card' | 'credit' | 'split';
@@ -67,6 +67,7 @@ export interface InvoiceItem {
   schemeDiscountAmount: number;
   addlDiscountPct: number;
   addlDiscountAmount: number;
+  addlDiscountMode?: 'pct' | 'flat';
   discountPct: number;
   discountAmount: number;
   gstRate: GstRate;
