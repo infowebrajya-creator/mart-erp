@@ -1,13 +1,22 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { 
   IndianRupee, CreditCard, QrCode, BookOpen, Printer, CheckCircle2, 
-  Loader2, Info, ReceiptText, User, StickyNote, Share2, ChevronDown, ChevronUp, AlertCircle 
+  Loader2, Info, ReceiptText, User, StickyNote, Share2, ChevronDown, ChevronUp, AlertCircle, Split 
 } from 'lucide-react';
+import { BrowserQRCodeSvgWriter } from '@zxing/library';
 import { Modal } from '../common/Modal';
 import { PaymentMode, InvoiceItem, InvoiceType } from '../../types';
 import { formatCurrency } from '../../utils/formatters';
 import { useSettingsStore } from '../../store/useSettingsStore';
 import { dispatchWhatsAppReceipt } from '../../lib/whatsappDispatcher';
+
+export interface QuickPayPaymentOverride {
+  mode: PaymentMode;
+  cashAmount?: number;
+  upiAmount?: number;
+  paidAmount: number;
+  balanceAmount: number;
+}
 
 interface QuickPayModalProps {
   isOpen: boolean;
@@ -15,7 +24,12 @@ interface QuickPayModalProps {
   netPayable: number;
   paymentMode: PaymentMode;
   onSelectPaymentMode: (mode: PaymentMode) => void;
-  onConfirmPayment: (paidAmount: number, shouldPrint: boolean, upiRef?: string) => Promise<any> | any;
+  onConfirmPayment: (
+    paidAmount: number,
+    shouldPrint: boolean,
+    upiRef?: string,
+    paymentOverride?: QuickPayPaymentOverride
+  ) => Promise<any> | any;
   isSubmitting?: boolean;
   items?: InvoiceItem[];
   totals?: {
@@ -63,6 +77,8 @@ export const QuickPayModal: React.FC<QuickPayModalProps> = ({
   const activeShopName = (shopProfile?.shopName || shopName || 'WebRajya Store').trim();
 
   const [cashTendered, setCashTendered] = useState<number>(netPayable);
+  const [splitCash, setSplitCash] = useState<number>(Math.round(netPayable / 2));
+  const [splitUpi, setSplitUpi] = useState<number>(Math.max(0, Number((netPayable - Math.round(netPayable / 2)).toFixed(2))));
   const [upiRef, setUpiRef] = useState<string>('');
   const [isMobilePreviewOpen, setIsMobilePreviewOpen] = useState(false);
   const [inputMobile, setInputMobile] = useState<string>(customerMobile);
@@ -70,6 +86,9 @@ export const QuickPayModal: React.FC<QuickPayModalProps> = ({
   useEffect(() => {
     if (isOpen) {
       setCashTendered(netPayable);
+      const half = Math.floor(netPayable / 2);
+      setSplitCash(half);
+      setSplitUpi(Math.max(0, Number((netPayable - half).toFixed(2))));
       setUpiRef('');
       setInputMobile(customerMobile);
     }
@@ -77,18 +96,56 @@ export const QuickPayModal: React.FC<QuickPayModalProps> = ({
 
   const changeReturn = Math.max(0, cashTendered - netPayable);
 
-  const quickCashOptions = [netPayable, 100, 200, 500, 2000].filter(
+  const quickCashOptions = [netPayable, 50, 100, 200, 500].filter(
     (val, idx, arr) => arr.indexOf(val) === idx && val >= netPayable
   );
 
   const paymentModes: { id: PaymentMode; label: string; shortcut: string; icon: React.ReactNode }[] = [
     { id: 'cash', label: 'Cash', shortcut: '1', icon: <IndianRupee className="w-4 h-4" /> },
     { id: 'upi', label: 'UPI / QR', shortcut: '2', icon: <QrCode className="w-4 h-4" /> },
-    { id: 'card', label: 'Card / POS', shortcut: '3', icon: <CreditCard className="w-4 h-4" /> },
-    { id: 'credit', label: 'Credit / Khata', shortcut: '4', icon: <BookOpen className="w-4 h-4" /> },
+    { id: 'split', label: 'Split (Cash+UPI)', shortcut: '3', icon: <Split className="w-4 h-4" /> },
+    { id: 'card', label: 'Card / POS', shortcut: '4', icon: <CreditCard className="w-4 h-4" /> },
+    { id: 'credit', label: 'Credit / Khata', shortcut: '5', icon: <BookOpen className="w-4 h-4" /> },
   ];
 
   const isAnonymousCustomer = (!customerName.trim() || customerName.trim().toLowerCase() === 'cash customer') && !customerMobile.trim() && !inputMobile.trim();
+
+  const buildPaymentOverride = (): QuickPayPaymentOverride => {
+    if (paymentMode === 'split') {
+      const cashAmt = Math.max(0, Number(splitCash || 0));
+      const upiAmt = Math.max(0, Number(splitUpi || 0));
+      const totalPaid = Number((cashAmt + upiAmt).toFixed(2));
+      const balance = Math.max(0, Number((netPayable - totalPaid).toFixed(2)));
+      return {
+        mode: 'split',
+        cashAmount: cashAmt,
+        upiAmount: upiAmt,
+        paidAmount: totalPaid,
+        balanceAmount: balance,
+      };
+    }
+    if (paymentMode === 'credit') {
+      return {
+        mode: 'credit',
+        paidAmount: 0,
+        balanceAmount: netPayable,
+      };
+    }
+    if (paymentMode === 'upi' || paymentMode === 'card') {
+      return {
+        mode: paymentMode,
+        paidAmount: netPayable,
+        balanceAmount: 0,
+        upiAmount: paymentMode === 'upi' ? netPayable : undefined,
+      };
+    }
+    return {
+      mode: 'cash',
+      paidAmount: cashTendered,
+      balanceAmount: Math.max(0, Number((netPayable - cashTendered).toFixed(2))),
+      cashAmount: Math.min(cashTendered, netPayable),
+    };
+  };
 
   const handleConfirm = (shouldPrint: boolean) => {
     if (isSubmitting) return;
@@ -96,7 +153,15 @@ export const QuickPayModal: React.FC<QuickPayModalProps> = ({
       alert('Credit / Khata (Udhar) sale requires a Customer Name or Mobile Number so the ledger balance can be tracked.');
       return;
     }
-    onConfirmPayment(paymentMode === 'cash' ? cashTendered : netPayable, shouldPrint, upiRef.trim() || undefined);
+    if (paymentMode === 'split') {
+      const totalSplit = Number((Number(splitCash || 0) + Number(splitUpi || 0)).toFixed(2));
+      if (totalSplit + 0.05 < netPayable) {
+        alert(`Split total (₹${totalSplit.toFixed(2)}) is less than Net Payable (₹${netPayable.toFixed(2)}).`);
+        return;
+      }
+    }
+    const override = buildPaymentOverride();
+    onConfirmPayment(override.paidAmount, shouldPrint, upiRef.trim() || undefined, override);
   };
 
   const handleConfirmAndWhatsApp = async () => {
@@ -111,7 +176,8 @@ export const QuickPayModal: React.FC<QuickPayModalProps> = ({
     }
 
     // First save the invoice
-    const savedInv = await onConfirmPayment(paymentMode === 'cash' ? cashTendered : netPayable, false, upiRef.trim() || undefined);
+    const override = buildPaymentOverride();
+    const savedInv = await onConfirmPayment(override.paidAmount, false, upiRef.trim() || undefined, override);
 
     if (savedInv) {
       await dispatchWhatsAppReceipt({
@@ -206,10 +272,23 @@ export const QuickPayModal: React.FC<QuickPayModalProps> = ({
     return () => window.removeEventListener('keydown', handleModalKeyDown);
   }, [isOpen, paymentMode, cashTendered, netPayable, isSubmitting, upiRef, inputMobile]);
 
-  // Construct UPI URI for scannable QR code
+  // Construct UPI URI & local SVG QR code (works 100% offline with no external image API)
   const cleanUpiId = activeUpiId;
-  const upiPayUri = `upi://pay?pa=${encodeURIComponent(cleanUpiId)}&pn=${encodeURIComponent(activeShopName)}&am=${netPayable.toFixed(2)}&cu=INR&tn=${encodeURIComponent('Bill Payment')}`;
-  const upiQrUrl = `https://api.qrserver.com/v1/create-qr-code/?size=160x160&data=${encodeURIComponent(upiPayUri)}`;
+  const qrAmount = paymentMode === 'split' ? Math.max(0, Number(splitUpi || 0)) : netPayable;
+  const upiPayUri = `upi://pay?pa=${encodeURIComponent(cleanUpiId)}&pn=${encodeURIComponent(activeShopName)}&am=${qrAmount.toFixed(2)}&cu=INR&tn=${encodeURIComponent('Bill Payment')}`;
+  const upiQrSvg = useMemo(() => {
+    if (!cleanUpiId || qrAmount <= 0) return '';
+    try {
+      const writer = new BrowserQRCodeSvgWriter();
+      const svgEl = writer.write(upiPayUri, 160, 160);
+      svgEl.setAttribute('width', '100%');
+      svgEl.setAttribute('height', '100%');
+      svgEl.setAttribute('viewBox', '0 0 160 160');
+      return svgEl.outerHTML;
+    } catch {
+      return '';
+    }
+  }, [cleanUpiId, qrAmount, upiPayUri]);
 
   return (
     <Modal
@@ -306,14 +385,10 @@ export const QuickPayModal: React.FC<QuickPayModalProps> = ({
               <div className="p-3.5 bg-[#F5F9FF] border border-[#D8E1EC] rounded-xl space-y-3">
                 {cleanUpiId ? (
                   <div className="flex items-center gap-3 bg-white p-2.5 rounded-xl border border-[#D8E1EC]">
-                    <div className="w-24 h-24 sm:w-28 sm:h-28 bg-white p-1 border border-gray-200 rounded-lg shrink-0 flex items-center justify-center">
-                      <img 
-                        src={upiQrUrl} 
-                        alt="UPI QR Code" 
-                        className="w-full h-full object-contain"
-                        loading="lazy"
-                      />
-                    </div>
+                    <div
+                      className="w-24 h-24 sm:w-28 sm:h-28 bg-white p-1 border border-gray-200 rounded-lg shrink-0 flex items-center justify-center overflow-hidden"
+                      dangerouslySetInnerHTML={{ __html: upiQrSvg }}
+                    />
                     <div className="min-w-0 flex-1">
                       <div className="text-[11px] font-bold text-[#64748B] uppercase">Scan & Pay via any UPI App</div>
                       <div className="text-sm font-extrabold text-[#15803D] font-mono mt-0.5">₹{netPayable.toFixed(2)}</div>
@@ -330,6 +405,74 @@ export const QuickPayModal: React.FC<QuickPayModalProps> = ({
                     <p className="text-[11px] text-amber-700 leading-relaxed">
                       To display your dynamic QR code and receive payments straight into your bank account, please enter your UPI ID in <strong>Settings &gt; Shop Profile</strong>.
                     </p>
+                  </div>
+                )}
+
+                <div>
+                  <label className="block text-[11px] font-bold text-[#172B4D] mb-1">UPI UTR / Reference ID (Optional)</label>
+                  <input
+                    type="text"
+                    disabled={isSubmitting}
+                    value={upiRef}
+                    onChange={(e) => setUpiRef(e.target.value)}
+                    placeholder="e.g. 123456789012 or UTR Ref"
+                    className="w-full px-3 py-1.5 bg-white border border-[#D8E1EC] rounded-lg text-xs font-mono text-[#172B4D] focus:outline-none focus:border-[#2563EB]"
+                  />
+                </div>
+              </div>
+            )}
+
+            {/* Split Payment (Cash + UPI) */}
+            {paymentMode === 'split' && (
+              <div className="p-3.5 bg-[#F5F9FF] border border-[#D8E1EC] rounded-xl space-y-3">
+                <div className="grid grid-cols-2 gap-2.5">
+                  <div>
+                    <label className="block text-[11px] font-bold text-[#15803D] mb-1">Cash Amount (₹)</label>
+                    <input
+                      type="number"
+                      inputMode="decimal"
+                      min={0}
+                      max={netPayable}
+                      disabled={isSubmitting}
+                      value={splitCash}
+                      onChange={(e) => {
+                        const c = Math.max(0, Math.min(netPayable, parseFloat(e.target.value) || 0));
+                        setSplitCash(c);
+                        setSplitUpi(Math.max(0, Number((netPayable - c).toFixed(2))));
+                      }}
+                      className="w-full px-3 py-2 bg-white border border-[#D8E1EC] rounded-lg text-sm font-mono text-[#15803D] font-extrabold focus:outline-none focus:border-[#2563EB]"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-bold text-[#6D28D9] mb-1">UPI / Online (₹)</label>
+                    <input
+                      type="number"
+                      inputMode="decimal"
+                      min={0}
+                      max={netPayable}
+                      disabled={isSubmitting}
+                      value={splitUpi}
+                      onChange={(e) => {
+                        const u = Math.max(0, Math.min(netPayable, parseFloat(e.target.value) || 0));
+                        setSplitUpi(u);
+                        setSplitCash(Math.max(0, Number((netPayable - u).toFixed(2))));
+                      }}
+                      className="w-full px-3 py-2 bg-white border border-[#D8E1EC] rounded-lg text-sm font-mono text-[#6D28D9] font-extrabold focus:outline-none focus:border-[#2563EB]"
+                    />
+                  </div>
+                </div>
+
+                {cleanUpiId && splitUpi > 0 && upiQrSvg && (
+                  <div className="flex items-center gap-3 bg-white p-2 rounded-xl border border-[#D8E1EC]">
+                    <div
+                      className="w-20 h-20 bg-white p-1 border border-gray-200 rounded-lg shrink-0 flex items-center justify-center overflow-hidden"
+                      dangerouslySetInnerHTML={{ __html: upiQrSvg }}
+                    />
+                    <div className="min-w-0 flex-1">
+                      <div className="text-[10px] font-bold text-[#64748B] uppercase">Scan UPI Part</div>
+                      <div className="text-sm font-extrabold text-[#6D28D9] font-mono">₹{splitUpi.toFixed(2)}</div>
+                      <div className="text-[11px] font-mono text-[#172B4D] truncate">VPA: {cleanUpiId}</div>
+                    </div>
                   </div>
                 )}
 

@@ -1,4 +1,4 @@
-import React, { useState, useRef, useMemo } from 'react';
+import React, { useState, useRef, useMemo, useEffect } from 'react';
 import { 
   Search, Plus, Minus, Trash2, ShoppingBag, User, Phone, FileText, StickyNote,
   CheckCircle2, ChevronDown, ChevronUp, X, Sparkles, Wifi, WifiOff, ArrowRight,
@@ -56,14 +56,21 @@ export const MobileBillingView: React.FC<MobileBillingViewProps> = ({
   } = useBillingStore();
 
   const { products, updateProduct } = useProductStore();
-  const { customers, findOrCreateCustomer } = useCustomerStore();
+  const { customers, loadCustomers, findOrCreateCustomer } = useCustomerStore();
   const { billingSettings } = useSettingsStore();
+
+  useEffect(() => {
+    if (customers.length === 0) {
+      void loadCustomers();
+    }
+  }, [customers.length, loadCustomers]);
 
   // Search, View Mode & Modals
   const [searchQuery, setSearchQuery] = useState('');
   const [viewMode, setViewMode] = useState<'cart' | 'grid'>('cart');
   const [selectedGridCategory, setSelectedGridCategory] = useState<string>('All Categories');
   const [isCustomerDrawerOpen, setIsCustomerDrawerOpen] = useState(false);
+  const [showCustomerSuggestions, setShowCustomerSuggestions] = useState(false);
   const [quickAddQuery, setQuickAddQuery] = useState<string | null>(null);
   const [isBreakdownOpen, setIsBreakdownOpen] = useState(false);
   const [isCameraScannerOpen, setIsCameraScannerOpen] = useState(false);
@@ -256,8 +263,22 @@ export const MobileBillingView: React.FC<MobileBillingViewProps> = ({
 
   const handleSelectCustomer = (cust: Customer) => {
     setCustomerInfo(cust.name, cust.mobile || '', cust.gstin || '', cust.address || '');
+    setShowCustomerSuggestions(false);
     setIsCustomerDrawerOpen(false);
   };
+
+  const matchingCustomers = useMemo(() => {
+    const qName = customerName.trim().toLowerCase();
+    const qMob = customerMobile.replace(/\D/g, '');
+    if (!qName && !qMob) return [];
+    return customers
+      .filter((c) => {
+        const cName = (c.name || '').toLowerCase();
+        const cMob = (c.mobile || '').replace(/\D/g, '');
+        return (qName && cName.includes(qName)) || (qMob && cMob.includes(qMob));
+      })
+      .slice(0, 8);
+  }, [customers, customerName, customerMobile]);
 
   return (
     <div className="flex flex-col min-h-[calc(100dvh-8.5rem)] pb-24 font-sans text-[#172B4D] select-none">
@@ -366,15 +387,47 @@ export const MobileBillingView: React.FC<MobileBillingViewProps> = ({
             onClick={(e) => e.stopPropagation()} 
             className="mt-3 pt-3 border-t border-[#D8E1EC] space-y-2.5 animate-in fade-in duration-100"
           >
-            <div>
+            <div className="relative">
               <label className="block text-[11px] font-bold text-[#64748B] mb-1">Customer Name</label>
               <input
                 type="text"
                 placeholder="e.g. Ramesh Kumar / School Name"
                 value={customerName}
-                onChange={(e) => setCustomerInfo(e.target.value, customerMobile, customerGstin, customerAddress)}
+                onFocus={() => setShowCustomerSuggestions(true)}
+                onChange={(e) => {
+                  setCustomerInfo(e.target.value, customerMobile, customerGstin, customerAddress);
+                  setShowCustomerSuggestions(true);
+                }}
                 className="w-full px-3 py-1.5 bg-[#F8FAFC] border border-[#CBD5E1] rounded-lg text-xs font-semibold text-[#172B4D] focus:bg-white focus:outline-none focus:border-[#2563EB]"
               />
+              {showCustomerSuggestions && matchingCustomers.length > 0 && (
+                <div className="absolute left-0 right-0 top-full mt-1 bg-white border border-[#2563EB] rounded-xl shadow-xl z-40 max-h-44 overflow-y-auto divide-y divide-[#F1F5F9]">
+                  {matchingCustomers.map((c) => (
+                    <button
+                      key={c.id}
+                      type="button"
+                      onMouseDown={(e) => {
+                        e.preventDefault();
+                        handleSelectCustomer(c);
+                      }}
+                      className="w-full px-3 py-2 text-left hover:bg-[#EFF6FF] flex items-center justify-between gap-2 text-xs cursor-pointer"
+                    >
+                      <div className="min-w-0">
+                        <div className="font-bold text-[#172B4D] truncate">{c.name}</div>
+                        {c.mobile && (
+                          <div className="text-[10px] font-mono text-[#64748B]">{c.mobile}</div>
+                        )}
+                      </div>
+                      {(c.creditBalance > 0 || (c.walletBalance || 0) > 0) && (
+                        <div className="text-[10px] font-mono font-bold shrink-0">
+                          {c.creditBalance > 0 && <span className="text-[#DC2626]">Due: ₹{c.creditBalance.toFixed(0)}</span>}
+                          {(c.walletBalance || 0) > 0 && <span className="text-[#15803D] ml-1">Wal: ₹{(c.walletBalance || 0).toFixed(0)}</span>}
+                        </div>
+                      )}
+                    </button>
+                  ))}
+                </div>
+              )}
             </div>
 
             <div className="grid grid-cols-2 gap-2">
@@ -384,7 +437,11 @@ export const MobileBillingView: React.FC<MobileBillingViewProps> = ({
                   type="text"
                   placeholder="10 Digits..."
                   value={customerMobile}
-                  onChange={(e) => setCustomerInfo(customerName, e.target.value, customerGstin, customerAddress)}
+                  onFocus={() => setShowCustomerSuggestions(true)}
+                  onChange={(e) => {
+                    setCustomerInfo(customerName, e.target.value, customerGstin, customerAddress);
+                    setShowCustomerSuggestions(true);
+                  }}
                   className="w-full px-3 py-1.5 bg-[#F8FAFC] border border-[#CBD5E1] rounded-lg text-xs font-mono text-[#172B4D] focus:bg-white focus:outline-none focus:border-[#2563EB]"
                 />
               </div>

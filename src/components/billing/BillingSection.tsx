@@ -16,7 +16,7 @@ import { ProductPickerModal } from './ProductPickerModal';
 import { QuickAddProductModal } from './QuickAddProductModal';
 import { AddQuickProductModal } from './AddQuickProductModal';
 import { HoldDraftsModal } from './HoldDraftsModal';
-import { QuickPayModal } from './QuickPayModal';
+import { QuickPayModal, type QuickPayPaymentOverride } from './QuickPayModal';
 import { AddCustomerModal } from './AddCustomerModal';
 import { NewBillRemarkModal } from './NewBillRemarkModal';
 import { useDeviceTier } from '../../utils/useDeviceTier';
@@ -78,6 +78,7 @@ export const BillingSection: React.FC<BillingSectionProps> = ({ onToast, onOpenA
   const [selectedCustomerIndex, setSelectedCustomerIndex] = useState(-1);
   const [selectedMobileIndex, setSelectedMobileIndex] = useState(-1);
   const customerContainerRef = useRef<HTMLDivElement>(null);
+  const productSearchContainerRef = useRef<HTMLDivElement>(null);
   const mobileContainerRef = useRef<HTMLDivElement>(null);
 
   // Chillar / Loose Kg Weight Picker Modal State
@@ -173,6 +174,9 @@ export const BillingSection: React.FC<BillingSectionProps> = ({ onToast, onOpenA
       }
       if (mobileContainerRef.current && !mobileContainerRef.current.contains(e.target as Node)) {
         setIsMobileDropdownOpen(false);
+      }
+      if (productSearchContainerRef.current && !productSearchContainerRef.current.contains(e.target as Node)) {
+        setShowSuggestions(false);
       }
     };
     document.addEventListener('mousedown', handleClickOutside);
@@ -796,7 +800,12 @@ export const BillingSection: React.FC<BillingSectionProps> = ({ onToast, onOpenA
     }
   };
 
-  const handleConfirmSaveBill = async (receivedAmount: number, shouldPrint: boolean, upiRef?: string) => {
+  const handleConfirmSaveBill = async (
+    receivedAmount: number,
+    shouldPrint: boolean,
+    upiRef?: string,
+    paymentOverride?: QuickPayPaymentOverride
+  ) => {
     if (isSubmitting) return;
     if (items.length === 0) {
       onToast('error', 'Empty Bill', 'Cannot save bill without items.');
@@ -806,7 +815,15 @@ export const BillingSection: React.FC<BillingSectionProps> = ({ onToast, onOpenA
       await handleProcessReturnCart();
       return null;
     }
-    const resolved = resolveInlinePayment();
+    const resolved = paymentOverride
+      ? {
+          mode: paymentOverride.mode,
+          paidAmount: paymentOverride.paidAmount,
+          balanceAmount: paymentOverride.balanceAmount,
+          cashAmount: paymentOverride.cashAmount,
+          upiAmount: paymentOverride.upiAmount,
+        }
+      : resolveInlinePayment();
     if (!validateCustomerForKhataOrWallet(resolved.mode)) return;
     setIsSubmitting(true);
 
@@ -840,7 +857,11 @@ export const BillingSection: React.FC<BillingSectionProps> = ({ onToast, onOpenA
         upiAmount: resolved.upiAmount,
         walletAdded: keepChangeInWallet && changeReturnAmount > 0 ? changeReturnAmount : undefined,
         walletUsed: walletAppliedAmount > 0 ? walletAppliedAmount : undefined,
-        paidAmount: receivedAmount !== totals.netPayable ? receivedAmount : resolved.paidAmount,
+        paidAmount: paymentOverride
+          ? paymentOverride.paidAmount
+          : receivedAmount !== totals.netPayable
+          ? receivedAmount
+          : resolved.paidAmount,
         balanceAmount: resolved.balanceAmount,
         isInterstate,
         placeOfSupply: shopProfile?.state || 'Madhya Pradesh (23)',
@@ -1581,7 +1602,7 @@ export const BillingSection: React.FC<BillingSectionProps> = ({ onToast, onOpenA
       <form onSubmit={handleAddFastItem} className={`grid grid-cols-12 lg:grid-cols-[minmax(0,56fr)_minmax(0,10fr)_minmax(0,10fr)_minmax(0,12fr)_minmax(0,12fr)] gap-2 border rounded-[10px] p-2.5 items-center shrink-0 transition-colors ${
         isReturnMode ? 'bg-red-100/80 border-2 border-[#EF4444]' : 'bg-white border-[#DFE6F1]'
       }`}>
-        <div className="col-span-6 lg:col-span-1 relative">
+        <div ref={productSearchContainerRef} className="col-span-6 lg:col-span-1 relative">
           <ScanBarcode className={`w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none ${isReturnMode ? 'text-[#DC2626]' : 'text-[#2161E8]'}`} />
           <input
             ref={barcodeInputRef}
@@ -1618,7 +1639,19 @@ export const BillingSection: React.FC<BillingSectionProps> = ({ onToast, onOpenA
 
           {/* High-Visibility Screen-Spanning Product Suggestions Overlay */}
           {showSuggestions && fastSearch.trim().length > 0 && matchingProducts.length === 0 && (
-            <div className="absolute left-0 w-[680px] max-w-[90vw] top-full mt-2 bg-white border-2 border-[#FCA5A5] rounded-2xl shadow-2xl z-50 p-5 flex items-center justify-between gap-4">
+            <div className="absolute left-0 w-[680px] max-w-[90vw] top-full mt-2 bg-white border-2 border-[#FCA5A5] rounded-2xl shadow-2xl z-50 p-5 pr-10 flex items-center justify-between gap-4">
+              <button
+                type="button"
+                onMouseDown={(e) => {
+                  e.preventDefault();
+                  setShowSuggestions(false);
+                }}
+                className="absolute top-2.5 right-2.5 p-1 rounded-lg text-[#94A3B8] hover:text-[#15294D] hover:bg-slate-100 cursor-pointer transition-colors"
+                title="Close"
+                aria-label="Close no result message"
+              >
+                <X className="w-4 h-4" />
+              </button>
               <div>
                 <div className="text-sm font-extrabold text-[#B91C1C]">
                   No result found for "{fastSearch.trim()}"
@@ -2378,7 +2411,7 @@ export const BillingSection: React.FC<BillingSectionProps> = ({ onToast, onOpenA
               {/* Quick Cash Note Chips */}
               {items.length > 0 && (
                 <div className="flex items-center gap-1">
-                  {[100, 200, 500, 2000].map((note) => (
+                  {[50, 100, 200, 500].map((note) => (
                     <button
                       key={note}
                       type="button"
