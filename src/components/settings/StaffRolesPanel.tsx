@@ -14,6 +14,7 @@ const PAGE_PERMISSION_LABELS: { key: keyof RolePermissions; label: string }[] = 
   { key: 'inventory', label: 'Stock & Inventory' },
   { key: 'customers', label: 'Khata / Customers' },
   { key: 'sales', label: 'Sales History' },
+  { key: 'promotions', label: 'Promotions & Offers' },
   { key: 'settings', label: 'Settings' },
   { key: 'staffAdmin', label: 'Admin Staff Panel' }
 ];

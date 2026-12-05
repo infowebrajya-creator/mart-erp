@@ -11,6 +11,8 @@ import { useSalesStore } from '../../store/useSalesStore';
 import { useSettingsStore } from '../../store/useSettingsStore';
 import { useCustomerStore } from '../../store/useCustomerStore';
 import { useAuthStore } from '../../store/useAuthStore';
+import { usePromotionStore } from '../../store/usePromotionStore';
+import { evaluateCartPromotions } from '../../lib/promotionEngine';
 import { calculateInvoiceTotals } from '../../lib/taxCalculator';
 import { ProductPickerModal } from './ProductPickerModal';
 import { QuickAddProductModal } from './QuickAddProductModal';
@@ -46,12 +48,14 @@ export const BillingSection: React.FC<BillingSectionProps> = ({ onToast, onOpenA
     addItemByProduct, updateItemQty, updateItemUnit, updateItemFreeQty, updateItemRate,
     updateItemSchemeDiscount, updateItemAddlDiscount, updateItemAddlDiscountFlat, setItemAddlDiscountMode, removeItem, clearBill,
     restoreActiveCartFromIndexedDB,
+    promoCode, appliedPromotions, promoBanners, promoNudges, setPromoCode, applyEvaluatedPromotions,
     isReturnMode, carts, activeCartId, switchCart, addNewCart, closeCart
   } = useBillingStore();
 
   const { products, isLoading: isCatalogLoading, loadProducts, updateProduct, adjustStock } = useProductStore();
   const { customers, findOrCreateCustomer, updateCustomer } = useCustomerStore();
   const { createCompletedInvoice } = useSalesStore();
+  const { promotions, redemptions, loadPromotions, loadRedemptions, recordRedemptions } = usePromotionStore();
   const { shopProfile, printSettings, billingSettings } = useSettingsStore();
   const currentUser = useAuthStore((state) => state.user);
   const canEditPrice = currentUser?.permissions?.canEditPrice !== false;
@@ -686,6 +690,38 @@ export const BillingSection: React.FC<BillingSectionProps> = ({ onToast, onOpenA
   const changeReturnAmount = Math.max(0, Number((totalTenderedAmount - finalPayableAfterWallet).toFixed(2)));
   const creditDueAmount = Math.max(0, Number((finalPayableAfterWallet - totalTenderedAmount).toFixed(2)));
 
+  useEffect(() => {
+    void loadPromotions();
+    void loadRedemptions();
+  }, [loadPromotions, loadRedemptions]);
+
+  // Automatic Promotion Evaluation whenever cart items, customer, or promo code change
+  useEffect(() => {
+    if (isReturnMode) return;
+    if (promotions.length === 0 && appliedPromotions.length === 0) return;
+    const evalRes = evaluateCartPromotions({
+      items,
+      products,
+      promotions,
+      redemptions,
+      customerId: selectedKhataCustomer?.id,
+      promoCode,
+      isInterstate,
+    });
+    applyEvaluatedPromotions(evalRes);
+  }, [
+    items,
+    products,
+    promotions,
+    redemptions,
+    selectedKhataCustomer?.id,
+    promoCode,
+    isInterstate,
+    isReturnMode,
+    appliedPromotions.length,
+    applyEvaluatedPromotions,
+  ]);
+
   const resolveInlinePayment = (): {
     mode: 'cash' | 'upi' | 'credit' | 'split';
     paidAmount: number;
@@ -870,10 +906,29 @@ export const BillingSection: React.FC<BillingSectionProps> = ({ onToast, onOpenA
         copyType: 'original',
         challanPurpose: invoiceType === 'delivery_challan' ? challanPurpose : undefined,
         notes,
+        appliedPromotions: appliedPromotions.length > 0 ? appliedPromotions : undefined,
         idempotencyKey,
         transactionRef: upiRef,
         upiReference: upiRef
       }, shopProfile.invoicePrefix);
+
+      if (appliedPromotions.length > 0) {
+        void recordRedemptions(
+          appliedPromotions.map((ap) => ({
+            promotionId: ap.promotionId,
+            promotionName: ap.promotionName,
+            invoiceId: inv.id,
+            invoiceNumber: inv.invoiceNumber,
+            customerId: selectedKhataCustomer?.id,
+            customerName: inv.customerName,
+            discountGiven: ap.discountGiven,
+            freeQtyGiven: ap.freeQtyGiven,
+            billAmount: inv.netPayable,
+          }))
+        ).catch((err) => {
+          console.warn('[Promotions] Redemption record warning:', err);
+        });
+      }
 
       setIsQuickPayOpen(false);
       setCashTenderedInput('');
@@ -1862,6 +1917,41 @@ export const BillingSection: React.FC<BillingSectionProps> = ({ onToast, onOpenA
               )}
             </div>
           </div>
+
+          {/* Live Promotions Banner & Promo Code Bar */}
+          {(promoBanners.length > 0 || promoNudges.length > 0 || promotions.some((p) => p.code)) && (
+            <div className="px-3.5 py-2 bg-gradient-to-r from-[#ECFDF5] via-[#F0FDF4] to-[#FEFCE8] border-b border-[#BBF7D0] flex flex-wrap items-center justify-between gap-2 text-xs">
+              <div className="flex flex-wrap items-center gap-1.5">
+                {promoBanners.map((msg, idx) => (
+                  <span
+                    key={`pb-${idx}`}
+                    className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-[#15803D] text-white font-extrabold text-[11px] shadow-2xs"
+                  >
+                    {msg}
+                  </span>
+                ))}
+                {promoNudges.map((nudge, idx) => (
+                  <span
+                    key={`pn-${idx}`}
+                    className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-[#FEF3C7] text-[#92400E] border border-[#FDE68A] font-extrabold text-[11px]"
+                  >
+                    {nudge}
+                  </span>
+                ))}
+              </div>
+              {promotions.some((p) => p.code) && (
+                <div className="flex items-center gap-1.5 ml-auto">
+                  <input
+                    type="text"
+                    value={promoCode}
+                    onChange={(e) => setPromoCode(e.target.value.toUpperCase())}
+                    placeholder="Promo Code..."
+                    className="h-7 w-28 px-2 bg-white border border-[#CBD5E1] rounded-md text-[11px] font-mono uppercase focus:border-[#15803D] focus:outline-none"
+                  />
+                </div>
+              )}
+            </div>
+          )}
 
           <div className="flex-1 overflow-y-auto min-h-0">
             <table className="w-full text-left border-collapse">

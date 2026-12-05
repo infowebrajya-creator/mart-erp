@@ -66,13 +66,6 @@ export const InventorySection: React.FC<InventorySectionProps> = ({ onToast }) =
     loadInvoices();
     loadMovements();
     loadSettings();
-    // Auto-heal any potential drift between stock balances and movements logs
-    auditAndReconcileAllStock().then((res) => {
-      if (res.mismatchesFound > 0) {
-        loadProducts(true);
-        loadMovements();
-      }
-    }).catch(() => {});
 
     const handleOpenModal = (e: any) => {
       const type = e.detail;

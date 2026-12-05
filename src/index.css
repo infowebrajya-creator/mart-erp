@@ -1,7 +1,9 @@
 @import "tailwindcss";
+@custom-variant dark (&:where(.never-dark, .never-dark *));
 
 @layer base {
   :root {
+    color-scheme: light only;
     --wr-navy: #10213F;
     --wr-navy-dark: #0B1830;
 
@@ -36,6 +38,11 @@
     --color-success: #159B55;
     --color-warning: #B45309;
     --color-error: #E5484D;
+  }
+
+  html,
+  body {
+    color-scheme: light only;
   }
 
   body {
@@ -106,6 +113,11 @@
     margin: 6mm 8mm;
   }
   
+  html,
+  body {
+    color-scheme: light only;
+  }
+
   body {
     background: white !important;
     color: black !important;

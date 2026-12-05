@@ -291,6 +291,7 @@ export const usePurchaseStore = create<PurchaseState>((set, get) => ({
               purchase_rate: prod.purchaseRate,
               sale_rate: prod.saleRate,
               stock_qty: prod.stockQty,
+              stock_quantity: prod.stockQty,
               updated_at: now
             });
           }

@@ -259,9 +259,27 @@ export const useProductStore = create<ProductState>((set, get) => ({
             .map(mapRemoteProduct)
             .filter((p) => !isDemoStationeryProduct(p));
 
+          // Preserve any local unsynced edits so a forced refresh never wipes offline/in-flight stock updates
+          const unsyncedMap = new Map(
+            localProducts.filter((p) => p.synced === false).map((p) => [p.id, p])
+          );
+          const mergedProducts = mappedProducts.map((remoteProd) => {
+            const localUnsynced = unsyncedMap.get(remoteProd.id);
+            if (localUnsynced && localUnsynced.updatedAt > remoteProd.updatedAt) {
+              unsyncedMap.delete(remoteProd.id);
+              return localUnsynced;
+            }
+            unsyncedMap.delete(remoteProd.id);
+            return remoteProd;
+          });
+          for (const leftover of unsyncedMap.values()) {
+            mergedProducts.push(leftover);
+          }
+          mergedProducts.sort((a, b) => a.name.localeCompare(b.name));
+
           await db.products.clear().catch(() => {});
-          if (mappedProducts.length > 0) {
-            await db.products.bulkPut(mappedProducts).catch(() => {});
+          if (mergedProducts.length > 0) {
+            await db.products.bulkPut(mergedProducts).catch(() => {});
           }
           const maxUpdatedAt = mappedProducts.reduce(
             (max, p) => (p.updatedAt > max ? p.updatedAt : max),
@@ -272,7 +290,7 @@ export const useProductStore = create<ProductState>((set, get) => ({
               .put({ key: 'deltaSync_products', value: maxUpdatedAt })
               .catch(() => {});
           }
-          set({ products: mappedProducts, isLoading: false, error: null });
+          set({ products: mergedProducts, isLoading: false, error: null });
           return;
         }
       } catch (err) {
@@ -352,6 +370,36 @@ export const useProductStore = create<ProductState>((set, get) => ({
         }
       } catch (err) {
         console.warn('[addProduct] Supabase connection error:', err);
+      }
+    }
+
+    if (newProduct.stockQty > 0) {
+      const openMov: StockMovement = {
+        id: 'sm_open_' + Date.now() + '_' + Math.random().toString(36).substring(2, 6),
+        productId: newProduct.id,
+        productName: newProduct.name,
+        type: 'adjustment',
+        quantityChange: newProduct.stockQty,
+        previousStock: 0,
+        newStock: newProduct.stockQty,
+        reason: 'Opening Stock',
+        createdAt: now
+      };
+      await db.stockMovements.put(openMov).catch(() => {});
+      if (client) {
+        void Promise.resolve(
+          client.from('stock_movements').insert({
+            id: openMov.id,
+            product_id: openMov.productId,
+            product_name: openMov.productName,
+            type: openMov.type,
+            quantity_change: openMov.quantityChange,
+            previous_stock: openMov.previousStock,
+            new_stock: openMov.newStock,
+            reason: openMov.reason,
+            created_at: openMov.createdAt
+          })
+        ).catch(() => {});
       }
     }
 
@@ -440,6 +488,37 @@ export const useProductStore = create<ProductState>((set, get) => ({
         console.warn('[updateProduct] Supabase error:', err);
       }
     }
+    if (updates.stockQty !== undefined && updates.stockQty !== existing.stockQty) {
+      const diffQty = Number(updates.stockQty) - Number(existing.stockQty);
+      const editMov: StockMovement = {
+        id: 'sm_edit_' + Date.now() + '_' + Math.random().toString(36).substring(2, 6),
+        productId: id,
+        productName: updated.name,
+        type: 'adjustment',
+        quantityChange: diffQty,
+        previousStock: existing.stockQty,
+        newStock: updated.stockQty,
+        reason: 'Product Edit Stock Update',
+        createdAt: now
+      };
+      await db.stockMovements.put(editMov).catch(() => {});
+      if (client) {
+        void Promise.resolve(
+          client.from('stock_movements').insert({
+            id: editMov.id,
+            product_id: editMov.productId,
+            product_name: editMov.productName,
+            type: editMov.type,
+            quantity_change: editMov.quantityChange,
+            previous_stock: editMov.previousStock,
+            new_stock: editMov.newStock,
+            reason: editMov.reason,
+            created_at: editMov.createdAt
+          })
+        ).catch(() => {});
+      }
+    }
+
     const fieldDiff = computeProductFieldDiff(existing, updated);
     if (Object.keys(fieldDiff).length > 0) {
       await recordInventoryAuditLog({
@@ -549,11 +628,27 @@ export const useProductStore = create<ProductState>((set, get) => ({
     const client = getSupabaseClient();
     if (client) {
       try {
-        await client.from('products').update({
+        const { error: prodErr } = await client.from('products').update({
           stock_qty: newStock,
           stock_quantity: newStock,
           updated_at: now
         }).eq('id', productId);
+
+        if (!prodErr) {
+          await db.products.update(productId, { synced: true }).catch(() => {});
+        }
+
+        await client.from('stock_movements').insert({
+          id: movement.id,
+          product_id: movement.productId,
+          product_name: movement.productName,
+          type: movement.type,
+          quantity_change: movement.quantityChange,
+          previous_stock: movement.previousStock,
+          new_stock: movement.newStock,
+          reason: movement.reason,
+          created_at: movement.createdAt
+        });
       } catch (err) {
         console.warn('[adjustStock] Supabase error:', err);
       }

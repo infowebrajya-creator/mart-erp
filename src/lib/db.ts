@@ -1,5 +1,5 @@
 import Dexie, { Table } from 'dexie';
-import type { Product, Invoice, DraftInvoice, StockMovement, Customer, Supplier, PurchaseInvoice, ProductSerial, ShopProfile, PrintSettings, BillingSettings, SupabaseConfig } from '../types';
+import type { Product, Invoice, DraftInvoice, StockMovement, Customer, Supplier, PurchaseInvoice, ProductSerial, ShopProfile, PrintSettings, BillingSettings, SupabaseConfig, Promotion, PromotionRedemption } from '../types';
 
 export class WebRajyaDatabase extends Dexie {
   products!: Table<Product, string>;
@@ -10,6 +10,8 @@ export class WebRajyaDatabase extends Dexie {
   suppliers!: Table<Supplier, string>;
   purchaseInvoices!: Table<PurchaseInvoice, string>;
   productSerials!: Table<ProductSerial, string>;
+  promotions!: Table<Promotion, string>;
+  promotionRedemptions!: Table<PromotionRedemption, string>;
   auditLogs!: Table<any, string>;
   keyValueSettings!: Table<{ key: string; value: any }, string>;
 
@@ -46,6 +48,21 @@ export class WebRajyaDatabase extends Dexie {
       suppliers: 'id, name, mobile, gstin, createdAt',
       purchaseInvoices: 'id, invoiceNumber, supplierName, invoiceDate, status, synced, createdAt',
       productSerials: 'id, productId, serialNumber, status, invoiceId, createdAt',
+      auditLogs: 'id, action, recordId, createdAt',
+      keyValueSettings: 'key'
+    });
+
+    this.version(4).stores({
+      products: 'id, barcode, name, category, hsnCode, stockQty, synced, updatedAt',
+      invoices: 'id, invoiceNumber, date, customerName, customerMobile, status, idempotencyKey, synced, createdAt',
+      drafts: 'id, draftName, updatedAt',
+      stockMovements: 'id, productId, createdAt, type',
+      customers: 'id, mobile, name, createdAt',
+      suppliers: 'id, name, mobile, gstin, createdAt',
+      purchaseInvoices: 'id, invoiceNumber, supplierName, invoiceDate, status, synced, createdAt',
+      productSerials: 'id, productId, serialNumber, status, invoiceId, createdAt',
+      promotions: 'id, status, scope, promoType, startDate, endDate, code, updatedAt',
+      promotionRedemptions: 'id, promotionId, invoiceId, customerId, redeemedAt',
       auditLogs: 'id, action, recordId, createdAt',
       keyValueSettings: 'key'
     });

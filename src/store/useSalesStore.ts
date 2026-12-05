@@ -81,6 +81,7 @@ function mapLocalInvoiceToRemote(inv: Invoice) {
     transaction_ref: inv.transactionRef || inv.upiReference || null,
     created_by: inv.createdBy || null,
     created_by_role: inv.createdByRole || null,
+    applied_promotions: inv.appliedPromotions || [],
     notes: taggedNotes,
     created_at: inv.createdAt
   };
@@ -230,6 +231,7 @@ export function mapRemoteInvoiceToLocal(remoteInv: any): Invoice {
     upiReference: remoteInv.transaction_ref || undefined,
     createdBy,
     createdByRole,
+    appliedPromotions: Array.isArray(remoteInv.applied_promotions) ? remoteInv.applied_promotions : undefined,
     createdAt: remoteInv.created_at || new Date().toISOString(),
     synced: true
   };
@@ -660,8 +662,8 @@ export const useSalesStore = create<SalesState>((set, get) => ({
           }
 
           let res = await client.from('invoices').upsert(invoiceRow, { onConflict: 'id' });
-          if (res.error && (res.error.message?.includes('created_by') || res.error.code === 'PGRST204')) {
-            const { created_by: _cb, created_by_role: _cbr, ...fallbackInvoiceRow } = invoiceRow as any;
+          if (res.error && (res.error.message?.includes('created_by') || res.error.message?.includes('applied_promotions') || res.error.code === 'PGRST204')) {
+            const { created_by: _cb, created_by_role: _cbr, applied_promotions: _ap, ...fallbackInvoiceRow } = invoiceRow as any;
             res = await client.from('invoices').upsert(fallbackInvoiceRow, { onConflict: 'id' });
           }
           if (!res.error) {
@@ -873,8 +875,8 @@ export const useSalesStore = create<SalesState>((set, get) => ({
           await ensureProductsExistInSupabase(client, creditNote.items);
           const { invoiceRow, itemRows } = mapLocalInvoiceToRemote(creditNote);
           let res = await client.from('invoices').upsert(invoiceRow, { onConflict: 'id' });
-          if (res.error && (res.error.message?.includes('created_by') || res.error.code === 'PGRST204')) {
-            const { created_by: _cb, created_by_role: _cbr, ...fallbackInvoiceRow } = invoiceRow as any;
+          if (res.error && (res.error.message?.includes('created_by') || res.error.message?.includes('applied_promotions') || res.error.code === 'PGRST204')) {
+            const { created_by: _cb, created_by_role: _cbr, applied_promotions: _ap, ...fallbackInvoiceRow } = invoiceRow as any;
             res = await client.from('invoices').upsert(fallbackInvoiceRow, { onConflict: 'id' });
           }
           if (!res.error) {

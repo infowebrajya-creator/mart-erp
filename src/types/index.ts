@@ -14,6 +14,7 @@ export interface Product {
   name: string;
   category: string;
   categoryId?: string;
+  brand?: string;
   packInfo: string;
   unit: UnitType;
   mrp: number;
@@ -78,6 +79,10 @@ export interface InvoiceItem {
   igstAmount: number;
   totalAmount: number;
   availableStock: number;
+  appliedPromoId?: string;
+  appliedPromoName?: string;
+  promoBadge?: string;
+  originalUnitRate?: number;
 }
 
 export interface Invoice {
@@ -124,6 +129,7 @@ export interface Invoice {
   transactionRef?: string;
   createdBy?: string;
   createdByRole?: UserRole;
+  appliedPromotions?: AppliedPromotionSnapshot[];
   createdAt: string;
   synced?: boolean;
 }
@@ -242,6 +248,7 @@ export interface RolePermissions {
   inventory: boolean;
   customers: boolean;
   sales: boolean;
+  promotions?: boolean;
   settings: boolean;
   staffAdmin: boolean;
   canEditPrice: boolean;
@@ -279,6 +286,85 @@ export interface AuditLog {
   createdBy?: string;
   userRole?: UserRole;
   createdAt: string;
+}
+
+export type PromotionScope = 'product' | 'bill';
+export type PromotionType = 'buy_x_get_y' | 'pct_discount' | 'flat_discount' | 'special_price' | 'bill_discount';
+export type PromotionStatus = 'draft' | 'active' | 'scheduled' | 'paused' | 'expired';
+export type PromotionDayFilter = 'all' | 'weekdays' | 'weekends';
+
+export interface PromotionDiscountConfig {
+  buyQty?: number;
+  freeQty?: number;
+  maxFreeQtyPerBill?: number;
+  discountType?: 'percentage' | 'flat';
+  discountValue?: number;
+  maxDiscountCap?: number;
+  specialPrice?: number;
+  applicableQty?: number;
+  minBillAmount?: number;
+}
+
+export interface PromotionConditionConfig {
+  customerScope: 'all' | 'selected';
+  customerIds: string[];
+  categories: string[];
+  brands: string[];
+  minPurchaseQty?: number;
+  minBillAmount?: number;
+  maxRedemptions?: number;
+  maxRedemptionsPerCustomer?: number;
+  dayFilter: PromotionDayFilter;
+  excludeAlreadyDiscounted: boolean;
+}
+
+export interface Promotion {
+  id: string;
+  name: string;
+  description: string;
+  code?: string;
+  scope: PromotionScope;
+  promoType: PromotionType;
+  status: PromotionStatus;
+  startDate: string;
+  endDate: string;
+  startTime: string;
+  endTime: string;
+  priority: number;
+  allowStacking: boolean;
+  productIds: string[];
+  excludedProductIds: string[];
+  discount: PromotionDiscountConfig;
+  conditions: PromotionConditionConfig;
+  createdBy?: string;
+  createdAt: string;
+  updatedAt: string;
+  synced?: boolean;
+}
+
+export interface PromotionRedemption {
+  id: string;
+  promotionId: string;
+  promotionName: string;
+  invoiceId: string;
+  invoiceNumber: string;
+  customerId?: string;
+  customerName?: string;
+  discountGiven: number;
+  freeQtyGiven: number;
+  billAmount: number;
+  redeemedAt: string;
+}
+
+export interface AppliedPromotionSnapshot {
+  promotionId: string;
+  promotionName: string;
+  code?: string;
+  scope: PromotionScope;
+  promoType: PromotionType;
+  discountGiven: number;
+  freeQtyGiven: number;
+  message: string;
 }
 
 export interface Supplier {

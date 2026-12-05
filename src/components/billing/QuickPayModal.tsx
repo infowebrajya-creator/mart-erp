@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useMemo } from 'react';
-import { 
-  IndianRupee, CreditCard, QrCode, BookOpen, Printer, CheckCircle2, 
-  Loader2, Info, ReceiptText, User, StickyNote, Share2, ChevronDown, ChevronUp, AlertCircle, Split 
+import {
+  IndianRupee, CreditCard, QrCode, BookOpen, Printer, CheckCircle2,
+  Loader2, Info, ReceiptText, User, StickyNote, Share2, ChevronDown, ChevronUp, AlertCircle, Split
 } from 'lucide-react';
 import { BrowserQRCodeSvgWriter } from '@zxing/library';
 import { Modal } from '../common/Modal';
@@ -172,7 +172,7 @@ export const QuickPayModal: React.FC<QuickPayModalProps> = ({
     }
 
     if (typeof navigator !== 'undefined' && navigator.vibrate) {
-      try { navigator.vibrate(25); } catch (_) {}
+      try { navigator.vibrate(25); } catch (_) { }
     }
 
     // First save the invoice
@@ -224,7 +224,7 @@ export const QuickPayModal: React.FC<QuickPayModalProps> = ({
       }
     }
 
-    const waUrl = targetPhone 
+    const waUrl = targetPhone
       ? `https://wa.me/${targetPhone}?text=${encodeURIComponent(receiptMessage)}`
       : `https://wa.me/?text=${encodeURIComponent(receiptMessage)}`;
 
@@ -322,19 +322,17 @@ export const QuickPayModal: React.FC<QuickPayModalProps> = ({
                       type="button"
                       disabled={isSubmitting}
                       onClick={() => onSelectPaymentMode(mode.id)}
-                      className={`flex items-center justify-between p-2.5 sm:p-3 rounded-xl border text-xs font-bold transition-all cursor-pointer active:scale-95 ${
-                        active
+                      className={`flex items-center justify-between p-2.5 sm:p-3 rounded-xl border text-xs font-bold transition-all cursor-pointer active:scale-95 ${active
                           ? 'bg-[#2563EB] border-[#2563EB] text-white shadow-sm ring-2 ring-[#2563EB]/30'
                           : 'bg-white border-[#D8E1EC] text-[#172B4D] hover:bg-[#F5F9FF]'
-                      } ${isSubmitting ? 'opacity-50 cursor-not-allowed' : ''}`}
+                        } ${isSubmitting ? 'opacity-50 cursor-not-allowed' : ''}`}
                     >
                       <div className="flex items-center gap-2">
                         {mode.icon}
                         <span>{mode.label}</span>
                       </div>
-                      <span className={`text-[10px] px-1.5 py-0.2 rounded font-mono font-bold ${
-                        active ? 'bg-white/20 text-white' : 'bg-gray-100 text-gray-500'
-                      }`}>
+                      <span className={`text-[10px] px-1.5 py-0.2 rounded font-mono font-bold ${active ? 'bg-white/20 text-white' : 'bg-gray-100 text-gray-500'
+                        }`}>
                         [{mode.shortcut}]
                       </span>
                     </button>
@@ -352,7 +350,7 @@ export const QuickPayModal: React.FC<QuickPayModalProps> = ({
                     Change: <strong className="text-[#B45309] font-bold">₹{changeReturn.toFixed(2)}</strong>
                   </span>
                 </div>
-                
+
                 <input
                   type="number"
                   inputMode="decimal"
@@ -546,7 +544,7 @@ export const QuickPayModal: React.FC<QuickPayModalProps> = ({
                 {isSubmitting ? <Loader2 className="w-4 h-4 animate-spin text-[#2563EB]" /> : <CheckCircle2 className="w-4 h-4 text-[#15803D]" />}
                 <span>Save (No Print)</span>
               </button>
-              
+
               <button
                 type="button"
                 disabled={isSubmitting || items.length === 0}
@@ -575,7 +573,7 @@ export const QuickPayModal: React.FC<QuickPayModalProps> = ({
         <div className="order-2 lg:order-1 lg:col-span-6 bg-[#F5F9FF] border border-[#D8E1EC] rounded-xl p-3.5 flex flex-col justify-between">
           <div>
             {/* Header / Info */}
-            <div 
+            <div
               onClick={() => setIsMobilePreviewOpen(!isMobilePreviewOpen)}
               className="flex items-center justify-between border-b border-[#D8E1EC] pb-2 mb-2 cursor-pointer lg:cursor-default"
             >
@@ -586,9 +584,8 @@ export const QuickPayModal: React.FC<QuickPayModalProps> = ({
                 </span>
               </div>
               <div className="flex items-center gap-1.5">
-                <span className={`text-[10px] px-2 py-0.5 rounded font-extrabold uppercase ${
-                  invoiceType === 'gst' ? 'bg-[#DBEAFE] text-[#123B70]' : 'bg-gray-200 text-gray-700'
-                }`}>
+                <span className={`text-[10px] px-2 py-0.5 rounded font-extrabold uppercase ${invoiceType === 'gst' ? 'bg-[#DBEAFE] text-[#123B70]' : 'bg-gray-200 text-gray-700'
+                  }`}>
                   {invoiceType === 'gst' ? 'GST Invoice' : 'Non-GST'}
                 </span>
                 <span className="lg:hidden text-[#2563EB]">
@@ -607,9 +604,8 @@ export const QuickPayModal: React.FC<QuickPayModalProps> = ({
             </div>
 
             {/* Line Items Table (Visible on desktop or when expanded on mobile) */}
-            <div className={`overflow-y-auto border border-[#D8E1EC] rounded-lg bg-white mb-2 transition-all ${
-              isMobilePreviewOpen ? 'max-h-56 block' : 'hidden lg:block lg:max-h-52'
-            }`}>
+            <div className={`overflow-y-auto border border-[#D8E1EC] rounded-lg bg-white mb-2 transition-all ${isMobilePreviewOpen ? 'max-h-56 block' : 'hidden lg:block lg:max-h-52'
+              }`}>
               <table className="w-full text-xs text-left">
                 <thead className="bg-[#F5F9FF] text-[#123B70] font-bold border-b border-[#D8E1EC] sticky top-0">
                   <tr>

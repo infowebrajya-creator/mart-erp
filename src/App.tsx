@@ -3,7 +3,7 @@ import {
   ShoppingBag, ShoppingCart, Package, Boxes, Users, Receipt, Settings, Store, 
   Headphones, LogOut, FileSpreadsheet, Download, Smartphone, Monitor,
   ShieldCheck, X, Calculator, LayoutGrid, ChevronDown, Maximize2, Minimize2,
-  Sparkles, Lock, Wrench
+  Sparkles, Lock, Wrench, Tag
 } from 'lucide-react';
 import { BillingSection } from './components/billing/BillingSection';
 import { ToastContainer, ToastMessage } from './components/common/Toast';
@@ -34,6 +34,7 @@ const ProductsSection = lazy(() => import('./components/products/ProductsSection
 const InventorySection = lazy(() => import('./components/inventory/InventorySection').then(m => ({ default: m.InventorySection })));
 const CustomersSection = lazy(() => import('./components/customers/CustomersSection').then(m => ({ default: m.CustomersSection })));
 const SalesSection = lazy(() => import('./components/sales/SalesSection').then(m => ({ default: m.SalesSection })));
+const PromotionsSection = lazy(() => import('./components/promotions/PromotionsSection').then(m => ({ default: m.PromotionsSection })));
 const SettingsSection = lazy(() => import('./components/settings/SettingsSection').then(m => ({ default: m.SettingsSection })));
 const SupportModal = lazy(() => import('./components/common/SupportModal').then(m => ({ default: m.SupportModal })));
 const ShareReportsModal = lazy(() => import('./components/caReports/ShareReportsModal').then(m => ({ default: m.ShareReportsModal })));
@@ -44,9 +45,9 @@ import { useCashSessionStore } from './store/useCashSessionStore';
 const AICopilotModal = lazy(() => import('./components/common/AICopilotModal').then(m => ({ default: m.AICopilotModal })));
 const MultiDeviceSyncModal = lazy(() => import('./components/common/MultiDeviceSyncModal').then(m => ({ default: m.MultiDeviceSyncModal })));
 
-export type MainSection = 'billing' | 'products' | 'inventory' | 'customers' | 'sales' | 'settings';
+export type MainSection = 'billing' | 'products' | 'inventory' | 'customers' | 'sales' | 'promotions' | 'settings';
 
-const VALID_SECTIONS: MainSection[] = ['billing', 'products', 'inventory', 'customers', 'sales', 'settings'];
+const VALID_SECTIONS: MainSection[] = ['billing', 'products', 'inventory', 'customers', 'sales', 'promotions', 'settings'];
 
 function getInitialSection(): MainSection {
   // Always open on the Invoicing counter as the primary main home page
@@ -404,6 +405,7 @@ export function App() {
     { id: 'inventory', label: 'Stock', icon: <Boxes className="w-4 h-4 text-current" />, shortcut: '' },
     { id: 'customers', label: 'Khata', icon: <Users className="w-4 h-4 text-current" />, shortcut: '' },
     { id: 'sales', label: 'Sales History', icon: <Receipt className="w-4 h-4 text-current" />, shortcut: '' },
+    { id: 'promotions', label: 'Promotions & Offers', icon: <Tag className="w-4 h-4 text-current" />, shortcut: '' },
     { id: 'settings', label: 'Settings', icon: <Settings className="w-4 h-4 text-current" />, shortcut: '', adminOnly: true },
   ];
   const navItems = allNavItems.filter((item) => effectivePermissions[item.id] !== false);
@@ -832,6 +834,7 @@ export function App() {
                 {activeSection === 'inventory' && <InventorySection onToast={addToast} />}
                 {activeSection === 'customers' && <CustomersSection onToast={addToast} />}
                 {activeSection === 'sales' && <SalesSection onToast={addToast} onNavigateToBilling={() => navigateToSection('billing')} />}
+                {activeSection === 'promotions' && <PromotionsSection onToast={addToast} />}
                 {activeSection === 'settings' && (isAdmin ? (
                   <SettingsSection onToast={addToast} />
                 ) : (

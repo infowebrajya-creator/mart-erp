@@ -1,5 +1,6 @@
 import { create } from 'zustand';
-import type { InvoiceItem, Product, PaymentMode, InvoiceType, DraftInvoice, Invoice, UnitType } from '../types';
+import type { InvoiceItem, Product, PaymentMode, InvoiceType, DraftInvoice, Invoice, UnitType, AppliedPromotionSnapshot } from '../types';
+import type { CartPromoEvaluationResult } from '../lib/promotionEngine';
 import { calculateItemTaxes } from '../lib/taxCalculator';
 import { db } from '../lib/db';
 
@@ -20,6 +21,10 @@ export interface BillingCartSlot {
   freightAmount: number;
   isInterstate: boolean;
   notes: string;
+  promoCode: string;
+  appliedPromotions: AppliedPromotionSnapshot[];
+  promoBanners: string[];
+  promoNudges: string[];
   idempotencyKey: string;
 }
 
@@ -37,6 +42,10 @@ interface BillingState {
   freightAmount: number;
   isInterstate: boolean;
   notes: string;
+  promoCode: string;
+  appliedPromotions: AppliedPromotionSnapshot[];
+  promoBanners: string[];
+  promoNudges: string[];
   idempotencyKey: string;
   restrictZeroStockBilling: boolean;
   defaultInvoiceType: InvoiceType;
@@ -57,6 +66,8 @@ interface BillingState {
   setFreightAmount: (amount: number) => void;
   setIsInterstate: (isInterstate: boolean) => void;
   setNotes: (notes: string) => void;
+  setPromoCode: (code: string) => void;
+  applyEvaluatedPromotions: (evalRes: CartPromoEvaluationResult) => void;
 
   addItemByProduct: (product: Product, qty?: number, schemeDiscPct?: number, addlDiscPct?: number, freeQty?: number, remark?: string, serialNumber?: string) => { added: boolean; reason?: string };
   addCustomItem: (custom: { name: string; rate: number; mrp?: number; qty?: number; unit?: any; hsnCode?: string; gstRate?: any }) => void;
@@ -103,6 +114,10 @@ const createEmptyCartSlot = (id: string, label: string, defaultInvoiceType: Invo
   freightAmount: 0,
   isInterstate: false,
   notes: '',
+  promoCode: '',
+  appliedPromotions: [],
+  promoBanners: [],
+  promoNudges: [],
   idempotencyKey: generateIdemKey()
 });
 
@@ -128,6 +143,10 @@ export const useBillingStore = create<BillingState>((set, get) => ({
   freightAmount: 0,
   isInterstate: false,
   notes: '',
+  promoCode: '',
+  appliedPromotions: [],
+  promoBanners: [],
+  promoNudges: [],
   idempotencyKey: generateIdemKey(),
   restrictZeroStockBilling: false,
   defaultInvoiceType: 'simple',
@@ -326,6 +345,45 @@ export const useBillingStore = create<BillingState>((set, get) => ({
   setNotes: (notes) => {
     set({ notes });
     get().persistActiveCartToIndexedDB();
+  },
+
+  setPromoCode: (promoCode) => {
+    set({ promoCode });
+  },
+
+  applyEvaluatedPromotions: (evalRes) => {
+    const state = get();
+    const itemsChanged =
+      evalRes.updatedItems.length !== state.items.length ||
+      evalRes.updatedItems.some((it, i) => {
+        const cur = state.items[i];
+        return (
+          !cur ||
+          it.freeQty !== cur.freeQty ||
+          it.unitRate !== cur.unitRate ||
+          it.schemeDiscountPct !== cur.schemeDiscountPct ||
+          it.appliedPromoId !== cur.appliedPromoId ||
+          it.totalAmount !== cur.totalAmount
+        );
+      });
+    const billDiscChanged =
+      evalRes.billDiscountAmount !== state.billDiscountAmount ||
+      evalRes.billDiscountPct !== state.billDiscountPct;
+    const bannersChanged =
+      JSON.stringify(evalRes.bannerMessages) !== JSON.stringify(state.promoBanners) ||
+      JSON.stringify(evalRes.nudgeMessages) !== JSON.stringify(state.promoNudges) ||
+      JSON.stringify(evalRes.appliedPromotions) !== JSON.stringify(state.appliedPromotions);
+
+    if (!itemsChanged && !billDiscChanged && !bannersChanged) return;
+
+    set({
+      ...(itemsChanged ? { items: evalRes.updatedItems } : {}),
+      billDiscountAmount: evalRes.billDiscountAmount,
+      billDiscountPct: evalRes.billDiscountPct,
+      appliedPromotions: evalRes.appliedPromotions,
+      promoBanners: evalRes.bannerMessages,
+      promoNudges: evalRes.nudgeMessages,
+    });
   },
 
   addItemByProduct: (product, qty = 1, schemeDiscPct = 0, addlDiscPct = 0, freeQty = 0, remark = '', serialNumber = '') => {
@@ -645,6 +703,10 @@ export const useBillingStore = create<BillingState>((set, get) => ({
       freightAmount: 0,
       isInterstate: false,
       notes: '',
+      promoCode: '',
+      appliedPromotions: [],
+      promoBanners: [],
+      promoNudges: [],
       idempotencyKey: freshKey
     });
     db.keyValueSettings.delete('activeBillingCart').catch(() => {});

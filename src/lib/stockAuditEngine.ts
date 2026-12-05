@@ -56,23 +56,23 @@ export async function auditAndReconcileAllStock(): Promise<AuditResult> {
     } catch (_) {}
   }
 
-  // De-duplicate movements by ID and signature
+  // De-duplicate movements strictly by ID (never drop repeated same-minute edits)
   const dedupedMovements = new Map<string, StockMovement>();
   for (const m of allMovements) {
-    const sig = `${m.productName}_${m.quantityChange}_${m.reason}_${m.referenceId || ''}_${(m.createdAt || '').slice(0, 16)}`;
-    if (!dedupedMovements.has(m.id) && !dedupedMovements.has(sig)) {
+    if (!dedupedMovements.has(m.id)) {
       dedupedMovements.set(m.id, m);
-      dedupedMovements.set(sig, m);
     }
   }
-  const cleanMovements = Array.from(new Set(dedupedMovements.values()));
+  const cleanMovements = Array.from(dedupedMovements.values());
 
   const fixedItems: AuditResult['fixedItems'] = [];
 
   for (const prod of products) {
-    // Find all movements matching this product by ID or Name
+    // Match movements by productId (fall back to productName only when productId is 'unknown')
     const prodMovements = cleanMovements.filter(
-      (m) => m.productId === prod.id || m.productName.trim().toLowerCase() === prod.name.trim().toLowerCase()
+      (m) =>
+        m.productId === prod.id ||
+        (m.productId === 'unknown' && m.productName.trim().toLowerCase() === prod.name.trim().toLowerCase())
     );
 
     if (prodMovements.length > 0) {
