@@ -122,6 +122,8 @@ export interface Invoice {
   idempotencyKey?: string;
   upiReference?: string;
   transactionRef?: string;
+  createdBy?: string;
+  createdByRole?: UserRole;
   createdAt: string;
   synced?: boolean;
 }

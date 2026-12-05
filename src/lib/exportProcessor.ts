@@ -47,12 +47,13 @@ export function exportProductsCSV(products: Product[]) {
 
 // 2. Export Invoice Headers CSV
 export function exportInvoiceHeadersCSV(invoices: Invoice[]) {
-  const headers = ['InvoiceNumber', 'InvoiceType', 'Date', 'Time', 'CustomerName', 'CustomerMobile', 'CustomerGSTIN', 'Remark', 'PaymentMode', 'SubtotalTaxable', 'TotalDiscount', 'TotalGST', 'CGSTTotal', 'SGSTTotal', 'IGSTTotal', 'FreightAmount', 'RoundOff', 'GrandTotalNetPayable', 'PaidAmount', 'BalanceAmount', 'Status', 'IsInterstate', 'TransactionRef', 'IdempotencyKey'];
+  const headers = ['InvoiceNumber', 'InvoiceType', 'Date', 'Time', 'BilledBy', 'CustomerName', 'CustomerMobile', 'CustomerGSTIN', 'Remark', 'PaymentMode', 'SubtotalTaxable', 'TotalDiscount', 'TotalGST', 'CGSTTotal', 'SGSTTotal', 'IGSTTotal', 'FreightAmount', 'RoundOff', 'GrandTotalNetPayable', 'PaidAmount', 'BalanceAmount', 'Status', 'IsInterstate', 'TransactionRef', 'IdempotencyKey'];
   const rows = invoices.map(i => [
     escapeCSV(i.invoiceNumber),
     escapeCSV(i.invoiceType || 'gst'),
     escapeCSV(i.date),
     escapeCSV(i.time),
+    escapeCSV(i.createdBy || ''),
     escapeCSV(i.customerName),
     escapeCSV(i.customerMobile),
     escapeCSV(i.customerGstin || ''),

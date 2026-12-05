@@ -5,6 +5,7 @@ import { getSupabaseClient } from '../lib/supabase';
 import { calculateNextInvoiceNumber } from '../utils/formatters';
 import { useCustomerStore, toSupabaseCustomerPayload } from './useCustomerStore';
 import { useProductStore } from './useProductStore';
+import { useAuthStore } from './useAuthStore';
 
 
 interface SalesState {
@@ -51,6 +52,8 @@ function mapLocalInvoiceToRemote(inv: Invoice) {
   if (inv.originalInvoiceNumber) metaParts.push(`origNum=${inv.originalInvoiceNumber}`);
   if (inv.originalInvoiceDate) metaParts.push(`origDate=${inv.originalInvoiceDate}`);
   if (inv.returnReason) metaParts.push(`retReason=${encodeURIComponent(inv.returnReason)}`);
+  if (inv.createdBy) metaParts.push(`by=${encodeURIComponent(inv.createdBy)}`);
+  if (inv.createdByRole) metaParts.push(`byRole=${inv.createdByRole}`);
   const taggedNotes = `[[meta:${metaParts.join('|')}]] ${cleanNotes}`.trim();
 
   const invoiceRow = {
@@ -76,6 +79,8 @@ function mapLocalInvoiceToRemote(inv: Invoice) {
     is_interstate: inv.isInterstate || false,
     idempotency_key: inv.idempotencyKey || null,
     transaction_ref: inv.transactionRef || inv.upiReference || null,
+    created_by: inv.createdBy || null,
+    created_by_role: inv.createdByRole || null,
     notes: taggedNotes,
     created_at: inv.createdAt
   };
@@ -118,6 +123,8 @@ export function mapRemoteInvoiceToLocal(remoteInv: any): Invoice {
   let cashAmount: number | undefined;
   let upiAmount: number | undefined;
   let walletUsed: number | undefined;
+  let createdBy: string | undefined = remoteInv.created_by || undefined;
+  let createdByRole: any = remoteInv.created_by_role || undefined;
   let cleanNotes = remoteInv.notes || '';
 
   if (cleanNotes.includes('[[meta:')) {
@@ -135,6 +142,8 @@ export function mapRemoteInvoiceToLocal(remoteInv: any): Invoice {
         if (k === 'cashAmt' && v) cashAmount = Number(v) || 0;
         if (k === 'upiAmt' && v) upiAmount = Number(v) || 0;
         if (k === 'walletUsed' && v) walletUsed = Number(v) || 0;
+        if (k === 'by' && v && !createdBy) createdBy = decodeURIComponent(v);
+        if (k === 'byRole' && v && !createdByRole) createdByRole = v;
       }
       cleanNotes = cleanNotes.replace(/\[\[meta:[^\]]+\]\]/, '').trim();
     }
@@ -219,6 +228,8 @@ export function mapRemoteInvoiceToLocal(remoteInv: any): Invoice {
     idempotencyKey: remoteInv.idempotency_key || undefined,
     transactionRef: remoteInv.transaction_ref || undefined,
     upiReference: remoteInv.transaction_ref || undefined,
+    createdBy,
+    createdByRole,
     createdAt: remoteInv.created_at || new Date().toISOString(),
     synced: true
   };
@@ -446,6 +457,7 @@ export const useSalesStore = create<SalesState>((set, get) => ({
     const dateStr = now.toLocaleDateString('en-CA'); // YYYY-MM-DD in local time
     const timeStr = now.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', hour12: true });
 
+    const authUser = useAuthStore.getState().user;
     const newInvoice: Invoice = {
       ...invoiceData,
       id: 'inv_' + Date.now() + '_' + Math.random().toString(36).substring(2, 6),
@@ -453,6 +465,8 @@ export const useSalesStore = create<SalesState>((set, get) => ({
       date: dateStr,
       time: timeStr,
       status: 'completed',
+      createdBy: invoiceData.createdBy || authUser?.name || authUser?.email || 'Admin',
+      createdByRole: invoiceData.createdByRole || authUser?.role,
       createdAt: now.toISOString(),
       synced: false
     };
@@ -645,7 +659,11 @@ export const useSalesStore = create<SalesState>((set, get) => ({
             }
           }
 
-          const res = await client.from('invoices').upsert(invoiceRow, { onConflict: 'id' });
+          let res = await client.from('invoices').upsert(invoiceRow, { onConflict: 'id' });
+          if (res.error && (res.error.message?.includes('created_by') || res.error.code === 'PGRST204')) {
+            const { created_by: _cb, created_by_role: _cbr, ...fallbackInvoiceRow } = invoiceRow as any;
+            res = await client.from('invoices').upsert(fallbackInvoiceRow, { onConflict: 'id' });
+          }
           if (!res.error) {
             if (itemRows.length > 0) {
               let { error: itemErr } = await client.from('invoice_items').upsert(itemRows, { onConflict: 'id' });
@@ -854,7 +872,11 @@ export const useSalesStore = create<SalesState>((set, get) => ({
         try {
           await ensureProductsExistInSupabase(client, creditNote.items);
           const { invoiceRow, itemRows } = mapLocalInvoiceToRemote(creditNote);
-          const res = await client.from('invoices').upsert(invoiceRow, { onConflict: 'id' });
+          let res = await client.from('invoices').upsert(invoiceRow, { onConflict: 'id' });
+          if (res.error && (res.error.message?.includes('created_by') || res.error.code === 'PGRST204')) {
+            const { created_by: _cb, created_by_role: _cbr, ...fallbackInvoiceRow } = invoiceRow as any;
+            res = await client.from('invoices').upsert(fallbackInvoiceRow, { onConflict: 'id' });
+          }
           if (!res.error) {
             if (itemRows.length > 0) {
               await client.from('invoice_items').upsert(itemRows, { onConflict: 'id' });

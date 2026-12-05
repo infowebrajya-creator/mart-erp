@@ -102,7 +102,8 @@ export const SalesSection: React.FC<SalesSectionProps> = ({ onToast, onNavigateT
         const matchCust = inv.customerName.toLowerCase().includes(q);
         const matchMobile = inv.customerMobile?.includes(q);
         const matchNotes = inv.notes?.toLowerCase().includes(q);
-        if (!matchNum && !matchCust && !matchMobile && !matchNotes) return false;
+        const matchBilledBy = inv.createdBy?.toLowerCase().includes(q);
+        if (!matchNum && !matchCust && !matchMobile && !matchNotes && !matchBilledBy) return false;
       }
 
       // Payment Filter
@@ -347,7 +348,7 @@ export const SalesSection: React.FC<SalesSectionProps> = ({ onToast, onNavigateT
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Search Invoice #, Customer or Remark..."
+                placeholder="Search Invoice #, Customer, User or Remark..."
                 className="w-full pl-9 pr-3 py-1.5 bg-white border border-[#D8E1EC] rounded-lg text-xs font-mono text-[#172B4D] focus:outline-none focus:border-[#2563EB] shadow-xs"
               />
             </div>
@@ -498,6 +499,11 @@ export const SalesSection: React.FC<SalesSectionProps> = ({ onToast, onNavigateT
                     </div>
                     <div className="text-[11px] text-[#64748B] font-mono mt-0.5">
                       {formatDate(inv.date)} • {inv.time || ''}
+                      {inv.createdBy && (
+                        <span className="ml-1.5 text-[#172B4D] font-sans font-semibold">
+                          • By {inv.createdBy}
+                        </span>
+                      )}
                     </div>
                   </div>
 
@@ -614,6 +620,7 @@ export const SalesSection: React.FC<SalesSectionProps> = ({ onToast, onNavigateT
                 <th className="py-2.5 px-3">Bill Type</th>
                 <th className="py-2.5 px-3">Date & Time</th>
                 <th className="py-2.5 px-3">Customer Details</th>
+                <th className="py-2.5 px-3">Billed By</th>
                 <th className="py-2.5 px-3">Remark</th>
                 <th className="py-2.5 px-3 text-center">Payment Mode</th>
                 <th className="py-2.5 px-3 text-right">Items</th>
@@ -625,7 +632,7 @@ export const SalesSection: React.FC<SalesSectionProps> = ({ onToast, onNavigateT
             <tbody className="divide-y divide-[#F1F5F9]">
               {filteredInvoices.length === 0 ? (
                 <tr>
-                  <td colSpan={10} className="py-16 text-center text-[#64748B]">
+                  <td colSpan={11} className="py-16 text-center text-[#64748B]">
                     <Receipt className="w-10 h-10 mx-auto mb-2 text-[#94A3B8]" />
                     <div className="font-bold text-[#172B4D]">No invoices found matching current criteria</div>
                   </td>
@@ -655,6 +662,20 @@ export const SalesSection: React.FC<SalesSectionProps> = ({ onToast, onNavigateT
                     <td className="p-3 font-semibold text-[#172B4D]">
                       <div>{inv.customerName || 'Cash Customer'}</div>
                       {inv.customerMobile && <div className="text-[11px] text-[#64748B] font-mono font-normal">{inv.customerMobile}</div>}
+                    </td>
+                    <td className="p-3">
+                      {inv.createdBy ? (
+                        <div>
+                          <div className="font-bold text-[#172B4D]">{inv.createdBy}</div>
+                          {inv.createdByRole && (
+                            <span className="inline-block mt-0.5 text-[10px] px-1.5 py-0.2 rounded font-bold uppercase bg-slate-100 text-[#475569] border border-[#CBD5E1]">
+                              {inv.createdByRole}
+                            </span>
+                          )}
+                        </div>
+                      ) : (
+                        <span className="text-[#94A3B8] font-mono text-xs">—</span>
+                      )}
                     </td>
                     <td className="p-3">
                       {inv.notes ? (
@@ -821,6 +842,7 @@ export const SalesSection: React.FC<SalesSectionProps> = ({ onToast, onNavigateT
                    selectedInvoice.invoiceType === 'quotation' ? 'Quotation / Estimate' : 'Simple Bill'}
                 </strong></div>
                 <div>Payment Mode: <strong className="text-[#15803D] uppercase">{selectedInvoice.paymentMode}</strong></div>
+                <div>Billed By: <strong className="text-[#172B4D]">{selectedInvoice.createdBy || '—'}</strong>{selectedInvoice.createdByRole ? ` (${selectedInvoice.createdByRole.toUpperCase()})` : ''}</div>
                 {selectedInvoice.transactionRef && <div>Transaction Ref / UTR: <span className="text-[#B45309]">{selectedInvoice.transactionRef}</span></div>}
               </div>
 
