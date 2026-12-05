@@ -905,7 +905,9 @@ export function App() {
                   </span>
                 )}
               </div>
-              <span className="mt-0.5 leading-none">{item.label}</span>
+              <span className="mt-0.5 leading-none truncate max-w-full">
+                {item.id === 'promotions' ? 'Offers' : item.label}
+              </span>
             </button>
           );
         })}

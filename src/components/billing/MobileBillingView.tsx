@@ -7,6 +7,7 @@ import {
 } from 'lucide-react';
 import { useBillingStore } from '../../store/useBillingStore';
 import { useSettingsStore } from '../../store/useSettingsStore';
+import { usePromotionStore } from '../../store/usePromotionStore';
 import { useProductStore, STATIONERY_CATEGORIES } from '../../store/useProductStore';
 import { useCustomerStore } from '../../store/useCustomerStore';
 import { formatCurrency } from '../../utils/formatters';
@@ -51,6 +52,7 @@ export const MobileBillingView: React.FC<MobileBillingViewProps> = ({
     items, notes, isInterstate, billDiscountAmount, billDiscountPct,
     setCustomerInfo, setInvoiceType, setIsInterstate, setNotes,
     setBillDiscountAmount, setBillDiscountPct,
+    promoCode, promoBanners, promoNudges, setPromoCode,
     addItemByProduct, updateItemQty, updateItemFreeQty, updateItemRate, updateItemRemark,
     updateItemSchemeDiscount, removeItem, clearBill, saveCurrentAsDraft
   } = useBillingStore();
@@ -58,6 +60,7 @@ export const MobileBillingView: React.FC<MobileBillingViewProps> = ({
   const { products, updateProduct } = useProductStore();
   const { customers, loadCustomers, findOrCreateCustomer } = useCustomerStore();
   const { billingSettings } = useSettingsStore();
+  const { promotions } = usePromotionStore();
 
   useEffect(() => {
     if (customers.length === 0) {
@@ -769,6 +772,37 @@ export const MobileBillingView: React.FC<MobileBillingViewProps> = ({
           </div>
         ) : (
         <div className="space-y-2.5">
+          {(promoBanners.length > 0 || promoNudges.length > 0 || promotions.some((p) => p.code)) && (
+            <div className="p-2.5 bg-gradient-to-r from-[#ECFDF5] via-[#F0FDF4] to-[#FEFCE8] border border-[#BBF7D0] rounded-xl space-y-1.5 text-xs">
+              <div className="flex flex-wrap items-center gap-1.5">
+                {promoBanners.map((msg, idx) => (
+                  <span
+                    key={`mpb-${idx}`}
+                    className="inline-flex items-center px-2 py-0.5 rounded-full bg-[#15803D] text-white font-extrabold text-[10px]"
+                  >
+                    {msg}
+                  </span>
+                ))}
+                {promoNudges.map((nudge, idx) => (
+                  <span
+                    key={`mpn-${idx}`}
+                    className="inline-flex items-center px-2 py-0.5 rounded-full bg-[#FEF3C7] text-[#92400E] border border-[#FDE68A] font-extrabold text-[10px]"
+                  >
+                    {nudge}
+                  </span>
+                ))}
+              </div>
+              {promotions.some((p) => p.code) && (
+                <input
+                  type="text"
+                  value={promoCode}
+                  onChange={(e) => setPromoCode(e.target.value.toUpperCase())}
+                  placeholder="Enter Promo Code..."
+                  className="w-full h-7 px-2.5 bg-white border border-[#CBD5E1] rounded-lg text-[11px] font-mono uppercase focus:border-[#15803D] focus:outline-none"
+                />
+              )}
+            </div>
+          )}
           {items.map((item, index) => {
             const isEditing = editingItemId === item.id;
             return (
@@ -787,6 +821,11 @@ export const MobileBillingView: React.FC<MobileBillingViewProps> = ({
                       {item.pack && <span>{item.pack}</span>}
                       {item.hsnCode && <span>HSN: {item.hsnCode}</span>}
                       {item.unit && <span>({item.unit})</span>}
+                      {item.promoBadge && (
+                        <span className="bg-[#DCFCE7] text-[#15803D] border border-[#BBF7D0] px-1.5 py-0.2 rounded font-extrabold">
+                          {item.promoBadge}
+                        </span>
+                      )}
                       {item.freeQty > 0 && (
                         <span className="bg-[#FEF3C7] text-[#B45309] px-1.5 py-0.2 rounded font-bold">
                           +{item.freeQty} Free
