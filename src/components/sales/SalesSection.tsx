@@ -7,6 +7,7 @@ import { useSalesStore } from '../../store/useSalesStore';
 import { useProductStore } from '../../store/useProductStore';
 import { useSettingsStore } from '../../store/useSettingsStore';
 import { useBillingStore } from '../../store/useBillingStore';
+import { useAuthStore } from '../../store/useAuthStore';
 import { Modal } from '../common/Modal';
 import { Badge } from '../common/Badge';
 import { Invoice, PaymentMode, InvoiceType, InvoiceStatus } from '../../types';
@@ -29,6 +30,11 @@ interface SalesSectionProps {
 
 export const SalesSection: React.FC<SalesSectionProps> = ({ onToast, onNavigateToBilling }) => {
   const { loadInvoiceIntoActiveBill } = useBillingStore();
+  const currentUser = useAuthStore((s) => s.user);
+  const canViewProfit =
+    currentUser?.role === 'admin' ||
+    currentUser?.role === 'manager' ||
+    Boolean(currentUser?.permissions?.canExportData);
   const { 
     invoices, isLoading, searchQuery, paymentFilter, dateRange, 
     setSearchQuery, setPaymentFilter, setDateRange, loadInvoices, cancelInvoice,
@@ -188,6 +194,17 @@ export const SalesSection: React.FC<SalesSectionProps> = ({ onToast, onNavigateT
     const quotationCount = quotationInvoices.length;
     const quotationAmt = quotationInvoices.reduce((sum, i) => sum + i.netPayable, 0);
 
+    const costMap = new Map(products.map((p) => [p.id, Number(p.purchaseRate || 0)]));
+    let totalCost = 0;
+    for (const inv of todayCompleted) {
+      for (const it of inv.items || []) {
+        const unitCost = costMap.get(it.productId) || 0;
+        totalCost += (Number(it.qty || 0) + Number(it.freeQty || 0)) * unitCost;
+      }
+    }
+    const grossProfit = todayCompletedSalesAmt - totalCost;
+    const grossMarginPct = todayCompletedSalesAmt > 0 ? (grossProfit / todayCompletedSalesAmt) * 100 : 0;
+
     return {
       todayCompleted,
       todayCompletedSalesAmt,
@@ -198,9 +215,12 @@ export const SalesSection: React.FC<SalesSectionProps> = ({ onToast, onNavigateT
       todayCancelledCount,
       todayCancelledAmt,
       quotationCount,
-      quotationAmt
+      quotationAmt,
+      totalCost,
+      grossProfit,
+      grossMarginPct
     };
-  }, [invoices, filteredInvoices, dateRange, todayStr]);
+  }, [invoices, filteredInvoices, dateRange, todayStr, products]);
 
   const {
     todayCompleted,
@@ -212,7 +232,9 @@ export const SalesSection: React.FC<SalesSectionProps> = ({ onToast, onNavigateT
     todayCancelledCount,
     todayCancelledAmt,
     quotationCount,
-    quotationAmt
+    quotationAmt,
+    grossProfit,
+    grossMarginPct
   } = stats;
 
   const handleConvertToBill = (inv: Invoice) => {
@@ -292,7 +314,7 @@ export const SalesSection: React.FC<SalesSectionProps> = ({ onToast, onNavigateT
   return (
     <div className="flex flex-col h-auto md:h-[calc(100vh-4.5rem)] gap-3 font-sans text-[#172B4D] pb-24 md:pb-0">
       {/* Top Reporting Dashboard Stats - Horizontal Scrollable on Mobile */}
-      <div className="flex sm:grid sm:grid-cols-3 lg:grid-cols-5 gap-2 sm:gap-3 shrink-0 font-sans overflow-x-auto touch-scroll pb-1 no-scrollbar">
+      <div className={`flex sm:grid sm:grid-cols-3 ${canViewProfit ? 'lg:grid-cols-6' : 'lg:grid-cols-5'} gap-2 sm:gap-3 shrink-0 font-sans overflow-x-auto touch-scroll pb-1 no-scrollbar`}>
         <div className="min-w-[150px] flex-1 p-3 bg-white border border-[#D8E1EC] rounded-xl shadow-xs shrink-0 flex flex-col justify-between">
           <div className="text-[10px] uppercase text-[#64748B] font-bold">
             {dateRange === 'today' ? "Today's Sales" : dateRange === 'all' ? "Total Sales" : "Period Sales"}
@@ -302,6 +324,23 @@ export const SalesSection: React.FC<SalesSectionProps> = ({ onToast, onNavigateT
           </div>
           <div className="text-[10px] text-[#64748B] mt-0.5">{todayCompletedCount} bill(s)</div>
         </div>
+
+        {canViewProfit && (
+          <div className="min-w-[150px] flex-1 p-3 bg-white border border-[#BBF7D0] bg-[#ECFDF5]/40 rounded-xl shadow-xs shrink-0 flex flex-col justify-between">
+            <div className="text-[10px] uppercase text-[#0F766E] font-bold">Gross Profit</div>
+            <div
+              className={`text-lg sm:text-xl font-black font-mono mt-0.5 sm:mt-1 truncate ${
+                grossProfit >= 0 ? 'text-[#0F766E]' : 'text-[#DC2626]'
+              }`}
+              title={formatCurrency(grossProfit, true)}
+            >
+              {formatCurrency(grossProfit, false)}
+            </div>
+            <div className="text-[10px] text-[#0F766E] font-bold mt-0.5">
+              Margin: {grossMarginPct.toFixed(1)}%
+            </div>
+          </div>
+        )}
 
         <div className="min-w-[140px] flex-1 p-3 bg-white border border-[#D8E1EC] rounded-xl shadow-xs shrink-0 flex flex-col justify-between">
           <div className="text-[10px] uppercase text-[#64748B] font-bold">Cash In Hand</div>
@@ -1043,6 +1082,48 @@ export const SalesSection: React.FC<SalesSectionProps> = ({ onToast, onNavigateT
                 <div className="text-[11px] text-[#475569] mt-0.5">Generate multi-sheet workbook, rate-wise GST matrix, customer/supplier ledgers, and share on WhatsApp.</div>
               </div>
               <Share2 className="w-4 h-4 text-[#2563EB] shrink-0 ml-2" />
+            </button>
+
+            <button
+              onClick={() => {
+                const costMap = new Map(products.map((p) => [p.id, Number(p.purchaseRate || 0)]));
+                const headers = ['Date', 'Invoice #', 'Customer', 'Sales Revenue', 'Purchase Cost', 'Gross Profit', 'Margin %'];
+                const csvRows = todayCompleted.map((inv) => {
+                  const cost = (inv.items || []).reduce(
+                    (s, it) => s + (Number(it.qty || 0) + Number(it.freeQty || 0)) * (costMap.get(it.productId) || 0),
+                    0
+                  );
+                  const profit = inv.netPayable - cost;
+                  const margin = inv.netPayable > 0 ? (profit / inv.netPayable) * 100 : 0;
+                  return [
+                    inv.date,
+                    inv.invoiceNumber,
+                    `"${(inv.customerName || 'Cash Customer').replace(/"/g, '""')}"`,
+                    inv.netPayable.toFixed(2),
+                    cost.toFixed(2),
+                    profit.toFixed(2),
+                    margin.toFixed(1),
+                  ];
+                });
+                const csv = [headers.join(','), ...csvRows.map((r) => r.join(','))].join('\n');
+                const blob = new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8;' });
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = `gross-profit-report-${new Date().toISOString().slice(0, 10)}.csv`;
+                document.body.appendChild(a);
+                a.click();
+                document.body.removeChild(a);
+                URL.revokeObjectURL(url);
+                onToast('success', 'Gross Profit Exported', `Exported ${todayCompleted.length} bills.`);
+              }}
+              className="p-3 bg-white hover:bg-[#ECFDF5] border border-[#BBF7D0] rounded-xl text-left flex items-center justify-between text-xs transition-colors cursor-pointer shadow-xs"
+            >
+              <div>
+                <div className="font-bold text-[#0F766E]">Gross Profit & Margin Report CSV</div>
+                <div className="text-[11px] text-[#64748B] mt-0.5">Bill-wise Sales Revenue, Purchase Cost, Gross Profit, and Margin %.</div>
+              </div>
+              <Download className="w-4 h-4 text-[#0F766E] shrink-0 ml-2" />
             </button>
 
             <button

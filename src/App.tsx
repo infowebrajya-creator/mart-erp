@@ -3,7 +3,7 @@ import {
   ShoppingBag, ShoppingCart, Package, Boxes, Users, Receipt, Settings, Store, 
   Headphones, LogOut, FileSpreadsheet, Download, Smartphone, Monitor,
   ShieldCheck, X, Calculator, LayoutGrid, ChevronDown, Maximize2, Minimize2,
-  Sparkles, Lock, Wrench, Tag
+  Sparkles, Lock, Wrench, Tag, BarChart3
 } from 'lucide-react';
 import { BillingSection } from './components/billing/BillingSection';
 import { ToastContainer, ToastMessage } from './components/common/Toast';
@@ -44,6 +44,7 @@ const CashSessionFlowModal = lazy(() => import('./components/cashRegister/CashSe
 import { useCashSessionStore } from './store/useCashSessionStore';
 const AICopilotModal = lazy(() => import('./components/common/AICopilotModal').then(m => ({ default: m.AICopilotModal })));
 const MultiDeviceSyncModal = lazy(() => import('./components/common/MultiDeviceSyncModal').then(m => ({ default: m.MultiDeviceSyncModal })));
+const EssentialReportsModal = lazy(() => import('./components/common/EssentialReportsModal').then(m => ({ default: m.EssentialReportsModal })));
 
 export type MainSection = 'billing' | 'products' | 'inventory' | 'customers' | 'sales' | 'promotions' | 'settings';
 
@@ -154,6 +155,7 @@ export function App() {
   }, [activeSection, unlockedSection]);
 
   const [isCashRegisterOpen, setIsCashRegisterOpen] = useState(false);
+  const [isEssentialReportsOpen, setIsEssentialReportsOpen] = useState(false);
   const [isSyncModalOpen, setIsSyncModalOpen] = useState(false);
 
   // Fullscreen state with bi-directional event synchronization
@@ -548,7 +550,7 @@ export function App() {
                     Quick Tools & Services
                   </span>
                   <span className="text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200/60">
-                    5 Tools
+                    6 Tools
                   </span>
                 </div>
 
@@ -627,6 +629,34 @@ export function App() {
                       </div>
                     </div>
                   )}
+
+                  {/* Reports Quick Hub */}
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => {
+                      setIsEssentialReportsOpen(true);
+                      setIsToolsMenuOpen(false);
+                    }}
+                    className="w-full flex items-center gap-3 p-2 rounded-lg text-left hover:bg-blue-50 border border-transparent hover:border-blue-200 transition-all group cursor-pointer"
+                  >
+                    <div className="w-9 h-9 rounded-lg bg-blue-100 text-blue-700 border border-blue-200 flex items-center justify-center shrink-0 group-hover:bg-blue-700 group-hover:text-white transition-colors">
+                      <BarChart3 className="w-4 h-4" />
+                    </div>
+                    <div className="flex-1 min-w-0">
+                      <div className="flex items-center justify-between gap-1">
+                        <span className="font-bold text-xs text-slate-800 group-hover:text-blue-950">
+                          Reports
+                        </span>
+                        <span className="text-[10px] font-extrabold uppercase px-1.5 py-0.5 rounded bg-blue-100 text-blue-800">
+                          5 Essential
+                        </span>
+                      </div>
+                      <p className="text-[11px] text-slate-500 truncate mt-0.5">
+                        Sales, Gross Profit, Low Stock, Khata & GST
+                      </p>
+                    </div>
+                  </button>
 
                   {/* 2. CA Reports */}
                   <button
@@ -917,6 +947,17 @@ export function App() {
             isOpen={isCashRegisterOpen}
             onClose={() => setIsCashRegisterOpen(false)}
             shopProfile={shopProfile}
+            onToast={addToast}
+          />
+        )}
+
+        {isEssentialReportsOpen && (
+          <EssentialReportsModal
+            isOpen={isEssentialReportsOpen}
+            onClose={() => setIsEssentialReportsOpen(false)}
+            onNavigate={(sec) => navigateToSection(sec)}
+            onOpenCaReports={() => setIsShareReportsOpen(true)}
+            onOpenCashRegister={() => setIsCashRegisterOpen(true)}
             onToast={addToast}
           />
         )}

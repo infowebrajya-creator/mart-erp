@@ -7,8 +7,11 @@ import {
 } from 'lucide-react';
 import { useCustomerStore } from '../../store/useCustomerStore';
 import { useSalesStore } from '../../store/useSalesStore';
+import { usePurchaseStore } from '../../store/usePurchaseStore';
 import { useSettingsStore } from '../../store/useSettingsStore';
-import { Customer } from '../../types';
+import { db } from '../../lib/db';
+import { getSupabaseClient } from '../../lib/supabase';
+import { Customer, Supplier } from '../../types';
 import { formatCurrency, formatDate } from '../../utils/formatters';
 
 interface CustomersSectionProps {
@@ -18,8 +21,11 @@ interface CustomersSectionProps {
 export const CustomersSection: React.FC<CustomersSectionProps> = ({ onToast }) => {
   const { customers, loadCustomers, addCustomer, updateCustomer, deleteCustomer, recordCustomerPayment } = useCustomerStore();
   const { invoices, loadInvoices } = useSalesStore();
+  const { suppliers, loadSuppliers } = usePurchaseStore();
   const shopProfile = useSettingsStore((state) => state.shopProfile);
 
+  const [ledgerTab, setLedgerTab] = useState<'customers' | 'suppliers'>('customers');
+  const [supplierSearch, setSupplierSearch] = useState('');
   const [searchQuery, setSearchQuery] = useState('');
   const [filterMode, setFilterMode] = useState<'all' | 'due'>('all');
   const [selectedCustomerId, setSelectedCustomerId] = useState<string | null>(null);
@@ -335,6 +341,160 @@ export const CustomersSection: React.FC<CustomersSectionProps> = ({ onToast }) =
 
   return (
     <div className="flex flex-col min-h-[calc(100vh-4rem)] gap-3 font-sans text-[#172B4D] pb-16 md:pb-2">
+      {/* Ledger Switcher: Customer Khata | Supplier Payables */}
+      <div className="flex items-center justify-between flex-wrap gap-2">
+        <div className="inline-flex bg-white border border-[#D8E1EC] rounded-xl p-1 gap-1 shadow-2xs">
+          <button
+            type="button"
+            onClick={() => setLedgerTab('customers')}
+            className={`px-3.5 py-1.5 rounded-lg text-xs font-extrabold cursor-pointer transition-colors ${
+              ledgerTab === 'customers' ? 'bg-[#10213F] text-white' : 'text-[#475569] hover:bg-slate-100'
+            }`}
+          >
+            Customer Khata (Receivables)
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setLedgerTab('suppliers');
+              void loadSuppliers();
+            }}
+            className={`px-3.5 py-1.5 rounded-lg text-xs font-extrabold cursor-pointer transition-colors ${
+              ledgerTab === 'suppliers' ? 'bg-[#10213F] text-white' : 'text-[#475569] hover:bg-slate-100'
+            }`}
+          >
+            Supplier Payables ({suppliers.filter((s) => (s.balancePayable || 0) > 0).length})
+          </button>
+        </div>
+      </div>
+
+      {ledgerTab === 'suppliers' ? (
+        <div className="space-y-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div className="p-4 bg-white border border-[#D8E1EC] rounded-xl shadow-xs">
+              <div className="text-xs font-bold text-[#64748B] uppercase">Total Suppliers</div>
+              <div className="text-2xl font-black font-mono text-[#172B4D] mt-1">{suppliers.length}</div>
+            </div>
+            <div className="p-4 bg-white border border-[#FCA5A5] bg-[#FEF2F2]/40 rounded-xl shadow-xs">
+              <div className="text-xs font-bold text-[#B91C1C] uppercase">Total Supplier Payables</div>
+              <div className="text-2xl font-black font-mono text-[#DC2626] mt-1">
+                {formatCurrency(suppliers.reduce((s, sup) => s + Number(sup.balancePayable || 0), 0))}
+              </div>
+            </div>
+          </div>
+
+          <div className="bg-white border border-[#D8E1EC] rounded-xl p-3 flex flex-wrap items-center justify-between gap-2">
+            <div className="relative flex-1 min-w-[200px] max-w-sm">
+              <Search className="w-3.5 h-3.5 text-[#64748B] absolute left-2.5 top-1/2 -translate-y-1/2" />
+              <input
+                type="text"
+                value={supplierSearch}
+                onChange={(e) => setSupplierSearch(e.target.value)}
+                placeholder="Search supplier name, mobile, GSTIN..."
+                className="w-full h-9 pl-8 pr-3 bg-[#F8FAFC] border border-[#CBD5E1] rounded-lg text-xs"
+              />
+            </div>
+            <button
+              type="button"
+              onClick={() => {
+                const headers = ['Supplier Name', 'Mobile', 'GSTIN', 'Balance Payable'];
+                const rows = suppliers.map((s) => [
+                  `"${(s.name || '').replace(/"/g, '""')}"`,
+                  `"${s.mobile || ''}"`,
+                  `"${s.gstin || ''}"`,
+                  Number(s.balancePayable || 0).toFixed(2),
+                ]);
+                const csv = [headers.join(','), ...rows.map((r) => r.join(','))].join('\n');
+                const blob = new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8;' });
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = `supplier-payables-${new Date().toISOString().slice(0, 10)}.csv`;
+                document.body.appendChild(a);
+                a.click();
+                document.body.removeChild(a);
+                URL.revokeObjectURL(url);
+                onToast('success', 'CSV Exported', `Exported ${suppliers.length} supplier(s).`);
+              }}
+              className="h-9 px-3.5 rounded-lg bg-[#0F766E] hover:bg-[#0D6960] text-white text-xs font-extrabold flex items-center gap-1.5 cursor-pointer"
+            >
+              <Download className="w-3.5 h-3.5" /> Download CSV
+            </button>
+          </div>
+
+          <div className="bg-white border border-[#D8E1EC] rounded-xl overflow-x-auto shadow-xs">
+            <table className="w-full text-left border-collapse text-xs">
+              <thead className="bg-[#F8FAFC] text-[#475569] uppercase text-[10px] font-extrabold border-b border-[#E2E8F0]">
+                <tr>
+                  <th className="py-2.5 px-3">Supplier Name</th>
+                  <th className="py-2.5 px-3">Mobile</th>
+                  <th className="py-2.5 px-3">GSTIN</th>
+                  <th className="py-2.5 px-3 text-right">Balance Payable</th>
+                  <th className="py-2.5 px-3 text-center">Action</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[#F1F5F9]">
+                {suppliers
+                  .filter((s) => {
+                    const q = supplierSearch.trim().toLowerCase();
+                    if (!q) return true;
+                    return (
+                      s.name.toLowerCase().includes(q) ||
+                      (s.mobile || '').toLowerCase().includes(q) ||
+                      (s.gstin || '').toLowerCase().includes(q)
+                    );
+                  })
+                  .map((sup: Supplier) => (
+                    <tr key={sup.id} className="hover:bg-[#F8FAFC]">
+                      <td className="py-2.5 px-3 font-bold text-[#172B4D]">{sup.name}</td>
+                      <td className="py-2.5 px-3 font-mono text-[#64748B]">{sup.mobile || '—'}</td>
+                      <td className="py-2.5 px-3 font-mono text-[#64748B]">{sup.gstin || '—'}</td>
+                      <td className="py-2.5 px-3 text-right font-mono font-extrabold text-[#DC2626]">
+                        {formatCurrency(sup.balancePayable || 0)}
+                      </td>
+                      <td className="py-2.5 px-3 text-center">
+                        {(sup.balancePayable || 0) > 0 ? (
+                          <button
+                            type="button"
+                            onClick={async () => {
+                              const raw = window.prompt(`Enter payment amount for ${sup.name} (Due: ₹${sup.balancePayable}):`, String(sup.balancePayable));
+                              if (!raw) return;
+                              const amt = parseFloat(raw);
+                              if (!Number.isFinite(amt) || amt <= 0) return;
+                              const nextBal = Math.max(0, Number(((sup.balancePayable || 0) - amt).toFixed(2)));
+                              await db.suppliers.update(sup.id, { balancePayable: nextBal });
+                              const client = getSupabaseClient();
+                              if (client) {
+                                void Promise.resolve(
+                                  client.from('suppliers').update({ balance_payable: nextBal }).eq('id', sup.id)
+                                ).catch(() => {});
+                              }
+                              await loadSuppliers();
+                              onToast('success', 'Payment Recorded', `Updated ${sup.name} balance to ₹${nextBal.toFixed(2)}.`);
+                            }}
+                            className="px-2.5 py-1 rounded bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-[11px] font-bold cursor-pointer"
+                          >
+                            Record Payment
+                          </button>
+                        ) : (
+                          <span className="text-[11px] text-[#15803D] font-bold">Settled</span>
+                        )}
+                      </td>
+                    </tr>
+                  ))}
+                {suppliers.length === 0 && (
+                  <tr>
+                    <td colSpan={5} className="py-10 text-center text-[#64748B]">
+                      No suppliers recorded yet. Suppliers are added automatically from Purchase Bill Scanner.
+                    </td>
+                  </tr>
+                )}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      ) : (
+      <>
       {/* 1. TOP METRICS ROW */}
       <div className="grid grid-cols-2 lg:grid-cols-3 gap-2 sm:gap-3 shrink-0">
         <div className="p-3 sm:p-4 bg-white border border-[#D8E1EC] rounded-xl shadow-xs">
@@ -1267,6 +1427,8 @@ export const CustomersSection: React.FC<CustomersSectionProps> = ({ onToast }) =
             </form>
           </div>
         </div>
+      )}
+      </>
       )}
     </div>
   );
