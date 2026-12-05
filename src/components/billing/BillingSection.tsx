@@ -1917,11 +1917,6 @@ export const BillingSection: React.FC<BillingSectionProps> = ({ onToast, onOpenA
                                 ) : (
                                   <span className="text-[#64748B]">Quick Item</span>
                                 )}
-                                {item.serialNumber && (
-                                  <span className="bg-blue-50 text-blue-700 font-extrabold text-[10px] px-1.5 py-0.5 rounded border border-blue-200 shadow-2xs">
-                                    SN: {item.serialNumber}
-                                  </span>
-                                )}
                               </div>
                             );
                           })()}

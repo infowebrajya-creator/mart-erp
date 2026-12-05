@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import { persist, createJSONStorage, StateStorage } from 'zustand/middleware';
 import { getSupabaseClient } from '../lib/supabase';
+import { db } from '../lib/db';
 import { hashPassword, constantTimeEqual, sanitizeText } from '../utils/sanitize';
 import { ROLE_PERMISSION_PRESETS } from './useStaffStore';
 import type { RolePermissions, UserRole } from '../types';
@@ -24,8 +25,84 @@ interface AuthState {
 const MAX_LOGIN_ATTEMPTS = 5;
 const LOCKOUT_MS = 60_000;
 const RL_STORAGE_KEY = 'webrajya_login_rl';
-const DEFAULT_ADMIN_HASH = '92820e8a71288b5dcfea1cfdde1beedcda95ed3ceaf15fb8aa69bc0aa1c44565';
-const DEFAULT_ADMIN_PIN_HASH = '73b14ef640f687e17cd1a5b8006cc851d1fd87c7b88082aa8353ee046bf0a559';
+const DEVICE_ACTIVE_USER_KEY = 'webrajya_device_active_user';
+const REMEMBER_DEVICE_KEY = 'webrajya_remember_device';
+// SHA-256('webrajya_pos_v1:7410852')
+const DEFAULT_ADMIN_HASH = '0c97ca9ae7626bacd5c02bf1b64715c1f8f5018828fc3ff7c2186cc4a3848283';
+
+export interface DeviceActiveUserLock {
+  userId: string;
+  name: string;
+  email: string;
+  loggedInAt: string;
+  heartbeatAt: string;
+  persistent: boolean;
+}
+
+export function getDeviceActiveUser(): DeviceActiveUserLock | null {
+  if (typeof window === 'undefined') return null;
+  try {
+    const raw = localStorage.getItem(DEVICE_ACTIVE_USER_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as DeviceActiveUserLock;
+    if (!parsed?.userId) return null;
+    // Expire non-persistent (session-only) locks if no tab has heartbeated in 2 minutes
+    if (!parsed.persistent && parsed.heartbeatAt) {
+      const ageMs = Date.now() - new Date(parsed.heartbeatAt).getTime();
+      if (ageMs > 2 * 60 * 1000) {
+        localStorage.removeItem(DEVICE_ACTIVE_USER_KEY);
+        return null;
+      }
+    }
+    return parsed;
+  } catch {
+    return null;
+  }
+}
+
+export function setDeviceActiveUser(user: User, persistent: boolean): void {
+  if (typeof window === 'undefined') return;
+  try {
+    const nowIso = new Date().toISOString();
+    const lock: DeviceActiveUserLock = {
+      userId: user.id,
+      name: user.name,
+      email: user.email,
+      loggedInAt: nowIso,
+      heartbeatAt: nowIso,
+      persistent
+    };
+    localStorage.setItem(DEVICE_ACTIVE_USER_KEY, JSON.stringify(lock));
+  } catch {}
+}
+
+export function touchDeviceActiveUserHeartbeat(): void {
+  if (typeof window === 'undefined') return;
+  try {
+    const raw = localStorage.getItem(DEVICE_ACTIVE_USER_KEY);
+    if (!raw) return;
+    const parsed = JSON.parse(raw) as DeviceActiveUserLock;
+    parsed.heartbeatAt = new Date().toISOString();
+    localStorage.setItem(DEVICE_ACTIVE_USER_KEY, JSON.stringify(parsed));
+  } catch {}
+}
+
+export function clearDeviceActiveUser(): void {
+  if (typeof window === 'undefined') return;
+  try {
+    localStorage.removeItem(DEVICE_ACTIVE_USER_KEY);
+  } catch {}
+}
+
+function isSameUserAsLock(lock: DeviceActiveUserLock, candidateInput: string, candidateId?: string): boolean {
+  if (candidateId && lock.userId === candidateId) return true;
+  const normalized = candidateInput.trim().toLowerCase();
+  if (!normalized) return false;
+  if (lock.name.trim().toLowerCase() === normalized) return true;
+  if (lock.email.trim().toLowerCase() === normalized) return true;
+  if (normalized === 'admin' && lock.userId === 'usr_admin_1') return true;
+  return false;
+}
 
 function getRateLimitState(): { count: number; lockedUntil: number } {
   if (typeof window === 'undefined') return { count: 0, lockedUntil: 0 };
@@ -77,16 +154,32 @@ export const isMobileAppVersion = (): boolean => {
 const authStorageAdapter: StateStorage = {
   getItem: (name: string): string | null => {
     if (typeof window === 'undefined') return null;
-    return sessionStorage.getItem(name);
+    try {
+      return localStorage.getItem(name) || sessionStorage.getItem(name);
+    } catch {
+      return sessionStorage.getItem(name);
+    }
   },
   setItem: (name: string, value: string): void => {
     if (typeof window === 'undefined') return;
-    sessionStorage.setItem(name, value);
+    try {
+      const remember = isMobileAppVersion() || localStorage.getItem(REMEMBER_DEVICE_KEY) === 'true';
+      if (remember) {
+        localStorage.setItem(name, value);
+        sessionStorage.removeItem(name);
+      } else {
+        sessionStorage.setItem(name, value);
+        localStorage.removeItem(name);
+      }
+    } catch {
+      sessionStorage.setItem(name, value);
+    }
   },
   removeItem: (name: string): void => {
     if (typeof window === 'undefined') return;
     try {
       sessionStorage.removeItem(name);
+      localStorage.removeItem(name);
     } catch (_) {}
   }
 };
@@ -97,9 +190,24 @@ export const useAuthStore = create<AuthState>()(
       isAuthenticated: false,
       user: null,
 
-      login: async (emailInput: string, passwordInput: string, _rememberDevice: boolean = true) => {
+      login: async (emailInput: string, passwordInput: string, rememberDevice: boolean = true) => {
         const email = sanitizeText(emailInput, 120).toLowerCase();
         const password = String(passwordInput ?? '').trim();
+        const shouldPersist = isMobileAppVersion() || Boolean(rememberDevice);
+        if (typeof window !== 'undefined') {
+          try {
+            localStorage.setItem(REMEMBER_DEVICE_KEY, shouldPersist ? 'true' : 'false');
+          } catch {}
+        }
+
+        // Single-user-per-device lock: block login if another user is already logged in on this PC/Mobile
+        const existingDeviceLock = getDeviceActiveUser();
+        if (existingDeviceLock && !isSameUserAsLock(existingDeviceLock, email)) {
+          return {
+            success: false,
+            message: `${existingDeviceLock.name} is already logged in on this device. Please log out first before another user can log in.`
+          };
+        }
 
         // Rate-limiting check (brute-force protection)
         const rl = getRateLimitState();
@@ -147,6 +255,13 @@ export const useAuthStore = create<AuthState>()(
                     ...(staffRow.permissions || {})
                   }
                 };
+                if (existingDeviceLock && !isSameUserAsLock(existingDeviceLock, email, staffUser.id)) {
+                  return {
+                    success: false,
+                    message: `${existingDeviceLock.name} is already logged in on this device. Please log out first before another user can log in.`
+                  };
+                }
+                setDeviceActiveUser(staffUser, shouldPersist);
                 set({ isAuthenticated: true, user: staffUser });
                 return { success: true };
               }
@@ -178,6 +293,13 @@ export const useAuthStore = create<AuthState>()(
                 role: appRole,
                 permissions: ROLE_PERMISSION_PRESETS[appRole]
               };
+              if (existingDeviceLock && !isSameUserAsLock(existingDeviceLock, email, user.id)) {
+                return {
+                  success: false,
+                  message: `${existingDeviceLock.name} is already logged in on this device. Please log out first before another user can log in.`
+                };
+              }
+              setDeviceActiveUser(user, shouldPersist);
               set({ isAuthenticated: true, user });
               return { success: true };
             }
@@ -197,7 +319,7 @@ export const useAuthStore = create<AuthState>()(
         ).toLowerCase().trim();
 
         const computedHash = await hashPassword(password);
-        let configuredAdminPinHash = '';
+        let configuredAdminPasswordHash = '';
         if (client && (email === expectedEmail || email === 'admin')) {
           try {
             const { data: settingsRow } = await client
@@ -205,17 +327,20 @@ export const useAuthStore = create<AuthState>()(
               .select('billing_settings')
               .limit(1)
               .maybeSingle();
-            configuredAdminPinHash = String(settingsRow?.billing_settings?.adminPinHash || '').toLowerCase().trim();
+            configuredAdminPasswordHash = String(settingsRow?.billing_settings?.adminPasswordHash || '').toLowerCase().trim();
+          } catch {}
+        }
+        if (!configuredAdminPasswordHash && (email === expectedEmail || email === 'admin')) {
+          try {
+            const localRec = await db.keyValueSettings.get('billingSettings');
+            configuredAdminPasswordHash = String(localRec?.value?.adminPasswordHash || '').toLowerCase().trim();
           } catch {}
         }
 
-        const isAdminPinValid =
-          constantTimeEqual(computedHash, expectedHash) ||
-          (configuredAdminPinHash
-            ? constantTimeEqual(computedHash, configuredAdminPinHash)
-            : constantTimeEqual(computedHash, DEFAULT_ADMIN_PIN_HASH));
+        const activeAdminHash = configuredAdminPasswordHash || expectedHash;
+        const isAdminPasswordValid = constantTimeEqual(computedHash, activeAdminHash);
 
-        if ((email === expectedEmail || email === 'admin') && isAdminPinValid) {
+        if ((email === expectedEmail || email === 'admin') && isAdminPasswordValid) {
           setRateLimitState({ count: 0, lockedUntil: 0 });
           const user: User = {
             id: 'usr_admin_1',
@@ -224,6 +349,13 @@ export const useAuthStore = create<AuthState>()(
             role: 'admin',
             permissions: ROLE_PERMISSION_PRESETS.admin
           };
+          if (existingDeviceLock && !isSameUserAsLock(existingDeviceLock, email, user.id)) {
+            return {
+              success: false,
+              message: `${existingDeviceLock.name} is already logged in on this device. Please log out first before another user can log in.`
+            };
+          }
+          setDeviceActiveUser(user, shouldPersist);
           set({ isAuthenticated: true, user });
           return { success: true };
         }
@@ -245,9 +377,11 @@ export const useAuthStore = create<AuthState>()(
 
       logout: () => {
         getSupabaseClient()?.auth.signOut().catch(() => {});
+        clearDeviceActiveUser();
         if (typeof window !== 'undefined') {
           try {
             sessionStorage.removeItem('webrajya_auth_session');
+            localStorage.removeItem('webrajya_auth_session');
           } catch (_) {}
         }
         set({ isAuthenticated: false, user: null });

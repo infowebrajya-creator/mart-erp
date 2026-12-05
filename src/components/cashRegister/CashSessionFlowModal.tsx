@@ -54,15 +54,17 @@ export const CashSessionFlowModal: React.FC = () => {
     startNewSession,
     closeClosingModal,
     submitAndCloseSession,
-    hydrateFromIndexedDB,
+    syncSessionForUser,
     touchHeartbeat,
   } = useCashSessionStore();
 
   useEffect(() => {
-    if (isAuthenticated) {
-      void hydrateFromIndexedDB();
+    if (isAuthenticated && user) {
+      void syncSessionForUser(user);
+    } else {
+      void syncSessionForUser(null);
     }
-  }, [isAuthenticated, hydrateFromIndexedDB]);
+  }, [isAuthenticated, user, syncSessionForUser]);
 
   useEffect(() => {
     if (!isAuthenticated || !activeSession || !sessionConfirmedForLogin) return;
@@ -519,7 +521,7 @@ export const CashSessionFlowModal: React.FC = () => {
         <form
           onSubmit={(e) => {
             e.preventDefault();
-            startNewSession(username, openDenoms);
+            startNewSession(username, openDenoms, '1', user?.id);
           }}
           className="p-5 space-y-3"
         >

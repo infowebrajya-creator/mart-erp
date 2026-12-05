@@ -2,7 +2,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import { 
   Boxes, AlertTriangle, TrendingUp, IndianRupee, 
   RefreshCw, PackageCheck, Camera, FileText, SlidersHorizontal, Trash2, ShieldCheck, Barcode,
-  Zap, Search, Plus, Minus, ChevronDown
+  Zap, Search, Plus, Minus, ChevronDown, History
 } from 'lucide-react';
 import { useProductStore } from '../../store/useProductStore';
 import { useSalesStore } from '../../store/useSalesStore';
@@ -20,6 +20,7 @@ import { StockAdjustmentModal } from './StockAdjustmentModal';
 import { StockTakeModal } from './StockTakeModal';
 import { ProductBarcodeModal } from './ProductBarcodeModal';
 import { QuickRestockModal } from './QuickRestockModal';
+import { InventoryChangeLogModal } from './InventoryChangeLogModal';
 import { useSettingsStore } from '../../store/useSettingsStore';
 
 interface InventorySectionProps {
@@ -41,6 +42,7 @@ export const InventorySection: React.FC<InventorySectionProps> = ({ onToast }) =
   const [adjustTarget, setAdjustTarget] = useState<Product | null>(null);
   const [barcodeTarget, setBarcodeTarget] = useState<Product | null>(null);
   const [isStockTakeOpen, setIsStockTakeOpen] = useState(false);
+  const [isChangeLogOpen, setIsChangeLogOpen] = useState(false);
   const [inventoryTab, setInventoryTab] = useState<'stock' | 'valuation'>('stock');
   const [isAuditing, setIsAuditing] = useState(false);
   const [inlineEditingId, setInlineEditingId] = useState<string | null>(null);
@@ -454,6 +456,20 @@ export const InventorySection: React.FC<InventorySectionProps> = ({ onToast }) =
                   <div>
                     <div className="font-bold text-[#172B4D]">{isAuditing ? 'Auditing...' : 'Reconcile Stock'}</div>
                     <div className="text-[10px] text-[#64748B]">Auto-fix stock balance drift</div>
+                  </div>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setOpenMenu(null);
+                    setIsChangeLogOpen(true);
+                  }}
+                  className="w-full px-3 py-2 rounded-lg text-left hover:bg-[#FFFBEB] flex items-center gap-2.5 text-xs cursor-pointer"
+                >
+                  <History className="w-4 h-4 text-[#D97706] shrink-0" />
+                  <div>
+                    <div className="font-bold text-[#172B4D]">Change Log Report</div>
+                    <div className="text-[10px] text-[#64748B]">Non-Admin edits & CSV export</div>
                   </div>
                 </button>
               </div>
@@ -1019,6 +1035,13 @@ export const InventorySection: React.FC<InventorySectionProps> = ({ onToast }) =
           loadProducts(true);
           loadMovements();
         }}
+        onToast={onToast}
+      />
+
+      {/* Inventory Change Log Report Modal */}
+      <InventoryChangeLogModal
+        isOpen={isChangeLogOpen}
+        onClose={() => setIsChangeLogOpen(false)}
         onToast={onToast}
       />
     </div>

@@ -9,7 +9,12 @@ import { BillingSection } from './components/billing/BillingSection';
 import { ToastContainer, ToastMessage } from './components/common/Toast';
 import { PinUnlockModal } from './components/common/PinUnlockModal';
 import { usePwaInstall } from './utils/usePwaInstall';
-import { useAuthStore } from './store/useAuthStore';
+import {
+  useAuthStore,
+  getDeviceActiveUser,
+  setDeviceActiveUser,
+  touchDeviceActiveUserHeartbeat,
+} from './store/useAuthStore';
 import { ROLE_PERMISSION_PRESETS } from './store/useStaffStore';
 import { useKeyboardShortcuts } from './utils/keyboard';
 import { useProductStore, isDemoStationeryProduct } from './store/useProductStore';
@@ -60,10 +65,29 @@ export function App() {
   const { openClosingModal, resetLoginGate } = useCashSessionStore();
 
   useEffect(() => {
-    if (!isAuthenticated) {
+    if (!isAuthenticated || !user) {
       resetLoginGate();
+      return;
     }
-  }, [isAuthenticated, resetLoginGate]);
+    if (!getDeviceActiveUser()) {
+      const remember = localStorage.getItem('webrajya_remember_device') !== 'false';
+      setDeviceActiveUser(user, remember);
+    }
+    touchDeviceActiveUserHeartbeat();
+    const hb = setInterval(() => {
+      touchDeviceActiveUserHeartbeat();
+    }, 30000);
+    const onStorage = (e: StorageEvent) => {
+      if (e.key === 'webrajya_device_active_user' && !e.newValue) {
+        useAuthStore.getState().logout();
+      }
+    };
+    window.addEventListener('storage', onStorage);
+    return () => {
+      clearInterval(hb);
+      window.removeEventListener('storage', onStorage);
+    };
+  }, [isAuthenticated, user, resetLoginGate]);
   const loadProducts = useProductStore((state) => state.loadProducts);
   const loadCustomers = useCustomerStore((state) => state.loadCustomers);
   const loadInvoices = useSalesStore((state) => state.loadInvoices);

@@ -227,6 +227,7 @@ export interface BillingSettings {
   updateSpFromSalesCart?: boolean;
   pinLockEnabled?: boolean;
   adminPinHash?: string;
+  adminPasswordHash?: string;
   showQuickSettleButton?: boolean;
   enableMultipleBillingCarts?: boolean;
 }
@@ -274,6 +275,7 @@ export interface AuditLog {
   recordId: string;
   details: Record<string, any>;
   createdBy?: string;
+  userRole?: UserRole;
   createdAt: string;
 }
 

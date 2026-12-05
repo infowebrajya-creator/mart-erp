@@ -2,6 +2,7 @@ import { create } from 'zustand';
 import type { Product, StockMovement, UnitType, GstRate, TaxType } from '../types';
 import { db } from '../lib/db';
 import { getSupabaseClient } from '../lib/supabase';
+import { computeProductFieldDiff, recordInventoryAuditLog } from '../lib/inventoryAuditLog';
 import type { ValidatedImportRow, ImportMode, ImportSummaryResult } from '../lib/importProcessor';
 
 interface ProductState {
@@ -354,6 +355,19 @@ export const useProductStore = create<ProductState>((set, get) => ({
       }
     }
 
+    await recordInventoryAuditLog({
+      action: 'INVENTORY_PRODUCT_CREATE',
+      recordId: newProduct.id,
+      productName: newProduct.name,
+      sku: newProduct.sku,
+      changes: {
+        stockQty: { old: 0, new: newProduct.stockQty },
+        saleRate: { old: 0, new: newProduct.saleRate },
+        mrp: { old: 0, new: newProduct.mrp },
+      },
+      reason: 'New product created',
+    });
+
     return newProduct;
   },
 
@@ -426,6 +440,17 @@ export const useProductStore = create<ProductState>((set, get) => ({
         console.warn('[updateProduct] Supabase error:', err);
       }
     }
+    const fieldDiff = computeProductFieldDiff(existing, updated);
+    if (Object.keys(fieldDiff).length > 0) {
+      await recordInventoryAuditLog({
+        action: 'INVENTORY_PRODUCT_UPDATE',
+        recordId: id,
+        productName: updated.name,
+        sku: updated.sku,
+        changes: fieldDiff,
+        reason: 'Product / inventory record updated',
+      });
+    }
   },
 
   toggleProductActiveStatus: async (id) => {
@@ -449,9 +474,19 @@ export const useProductStore = create<ProductState>((set, get) => ({
         await client.from('products').update({ is_active: newStatus, updated_at: now }).eq('id', id);
       } catch (_) {}
     }
+
+    await recordInventoryAuditLog({
+      action: 'INVENTORY_STATUS_TOGGLE',
+      recordId: id,
+      productName: existing.name,
+      sku: existing.sku,
+      changes: { isActive: { old: existing.isActive, new: newStatus } },
+      reason: newStatus ? 'Product activated' : 'Product deactivated',
+    });
   },
 
   deleteProduct: async (id) => {
+    const existing = await db.products.get(id);
     await db.products.delete(id);
     set((state) => ({
       products: state.products.filter(p => p.id !== id)
@@ -464,6 +499,17 @@ export const useProductStore = create<ProductState>((set, get) => ({
       } catch (err) {
         console.warn('[deleteProduct] Supabase error:', err);
       }
+    }
+
+    if (existing) {
+      await recordInventoryAuditLog({
+        action: 'INVENTORY_PRODUCT_DELETE',
+        recordId: id,
+        productName: existing.name,
+        sku: existing.sku,
+        changes: { stockQty: { old: existing.stockQty, new: 0 } },
+        reason: 'Product deleted',
+      });
     }
   },
 
@@ -512,6 +558,17 @@ export const useProductStore = create<ProductState>((set, get) => ({
         console.warn('[adjustStock] Supabase error:', err);
       }
     }
+
+    await recordInventoryAuditLog({
+      action: 'INVENTORY_STOCK_ADJUST',
+      recordId: productId,
+      productName: product.name,
+      sku: product.sku,
+      changes: {
+        stockQty: { old: previousStock, new: newStock },
+      },
+      reason: reason || 'Manual stock adjustment',
+    });
 
     get().syncWithSupabase().catch(() => {});
   },
@@ -563,6 +620,20 @@ export const useProductStore = create<ProductState>((set, get) => ({
     set((state) => ({
       products: state.products.map((p) => updatedMap.get(p.id) || p)
     }));
+
+    for (const mov of movements) {
+      const prod = updatedMap.get(mov.productId);
+      await recordInventoryAuditLog({
+        action: 'INVENTORY_BATCH_RESTOCK',
+        recordId: mov.productId,
+        productName: mov.productName,
+        sku: prod?.sku,
+        changes: {
+          stockQty: { old: mov.previousStock, new: mov.newStock },
+        },
+        reason: mov.reason || 'Quick Scan Restock',
+      });
+    }
 
     const client = getSupabaseClient();
     if (client) {

@@ -100,6 +100,7 @@ export const DEFAULT_BILLING_SETTINGS: BillingSettings = {
   updateSpFromSalesCart: false,
   pinLockEnabled: false,
   adminPinHash: '',
+  adminPasswordHash: '',
   showQuickSettleButton: false,
   enableMultipleBillingCarts: true
 };

@@ -9,6 +9,7 @@ import {
 import { Modal } from '../common/Modal';
 import { PinUnlockModal } from '../common/PinUnlockModal';
 import { StaffRolesPanel } from './StaffRolesPanel';
+import { getSupabaseClient } from '../../lib/supabase';
 import { hashPassword, constantTimeEqual } from '../../utils/sanitize';
 import { BarcodeGeneratorModal } from '../products/BarcodeGeneratorModal';
 import { useSettingsStore } from '../../store/useSettingsStore';
@@ -60,6 +61,11 @@ export const SettingsSection: React.FC<SettingsSectionProps> = ({ onToast }) => 
   const [confirmPinInput, setConfirmPinInput] = useState('');
   const [pinFormError, setPinFormError] = useState('');
   const [pendingPinDisable, setPendingPinDisable] = useState(false);
+  const [isAdminPwdModalOpen, setIsAdminPwdModalOpen] = useState(false);
+  const [currentAdminPwd, setCurrentAdminPwd] = useState('');
+  const [newAdminPwd, setNewAdminPwd] = useState('');
+  const [confirmAdminPwd, setConfirmAdminPwd] = useState('');
+  const [adminPwdError, setAdminPwdError] = useState('');
   const [isBarcodeModalOpen, setIsBarcodeModalOpen] = useState(false);
   const [hardwareScanInput, setHardwareScanInput] = useState('');
   const [lastHardwareScan, setLastHardwareScan] = useState<{
@@ -995,6 +1001,39 @@ export const SettingsSection: React.FC<SettingsSectionProps> = ({ onToast }) => 
                     />
                     <div className="w-11 h-6 bg-gray-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-[#2563EB]"></div>
                   </label>
+                </div>
+              </div>
+
+              {/* Admin Login Password Row */}
+              <div className="px-4 py-3.5 flex flex-wrap items-center justify-between gap-4 bg-[#FAF5FF]/60">
+                <div className="min-w-0">
+                  <div className="flex items-center gap-2">
+                    <ShieldCheck className="w-4 h-4 text-[#7C3AED] shrink-0" />
+                    <span className="text-sm font-extrabold text-[#172B4D]">
+                      Admin Login Password
+                    </span>
+                    <span className="text-[10px] px-2 py-0.5 rounded-full font-bold uppercase bg-purple-50 text-purple-700 border border-purple-200">
+                      {billingForm.adminPasswordHash ? 'Custom Set' : 'Default'}
+                    </span>
+                  </div>
+                  <p className="text-xs text-[#64748B] mt-0.5">
+                    Change the password used by Admin to sign in to WebRajya Invoice. Syncs across all devices.
+                  </p>
+                </div>
+                <div className="flex items-center gap-2.5 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setCurrentAdminPwd('');
+                      setNewAdminPwd('');
+                      setConfirmAdminPwd('');
+                      setAdminPwdError('');
+                      setIsAdminPwdModalOpen(true);
+                    }}
+                    className="px-3 py-1.5 rounded-lg text-xs font-extrabold bg-white border border-[#CBD5E1] text-[#172B4D] hover:bg-slate-50 cursor-pointer"
+                  >
+                    Change Admin Password
+                  </button>
                 </div>
               </div>
 
@@ -3291,6 +3330,124 @@ export const SettingsSection: React.FC<SettingsSectionProps> = ({ onToast }) => 
           handleToggleBillingSetting('pinLockEnabled', false);
         }}
       />
+
+      {/* Change Admin Login Password Modal */}
+      <Modal
+        isOpen={isAdminPwdModalOpen}
+        onClose={() => setIsAdminPwdModalOpen(false)}
+        title="Change Admin Password"
+        subtitle="Updates the Admin sign-in password across all connected devices"
+        maxWidth="sm"
+      >
+        <form
+          onSubmit={async (e) => {
+            e.preventDefault();
+            setAdminPwdError('');
+            const cur = currentAdminPwd.trim();
+            const nxt = newAdminPwd.trim();
+            const conf = confirmAdminPwd.trim();
+            if (!cur) {
+              setAdminPwdError('Please enter your current Admin password.');
+              return;
+            }
+            const curHash = await hashPassword(cur);
+            const expectedCurHash = (
+              billingForm.adminPasswordHash ||
+              '0c97ca9ae7626bacd5c02bf1b64715c1f8f5018828fc3ff7c2186cc4a3848283'
+            ).toLowerCase();
+            if (!constantTimeEqual(curHash.toLowerCase(), expectedCurHash)) {
+              setAdminPwdError('Current Admin password is incorrect.');
+              return;
+            }
+            if (nxt.length < 4) {
+              setAdminPwdError('New password must be at least 4 characters.');
+              return;
+            }
+            if (nxt !== conf) {
+              setAdminPwdError('New password and Confirm password do not match.');
+              return;
+            }
+            const newHash = await hashPassword(nxt);
+            const updated: BillingSettings = {
+              ...billingForm,
+              adminPasswordHash: newHash,
+            };
+            setBillingForm(updated);
+            await saveBillingSettings(updated);
+
+            // Also keep any 'admin' row in staff_users in sync if present
+            const client = getSupabaseClient();
+            if (client) {
+              void Promise.resolve(
+                client
+                  .from('staff_users')
+                  .update({ password_hash: newHash, updated_at: new Date().toISOString() })
+                  .ilike('name', 'admin')
+              ).catch(() => {});
+            }
+
+            setIsAdminPwdModalOpen(false);
+            onToast('success', 'Admin Password Updated', 'New Admin login password saved and synced.');
+          }}
+          className="space-y-3.5 font-sans text-[#172B4D]"
+        >
+          <div>
+            <label className="block text-xs font-bold uppercase text-[#475569] mb-1">
+              Current Admin Password
+            </label>
+            <input
+              type="password"
+              autoFocus
+              value={currentAdminPwd}
+              onChange={(e) => setCurrentAdminPwd(e.target.value)}
+              placeholder="Enter current password"
+              className="w-full h-10 px-3 bg-white border border-[#CBD5E1] rounded-lg font-mono text-sm focus:border-[#7C3AED] focus:outline-none"
+            />
+          </div>
+          <div>
+            <label className="block text-xs font-bold uppercase text-[#475569] mb-1">
+              New Admin Password
+            </label>
+            <input
+              type="password"
+              value={newAdminPwd}
+              onChange={(e) => setNewAdminPwd(e.target.value)}
+              placeholder="Minimum 4 characters"
+              className="w-full h-10 px-3 bg-white border border-[#CBD5E1] rounded-lg font-mono text-sm focus:border-[#7C3AED] focus:outline-none"
+            />
+          </div>
+          <div>
+            <label className="block text-xs font-bold uppercase text-[#475569] mb-1">
+              Confirm New Password
+            </label>
+            <input
+              type="password"
+              value={confirmAdminPwd}
+              onChange={(e) => setConfirmAdminPwd(e.target.value)}
+              placeholder="Re-enter new password"
+              className="w-full h-10 px-3 bg-white border border-[#CBD5E1] rounded-lg font-mono text-sm focus:border-[#7C3AED] focus:outline-none"
+            />
+          </div>
+          {adminPwdError && (
+            <p className="text-xs font-bold text-[#DC2626]">{adminPwdError}</p>
+          )}
+          <div className="flex justify-end gap-2 pt-2 border-t border-[#E2E8F0]">
+            <button
+              type="button"
+              onClick={() => setIsAdminPwdModalOpen(false)}
+              className="px-4 py-2 rounded-lg text-xs font-bold text-[#475569] bg-slate-100 hover:bg-slate-200 cursor-pointer"
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              className="px-4 py-2 rounded-lg text-xs font-extrabold text-white bg-[#7C3AED] hover:bg-[#6D28D9] cursor-pointer"
+            >
+              Save New Password
+            </button>
+          </div>
+        </form>
+      </Modal>
     </div>
   );
 };
