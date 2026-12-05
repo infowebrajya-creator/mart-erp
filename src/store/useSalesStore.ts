@@ -20,7 +20,7 @@ interface SalesState {
   setPaymentFilter: (filter: PaymentMode | 'all') => void;
   setDateRange: (range: 'today' | 'yesterday' | 'week' | 'month' | 'all') => void;
 
-  loadInvoices: (isSilent?: boolean) => Promise<void>;
+  loadInvoices: (isSilent?: boolean, forceFull?: boolean) => Promise<void>;
   addInvoiceFromCloud: (invoice: Invoice) => Promise<void>;
   removeInvoiceFromCloud: (id: string) => Promise<void>;
   createCompletedInvoice: (
@@ -346,7 +346,7 @@ export const useSalesStore = create<SalesState>((set, get) => ({
     }
   },
 
-  loadInvoices: async (isSilent = false) => {
+  loadInvoices: async (isSilent = false, forceFull = false) => {
     const client = getSupabaseClient();
 
     // 0ms local hydration from Dexie on cold start
@@ -361,14 +361,20 @@ export const useSalesStore = create<SalesState>((set, get) => ({
         set({ isLoading: true, error: null });
       }
       try {
-        const lastSyncRec = await db.keyValueSettings.get('deltaSync_invoices').catch(() => null);
+        const lastSyncRec = !forceFull
+          ? await db.keyValueSettings.get('deltaSync_invoices').catch(() => null)
+          : null;
         const lastSyncCursor = typeof lastSyncRec?.value === 'string' ? lastSyncRec.value : null;
 
-        if (initialLocal.length > 0 && lastSyncCursor) {
+        if (!forceFull && initialLocal.length > 0 && lastSyncCursor) {
+          // 5-minute overlap lookback catches offline/colliding mobile bills that arrived late
+          const overlapIso = new Date(
+            Math.max(0, new Date(lastSyncCursor).getTime() - 5 * 60 * 1000)
+          ).toISOString();
           const { data: deltaInvoices, error: deltaErr } = await client
             .from('invoices')
             .select('*, invoice_items(*)')
-            .gt('created_at', lastSyncCursor)
+            .gt('created_at', overlapIso)
             .order('created_at', { ascending: true })
             .limit(500);
 

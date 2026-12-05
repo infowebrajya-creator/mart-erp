@@ -28,19 +28,6 @@ export const CameraScannerModal: React.FC<CameraScannerModalProps> = ({
   const [isProcessingPhoto, setIsProcessingPhoto] = useState<boolean>(false);
   const [successResult, setSuccessResult] = useState<{ code: string; format: string } | null>(null);
 
-  useEffect(() => {
-    if (!isOpen) {
-      stopCamera();
-      return;
-    }
-
-    startCamera();
-
-    return () => {
-      stopCamera();
-    };
-  }, [isOpen, facingMode]);
-
   const startCamera = async () => {
     setErrorMessage(null);
     setHasCameraPermission(null);
@@ -148,6 +135,20 @@ export const CameraScannerModal: React.FC<CameraScannerModalProps> = ({
     setIsTorchOn(false);
     setHasTorch(false);
   };
+
+  useEffect(() => {
+    if (!isOpen) {
+      stopCamera();
+      return;
+    }
+
+    startCamera();
+
+    return () => {
+      stopCamera();
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isOpen, facingMode]);
 
   const toggleTorch = async () => {
     if (!streamRef.current) return;

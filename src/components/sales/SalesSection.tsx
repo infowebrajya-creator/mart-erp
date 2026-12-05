@@ -66,6 +66,7 @@ export const SalesSection: React.FC<SalesSectionProps> = ({ onToast, onNavigateT
     setIsSyncing(true);
     try {
       const res = await syncInvoicesWithSupabase();
+      await loadInvoices(false, true);
       if (res.success) {
         onToast('success', 'Cloud Synced', res.message);
       } else {

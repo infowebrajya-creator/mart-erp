@@ -21,6 +21,7 @@ import { HoldDraftsModal } from './HoldDraftsModal';
 import { QuickPayModal, type QuickPayPaymentOverride } from './QuickPayModal';
 import { AddCustomerModal } from './AddCustomerModal';
 import { NewBillRemarkModal } from './NewBillRemarkModal';
+import { QuantityPickerModal } from './QuantityPickerModal';
 import { useDeviceTier } from '../../utils/useDeviceTier';
 import { useBarcodeGun } from '../../hooks/useBarcodeGun';
 const MobileBillingView = lazy(() => import('./MobileBillingView').then(m => ({ default: m.MobileBillingView })));
@@ -87,6 +88,7 @@ export const BillingSection: React.FC<BillingSectionProps> = ({ onToast, onOpenA
 
   // Chillar / Loose Kg Weight Picker Modal State
   const [pendingKgProduct, setPendingKgProduct] = useState<{ product: Product; serial?: string } | null>(null);
+  const [pendingQtyProduct, setPendingQtyProduct] = useState<{ product: Product; serial?: string } | null>(null);
   const [kgInput, setKgInput] = useState<string>('1');
 
   // Connection Status
@@ -390,23 +392,13 @@ export const BillingSection: React.FC<BillingSectionProps> = ({ onToast, onOpenA
     }
 
     if (isQuickSearchAdd) {
-      // Instant Mode: Qty, Free, Rate, and Remark are purely optional
-      const qtyToAdd = fastQty > 0 ? fastQty : 1;
-      const freeQtyToAdd = fastFreeQty > 0 ? fastFreeQty : 0;
-      const remarkToAdd = fastRemark.trim();
-
-      const res = addItemByProduct(prod, qtyToAdd, 0, 0, freeQtyToAdd, remarkToAdd, serialToAdd);
-      if (!res.added) {
+      if (billingSettings?.restrictZeroStockBilling && !isReturnMode && prod.stockQty <= 0) {
         playError();
-        onToast('error', 'Stock Restricted', res.reason || `"${prod.name}" is out of stock.`);
+        onToast('error', 'Stock Restricted', `"${prod.name}" is out of stock (0 ${prod.unit}).`);
         return;
       }
-      playBeep();
-      resetFastInputs();
+      setPendingQtyProduct({ product: prod, serial: serialToAdd });
       setShowSuggestions(false);
-      setTimeout(() => {
-        barcodeInputRef.current?.focus();
-      }, 50);
     } else {
       if (billingSettings?.restrictZeroStockBilling && prod.stockQty <= 0) {
         playError();
@@ -1070,9 +1062,10 @@ export const BillingSection: React.FC<BillingSectionProps> = ({ onToast, onOpenA
         igstTotal: totals.igstTotal,
         freightAmount,
         roundOff: totals.roundOff,
-        netPayable: totals.netPayable,
+        netPayable: finalPayableAfterWallet,
         paymentMode: 'cash',
-        paidAmount: totals.netPayable,
+        walletUsed: walletAppliedAmount > 0 ? walletAppliedAmount : undefined,
+        paidAmount: finalPayableAfterWallet,
         balanceAmount: 0,
         isInterstate,
         placeOfSupply: shopProfile?.state || 'Madhya Pradesh (23)',
@@ -1081,8 +1074,27 @@ export const BillingSection: React.FC<BillingSectionProps> = ({ onToast, onOpenA
         copyType: 'original',
         challanPurpose: invoiceType === 'delivery_challan' ? challanPurpose : undefined,
         notes,
+        appliedPromotions: appliedPromotions.length > 0 ? appliedPromotions : undefined,
         idempotencyKey,
       }, shopProfile.invoicePrefix);
+
+      if (appliedPromotions.length > 0) {
+        void recordRedemptions(
+          appliedPromotions.map((ap) => ({
+            promotionId: ap.promotionId,
+            promotionName: ap.promotionName,
+            invoiceId: inv.id,
+            invoiceNumber: inv.invoiceNumber,
+            customerId: selectedKhataCustomer?.id,
+            customerName: inv.customerName,
+            discountGiven: ap.discountGiven,
+            freeQtyGiven: ap.freeQtyGiven,
+            billAmount: inv.netPayable,
+          }))
+        ).catch((err) => {
+          console.warn('[Promotions] Redemption record warning:', err);
+        });
+      }
 
       clearBill();
       playCashChime();
@@ -1230,6 +1242,7 @@ export const BillingSection: React.FC<BillingSectionProps> = ({ onToast, onOpenA
             onOpenQuickPay={() => setIsQuickPayOpen(true)}
             onOpenNewBill={handleOpenNewBill}
             onFastSaveBill={handleFastSaveBill}
+            isSubmitting={isSubmitting}
             totals={totals}
             isOnline={isOnline}
             isSupabaseConnected={isSupabaseConnected}
@@ -1240,7 +1253,7 @@ export const BillingSection: React.FC<BillingSectionProps> = ({ onToast, onOpenA
         <QuickPayModal
           isOpen={isQuickPayOpen}
           onClose={() => setIsQuickPayOpen(false)}
-          netPayable={totals.netPayable}
+          netPayable={finalPayableAfterWallet}
           paymentMode={paymentMode}
           onSelectPaymentMode={setPaymentMode}
           onConfirmPayment={handleConfirmSaveBill}
@@ -2933,6 +2946,30 @@ export const BillingSection: React.FC<BillingSectionProps> = ({ onToast, onOpenA
           </div>
         </div>
       )}
+      {/* Quantity Picker Modal on Search / Barcode Scan */}
+      <QuantityPickerModal
+        product={pendingQtyProduct?.product || null}
+        serialNumber={pendingQtyProduct?.serial}
+        onClose={() => {
+          setPendingQtyProduct(null);
+          setTimeout(() => barcodeInputRef.current?.focus(), 50);
+        }}
+        onConfirm={(prod, qty, _unit, serial) => {
+          const freeQtyToAdd = fastFreeQty > 0 ? fastFreeQty : 0;
+          const remarkToAdd = fastRemark.trim();
+          const res = addItemByProduct(prod, qty, 0, 0, freeQtyToAdd, remarkToAdd, serial);
+          if (!res.added) {
+            playError();
+            onToast('error', 'Stock Restricted', res.reason || `"${prod.name}" is out of stock.`);
+            return;
+          }
+          playBeep();
+          resetFastInputs();
+          setPendingQtyProduct(null);
+          setTimeout(() => barcodeInputRef.current?.focus(), 50);
+        }}
+      />
+
       {/* Chillar / Loose Kg Weight Picker Modal */}
       {pendingKgProduct && (
         <div className="fixed inset-0 z-50 bg-black/40 backdrop-blur-[1px] flex items-center justify-center p-4">

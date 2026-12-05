@@ -14,6 +14,7 @@ import { formatCurrency } from '../../utils/formatters';
 import { CameraScannerModal } from '../common/CameraScannerModal';
 import { QuickPriceModal } from './QuickPriceModal';
 import { QuickAddProductModal } from './QuickAddProductModal';
+import { QuantityPickerModal } from './QuantityPickerModal';
 import { playBeep, playError } from '../../utils/audio';
 import { db } from '../../lib/db';
 import type { Product, Customer } from '../../types';
@@ -23,6 +24,7 @@ interface MobileBillingViewProps {
   onOpenQuickPay: () => void;
   onOpenNewBill: () => void;
   onFastSaveBill?: (options: { shouldPrint: boolean; shareWhatsApp?: boolean }) => Promise<void>;
+  isSubmitting?: boolean;
   totals: {
     subtotal: number;
     grossPayable?: number;
@@ -43,6 +45,7 @@ export const MobileBillingView: React.FC<MobileBillingViewProps> = ({
   onOpenQuickPay,
   onOpenNewBill,
   onFastSaveBill,
+  isSubmitting = false,
   totals,
   isOnline,
   isSupabaseConnected
@@ -80,6 +83,7 @@ export const MobileBillingView: React.FC<MobileBillingViewProps> = ({
   const [isQuickPriceOpen, setIsQuickPriceOpen] = useState(false);
   const [isListening, setIsListening] = useState(false);
   const [editingItemId, setEditingItemId] = useState<string | null>(null);
+  const [pendingQtyProduct, setPendingQtyProduct] = useState<{ product: Product; serial?: string } | null>(null);
 
   const searchInputRef = useRef<HTMLInputElement>(null);
 
@@ -206,11 +210,8 @@ export const MobileBillingView: React.FC<MobileBillingViewProps> = ({
 
     if (found) {
       triggerHaptic([35, 30, 35]);
-      const added = handleQuickTapProduct(found);
-      if (added) {
-        setSearchQuery('');
-        onToast('success', 'Barcode Added to Bill', `Added "${found.name}" (₹${found.saleRate}) to cart.`);
-      }
+      setPendingQtyProduct({ product: found });
+      setSearchQuery('');
     } else {
       triggerHaptic([70, 40, 70]);
       playError();
@@ -253,14 +254,7 @@ export const MobileBillingView: React.FC<MobileBillingViewProps> = ({
   }, [products, searchQuery]);
 
   const handleAddProduct = (prod: Product) => {
-    const res = addItemByProduct(prod, 1);
-    if (!res.added) {
-      triggerHaptic([70, 40, 70]);
-      playError();
-      onToast('error', 'Stock Restricted', res.reason || `"${prod.name}" is out of stock.`);
-      return;
-    }
-    playBeep();
+    setPendingQtyProduct({ product: prod });
     setSearchQuery('');
   };
 
@@ -998,7 +992,7 @@ export const MobileBillingView: React.FC<MobileBillingViewProps> = ({
       )}
 
       {/* 5. FIXED BOTTOM CHECKOUT BAR (MOBILE ONLY) */}
-      <div className="fixed bottom-14 left-0 right-0 z-30 bg-white/95 backdrop-blur-md border-t border-[#D8E1EC] px-3 py-2 shadow-2xl flex items-center justify-between safe-area-mb gap-2">
+      <div className="fixed bottom-[60px] left-0 right-0 z-30 bg-white/95 backdrop-blur-md border-t border-[#D8E1EC] px-3 py-2 shadow-2xl flex items-center justify-between gap-2">
         {/* Left: Total & Breakdown trigger */}
         <div 
           onClick={() => setIsBreakdownOpen(!isBreakdownOpen)}
@@ -1018,7 +1012,7 @@ export const MobileBillingView: React.FC<MobileBillingViewProps> = ({
           {/* Button 1: Save (No Print) */}
           <button
             type="button"
-            disabled={items.length === 0}
+            disabled={items.length === 0 || isSubmitting}
             onClick={() => {
               triggerHaptic(20);
               onFastSaveBill?.({ shouldPrint: false });
@@ -1033,7 +1027,7 @@ export const MobileBillingView: React.FC<MobileBillingViewProps> = ({
           {/* Button 2: Save & Print */}
           <button
             type="button"
-            disabled={items.length === 0}
+            disabled={items.length === 0 || isSubmitting}
             onClick={() => {
               triggerHaptic(20);
               onFastSaveBill?.({ shouldPrint: true });
@@ -1048,7 +1042,7 @@ export const MobileBillingView: React.FC<MobileBillingViewProps> = ({
           {/* Button 3: WhatsApp Share (Enabled ONLY when customer mobile has >= 10 digits) */}
           <button
             type="button"
-            disabled={items.length === 0 || !hasValidMobile}
+            disabled={items.length === 0 || !hasValidMobile || isSubmitting}
             onClick={() => {
               triggerHaptic(20);
               onFastSaveBill?.({ shouldPrint: false, shareWhatsApp: true });
@@ -1083,7 +1077,7 @@ export const MobileBillingView: React.FC<MobileBillingViewProps> = ({
           {/* Settle Bill Button */}
           <button
             type="button"
-            disabled={items.length === 0}
+            disabled={items.length === 0 || isSubmitting}
             onClick={() => {
               triggerHaptic(30);
               onOpenQuickPay();
@@ -1097,6 +1091,24 @@ export const MobileBillingView: React.FC<MobileBillingViewProps> = ({
       </div>
 
 
+
+      {/* Quantity Picker Modal on Search / Camera Scan */}
+      <QuantityPickerModal
+        product={pendingQtyProduct?.product || null}
+        serialNumber={pendingQtyProduct?.serial}
+        onClose={() => setPendingQtyProduct(null)}
+        onConfirm={(prod, qty, _unit, serial) => {
+          const res = addItemByProduct(prod, qty, 0, 0, 0, '', serial);
+          if (!res.added) {
+            triggerHaptic([70, 40, 70]);
+            playError();
+            onToast('error', 'Stock Restricted', res.reason || `"${prod.name}" is out of stock.`);
+            return;
+          }
+          playBeep();
+          setPendingQtyProduct(null);
+        }}
+      />
 
       {/* Breakdown Bottom Sheet Modal */}
       {isBreakdownOpen && (
