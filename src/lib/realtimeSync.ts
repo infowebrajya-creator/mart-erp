@@ -2,7 +2,7 @@ import { create } from 'zustand';
 import { getSupabaseClient } from './supabase';
 import { db } from './db';
 import { useProductStore } from '../store/useProductStore';
-import { useSalesStore, mapRemoteInvoiceToLocal } from '../store/useSalesStore';
+import { useSalesStore, mapRemoteInvoiceToLocal, resolveNextCloudInvoiceNumber } from '../store/useSalesStore';
 import { useCustomerStore, mapRemoteCustomerToLocal, toSupabaseCustomerPayload } from '../store/useCustomerStore';
 import { usePurchaseStore } from '../store/usePurchaseStore';
 import type { Product, Customer, Invoice, UnitType, GstRate, TaxType, StockMovement, PurchaseInvoice } from '../types';
@@ -155,7 +155,16 @@ export async function flushOfflineBuffer() {
           created_at: inv.createdAt
         }));
 
-        const { error: invErr } = await client.from('invoices').upsert(invoiceRow, { onConflict: 'id' });
+        let { error: invErr } = await client.from('invoices').upsert(invoiceRow, { onConflict: 'id' });
+        if (invErr && (invErr.code === '23505' || /invoice_number|duplicate key/i.test(invErr.message || ''))) {
+          const prefixMatch = String(inv.invoiceNumber || '').match(/^([A-Za-z-]+)\d{2}-\d+$/);
+          const inferredPrefix = prefixMatch ? prefixMatch[1] : 'SM-';
+          const nextNum = await resolveNextCloudInvoiceNumber(client, [inv.invoiceNumber], inferredPrefix);
+          invoiceRow.invoice_number = nextNum;
+          await db.invoices.update(inv.id, { invoiceNumber: nextNum }).catch(() => {});
+          const retry = await client.from('invoices').upsert(invoiceRow, { onConflict: 'id' });
+          invErr = retry.error;
+        }
         if (!invErr) {
           if (itemRows.length > 0) {
             let { error: itemErr } = await client.from('invoice_items').upsert(itemRows, { onConflict: 'id' });

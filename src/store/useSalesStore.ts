@@ -114,6 +114,34 @@ function mapLocalInvoiceToRemote(inv: Invoice) {
   return { invoiceRow, itemRows };
 }
 
+export async function resolveNextCloudInvoiceNumber(
+  client: any,
+  localNumbers: string[],
+  prefix: string = 'INV-'
+): Promise<string> {
+  let cloudNumbers: string[] = [];
+  if (client) {
+    try {
+      const fetchPromise = client
+        .from('invoices')
+        .select('invoice_number')
+        .order('created_at', { ascending: false })
+        .limit(50);
+      const timeoutPromise = new Promise<{ data: null }>((resolve) =>
+        setTimeout(() => resolve({ data: null }), 1500)
+      );
+      const res: any = await Promise.race([fetchPromise, timeoutPromise]);
+      if (res?.data && Array.isArray(res.data)) {
+        cloudNumbers = res.data.map((r: any) => String(r.invoice_number || '')).filter(Boolean);
+      }
+    } catch {
+      // ignore timeout/offline
+    }
+  }
+  const combined = Array.from(new Set([...localNumbers, ...cloudNumbers]));
+  return calculateNextInvoiceNumber(combined, prefix);
+}
+
 export function mapRemoteInvoiceToLocal(remoteInv: any): Invoice {
   let paymentMode: PaymentMode = 'cash';
   let invoiceType: any = 'gst';
@@ -342,7 +370,7 @@ export const useSalesStore = create<SalesState>((set, get) => ({
             .select('*, invoice_items(*)')
             .gt('created_at', lastSyncCursor)
             .order('created_at', { ascending: true })
-            .limit(100);
+            .limit(500);
 
           if (!deltaErr && deltaInvoices) {
             if (deltaInvoices.length > 0) {
@@ -355,7 +383,7 @@ export const useSalesStore = create<SalesState>((set, get) => ({
               }
               const mergedList = Array.from(mergedMap.values())
                 .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
-                .slice(0, 200);
+                .slice(0, 500);
 
               set({ invoices: mergedList, isLoading: false, error: null });
 
@@ -375,16 +403,22 @@ export const useSalesStore = create<SalesState>((set, get) => ({
           .from('invoices')
           .select('*, invoice_items(*)')
           .order('created_at', { ascending: false })
-          .limit(100);
+          .limit(500);
 
         if (!fetchErr && remoteInvoices) {
-          const mapped = remoteInvoices
-            .map(mapRemoteInvoiceToLocal)
-            .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+          const mapped = remoteInvoices.map(mapRemoteInvoiceToLocal);
+          // Preserve any local unsynced bills so offline/colliding bills are never wiped
+          const remoteIds = new Set(mapped.map((m) => m.id));
+          const unsyncedLocal = initialLocal.filter((inv) => inv.synced === false && !remoteIds.has(inv.id));
+          const combined = [...unsyncedLocal, ...mapped].sort(
+            (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
+          );
 
           await db.invoices.clear().catch(() => {});
-          if (mapped.length > 0) {
-            await db.invoices.bulkPut(mapped).catch(() => {});
+          if (combined.length > 0) {
+            await db.invoices.bulkPut(combined).catch(() => {});
+          }
+          if (remoteInvoices.length > 0) {
             const latestCreatedAt = remoteInvoices[0]?.created_at;
             if (latestCreatedAt) {
               await db.keyValueSettings
@@ -392,7 +426,7 @@ export const useSalesStore = create<SalesState>((set, get) => ({
                 .catch(() => {});
             }
           }
-          set({ invoices: mapped, isLoading: false, error: null });
+          set({ invoices: combined, isLoading: false, error: null });
           return;
         }
       } catch (err) {
@@ -454,7 +488,11 @@ export const useSalesStore = create<SalesState>((set, get) => ({
       ...inMemoryInvoices.map((i: any) => i.invoiceNumber)
     ]));
 
-    let invoiceNumber = calculateNextInvoiceNumber(allKnownNumbers, invoicePrefix);
+    let invoiceNumber = await resolveNextCloudInvoiceNumber(
+      getSupabaseClient(),
+      allKnownNumbers,
+      invoicePrefix
+    );
     const now = new Date();
     const dateStr = now.toLocaleDateString('en-CA'); // YYYY-MM-DD in local time
     const timeStr = now.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', hour12: true });
@@ -639,13 +677,32 @@ export const useSalesStore = create<SalesState>((set, get) => ({
           }
 
           // Primary Path: Single-RPC Atomic Checkout (1 API Gateway call instead of 10-30)
-          const { error: rpcErr } = await client.rpc('complete_sale_atomic', {
+          let { error: rpcErr } = await client.rpc('complete_sale_atomic', {
             p_invoice: invoiceRow,
             p_items: itemRows,
             p_stock_updates: stockUpdates,
             p_movements: movementsToInsert,
             p_customer: customerPayload
           });
+
+          // Auto-heal if another counter claimed the same invoice_number at the same instant
+          if (rpcErr && (rpcErr.code === '23505' || /invoice_number|duplicate key/i.test(rpcErr.message || ''))) {
+            const nextNum = await resolveNextCloudInvoiceNumber(client, [...allKnownNumbers, invoiceNumber], invoicePrefix);
+            resultInvoice = { ...resultInvoice, invoiceNumber: nextNum };
+            invoiceRow.invoice_number = nextNum;
+            await db.invoices.update(resultInvoice.id, { invoiceNumber: nextNum }).catch(() => {});
+            set((state) => ({
+              invoices: state.invoices.map((i) => (i.id === resultInvoice.id ? { ...i, invoiceNumber: nextNum } : i))
+            }));
+            const retryRpc = await client.rpc('complete_sale_atomic', {
+              p_invoice: invoiceRow,
+              p_items: itemRows,
+              p_stock_updates: stockUpdates,
+              p_movements: movementsToInsert,
+              p_customer: customerPayload
+            });
+            rpcErr = retryRpc.error;
+          }
 
           if (!rpcErr) {
             await db.invoices.update(resultInvoice.id, { synced: true });
@@ -662,6 +719,16 @@ export const useSalesStore = create<SalesState>((set, get) => ({
           }
 
           let res = await client.from('invoices').upsert(invoiceRow, { onConflict: 'id' });
+          if (res.error && (res.error.code === '23505' || /invoice_number|duplicate key/i.test(res.error.message || ''))) {
+            const nextNum = await resolveNextCloudInvoiceNumber(client, [...allKnownNumbers, resultInvoice.invoiceNumber], invoicePrefix);
+            resultInvoice = { ...resultInvoice, invoiceNumber: nextNum };
+            invoiceRow.invoice_number = nextNum;
+            await db.invoices.update(resultInvoice.id, { invoiceNumber: nextNum }).catch(() => {});
+            set((state) => ({
+              invoices: state.invoices.map((i) => (i.id === resultInvoice.id ? { ...i, invoiceNumber: nextNum } : i))
+            }));
+            res = await client.from('invoices').upsert(invoiceRow, { onConflict: 'id' });
+          }
           if (res.error && (res.error.message?.includes('created_by') || res.error.message?.includes('applied_promotions') || res.error.code === 'PGRST204')) {
             const { created_by: _cb, created_by_role: _cbr, applied_promotions: _ap, ...fallbackInvoiceRow } = invoiceRow as any;
             res = await client.from('invoices').upsert(fallbackInvoiceRow, { onConflict: 'id' });
