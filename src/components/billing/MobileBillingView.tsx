@@ -210,8 +210,11 @@ export const MobileBillingView: React.FC<MobileBillingViewProps> = ({
 
     if (found) {
       triggerHaptic([35, 30, 35]);
-      setPendingQtyProduct({ product: found });
-      setSearchQuery('');
+      const added = handleQuickTapProduct(found);
+      if (added) {
+        setSearchQuery('');
+        onToast('success', 'Barcode Added to Bill', `Added "${found.name}" (₹${found.saleRate}) to cart.`);
+      }
     } else {
       triggerHaptic([70, 40, 70]);
       playError();

@@ -371,7 +371,7 @@ export const BillingSection: React.FC<BillingSectionProps> = ({ onToast, onOpenA
     }, 50);
   };
 
-  const handleSelectProduct = (prod: Product, scannedSerial?: string) => {
+  const handleSelectProduct = (prod: Product, scannedSerial?: string, askQuantity: boolean = true) => {
     const rawSearch = fastSearch.trim();
     const cleanCode = rawSearch.replace(/[\s\r\n\t>]+/g, '');
     const serialToAdd = scannedSerial || (cleanCode && (
@@ -392,13 +392,33 @@ export const BillingSection: React.FC<BillingSectionProps> = ({ onToast, onOpenA
     }
 
     if (isQuickSearchAdd) {
-      if (billingSettings?.restrictZeroStockBilling && !isReturnMode && prod.stockQty <= 0) {
-        playError();
-        onToast('error', 'Stock Restricted', `"${prod.name}" is out of stock (0 ${prod.unit}).`);
+      if (askQuantity) {
+        if (billingSettings?.restrictZeroStockBilling && !isReturnMode && prod.stockQty <= 0) {
+          playError();
+          onToast('error', 'Stock Restricted', `"${prod.name}" is out of stock (0 ${prod.unit}).`);
+          return;
+        }
+        setPendingQtyProduct({ product: prod, serial: serialToAdd });
+        setShowSuggestions(false);
         return;
       }
-      setPendingQtyProduct({ product: prod, serial: serialToAdd });
+
+      const qtyToAdd = fastQty > 0 ? fastQty : 1;
+      const freeQtyToAdd = fastFreeQty > 0 ? fastFreeQty : 0;
+      const remarkToAdd = fastRemark.trim();
+
+      const res = addItemByProduct(prod, qtyToAdd, 0, 0, freeQtyToAdd, remarkToAdd, serialToAdd);
+      if (!res.added) {
+        playError();
+        onToast('error', 'Stock Restricted', res.reason || `"${prod.name}" is out of stock.`);
+        return;
+      }
+      playBeep();
+      resetFastInputs();
       setShowSuggestions(false);
+      setTimeout(() => {
+        barcodeInputRef.current?.focus();
+      }, 50);
     } else {
       if (billingSettings?.restrictZeroStockBilling && prod.stockQty <= 0) {
         playError();
@@ -600,7 +620,7 @@ export const BillingSection: React.FC<BillingSectionProps> = ({ onToast, onOpenA
     }
 
     if (matchingBarcodes.length === 1) {
-      handleSelectProduct(matchingBarcodes[0], cleanSearch);
+      handleSelectProduct(matchingBarcodes[0], cleanSearch, false);
       return;
     }
 
@@ -1219,7 +1239,7 @@ export const BillingSection: React.FC<BillingSectionProps> = ({ onToast, onOpenA
       );
 
       if (match) {
-        handleSelectProduct(match, cleanCode);
+        handleSelectProduct(match, cleanCode, false);
       } else {
         playError();
         onToast('error', 'Barcode Not Found', `No active product found for "${cleanCode}"`);
