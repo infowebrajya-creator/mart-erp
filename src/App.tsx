@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef, Suspense, lazy } from 'react';
 import { 
-  ShoppingBag, ShoppingCart, Package, Boxes, Users, User, Receipt, Settings, Store, 
+  ShoppingBag, ShoppingCart, Package, Boxes, Users, Receipt, Settings, Store, 
   Headphones, LogOut, FileSpreadsheet, Download, Smartphone, Monitor,
   ShieldCheck, X, Calculator, LayoutGrid, ChevronDown, Maximize2, Minimize2,
   Sparkles, Lock, Wrench, Tag, BarChart3
@@ -408,11 +408,13 @@ export function App() {
     { id: 'products', label: 'Products', icon: <Package className="w-4 h-4 text-current" />, shortcut: '' },
     { id: 'inventory', label: 'Stock', icon: <Boxes className="w-4 h-4 text-current" />, shortcut: '' },
     { id: 'customers', label: 'Khata', icon: <Users className="w-4 h-4 text-current" />, shortcut: '' },
-    { id: 'sales', label: 'Sales History', icon: <Receipt className="w-4 h-4 text-current" />, shortcut: '' },
-    { id: 'promotions', label: 'Promotions & Offers', icon: <Tag className="w-4 h-4 text-current" />, shortcut: '' },
+    { id: 'sales', label: 'Sales', icon: <Receipt className="w-4 h-4 text-current" />, shortcut: '' },
+    { id: 'promotions', label: 'Offers', icon: <Tag className="w-4 h-4 text-current" />, shortcut: '' },
     { id: 'settings', label: 'Settings', icon: <Settings className="w-4 h-4 text-current" />, shortcut: '', adminOnly: true },
   ];
   const navItems = allNavItems.filter((item) => effectivePermissions[item.id] !== false);
+  const desktopNavItems = navItems.filter((item) => item.id !== 'settings');
+  const canAccessSettings = effectivePermissions['settings'] !== false;
 
   // Render Login Page if user is not authenticated
   if (!isAuthenticated) {
@@ -445,8 +447,8 @@ export function App() {
         </div>
 
         {/* CENTER: Desktop Navigation Items */}
-        <nav className="hidden md:flex items-center gap-1 lg:gap-1.5 overflow-x-auto py-1">
-          {navItems.map((item) => {
+        <nav className="hidden md:flex items-center gap-1 overflow-x-auto no-scrollbar py-1 min-w-0">
+          {desktopNavItems.map((item) => {
             const isActive = activeSection === item.id;
             const tooltip = item.shortcut ? `${item.label} (${item.shortcut})` : item.label;
             return (
@@ -455,7 +457,7 @@ export function App() {
                 onClick={() => navigateToSection(item.id)}
                 title={tooltip}
                 aria-label={item.label}
-                className={`relative flex items-center gap-1.5 px-3 lg:px-3.5 py-2 rounded-[8px] text-[13px] font-semibold tracking-wide transition-colors cursor-pointer shrink-0 ${
+                className={`relative flex items-center gap-1.5 px-2.5 lg:px-3 py-1.5 rounded-[8px] text-[13px] font-semibold tracking-wide transition-colors cursor-pointer shrink-0 ${
                   isActive
                     ? 'bg-[#2161E8] text-white shadow-xs'
                     : 'text-white/85 hover:bg-white/10 hover:text-white'
@@ -478,46 +480,8 @@ export function App() {
           })}
         </nav>
 
-        {/* RIGHT: Live Sync, Tools Dropdown, Fullscreen & Logout */}
+        {/* RIGHT: Tools Dropdown, Settings, Fullscreen & Logout */}
         <div className="flex items-center gap-1.5 lg:gap-2 shrink-0">
-          {realtimeStatus === 'connected' ? (
-            <button 
-              type="button"
-              onClick={() => setIsSyncModalOpen(true)}
-              className="inline-flex items-center gap-1.5 text-[12px] font-semibold px-3 py-1.5 rounded-full bg-[#0B1830] text-emerald-300 border border-emerald-500/40 shrink-0 hover:bg-[#15294D] transition-colors cursor-pointer tabular-nums"
-              title={`Supabase Realtime Live Sync Active • ${connectedDevices} device(s) live • Latency: ${latencyMs || 45}ms • Click for multi-device status`}
-            >
-              <span className="w-2 h-2 rounded-full bg-[#159B55]"></span>
-              <span className="hidden sm:inline">Live Sync</span>
-              <span className="text-emerald-200/90 text-[11px]">({latencyMs || 45}ms)</span>
-              {connectedDevices > 1 && (
-                <span className="bg-emerald-500/25 text-emerald-100 text-[10px] px-1.5 rounded-full font-bold">
-                  {connectedDevices}
-                </span>
-              )}
-            </button>
-          ) : realtimeStatus === 'connecting' || realtimeStatus === 'reconnecting' ? (
-            <button 
-              type="button"
-              onClick={() => setIsSyncModalOpen(true)}
-              className="inline-flex items-center gap-1.5 text-[12px] font-semibold px-3 py-1.5 rounded-full bg-[#0B1830] text-amber-300 border border-amber-400/40 shrink-0 hover:bg-[#15294D] transition-colors cursor-pointer"
-              title="Connecting to Supabase Realtime WebSocket... Offline buffer active. Click for details."
-            >
-              <span className="w-2 h-2 rounded-full bg-amber-400"></span>
-              <span>Syncing...</span>
-            </button>
-          ) : (
-            <button 
-              type="button"
-              onClick={() => setIsSyncModalOpen(true)}
-              className="inline-flex items-center gap-1.5 text-[12px] font-semibold px-3 py-1.5 rounded-full bg-[#0B1830] text-blue-200/90 border border-white/15 shrink-0 hover:bg-[#15294D] transition-colors cursor-pointer"
-              title="Local Database Active (Offline Buffer Ready) • Click to connect or view status"
-            >
-              <span className="w-2 h-2 rounded-full bg-blue-300"></span>
-              <span>Ready</span>
-            </button>
-          )}
-
           {/* Single Unified Menu for App Download, CA Reports, Register & Support */}
           <div className="relative" ref={toolsMenuRef}>
             <button
@@ -749,10 +713,26 @@ export function App() {
           </div>
 
           {/* Fullscreen Kiosk Mode Toggle (Laptop / Desktop Viewports Only) */}
+          {canAccessSettings && (
+            <button
+              type="button"
+              onClick={() => navigateToSection('settings')}
+              className={`hidden md:inline-flex items-center justify-center p-2 rounded-[8px] border transition-colors cursor-pointer ${
+                activeSection === 'settings'
+                  ? 'bg-[#2161E8] text-white border-[#2161E8]'
+                  : 'bg-[#192F56] hover:bg-[#223C6A] text-white/90 hover:text-white border-white/15'
+              }`}
+              title="Settings"
+              aria-label="Settings"
+            >
+              <Settings className="w-4 h-4 shrink-0" />
+            </button>
+          )}
+
           <button
             type="button"
             onClick={toggleFullscreen}
-            className={`hidden md:inline-flex items-center justify-center p-2 rounded-[8px] border transition-colors cursor-pointer ${
+            className={`hidden lg:inline-flex items-center justify-center p-2 rounded-[8px] border transition-colors cursor-pointer ${
               isFullscreen
                 ? 'bg-[#2161E8] text-white border-[#2161E8]'
                 : 'bg-[#192F56] hover:bg-[#223C6A] text-white/90 hover:text-white border-white/15'
@@ -767,20 +747,12 @@ export function App() {
             )}
           </button>
 
-          <div
-            className="hidden sm:flex items-center gap-1.5 px-2.5 py-1.5 rounded-[8px] bg-white border border-white/90 text-[#10213F] text-[12px] font-bold shadow-xs max-w-[200px]"
-            title={`Logged in as ${user?.name || user?.email || 'Admin'} (${user?.role || 'admin'})`}
-          >
-            <User className="w-3.5 h-3.5 text-[#2161E8] shrink-0" />
-            <span className="truncate">{user?.name || user?.email || 'Admin'}</span>
-          </div>
-
           <button
             onClick={() => openClosingModal()}
             className="bg-[#192F56] hover:bg-[#223C6A] text-white/95 hover:text-white font-medium text-[13px] px-2.5 lg:px-3 py-1.5 rounded-[8px] border border-white/15 flex items-center gap-1.5 transition-colors cursor-pointer"
             title="Close Cash Session & Logout"
           >
-            <LogOut className="w-3.5 h-3.5 text-white/85" />
+            <LogOut className="w-3.5 h-3.5 text-white/85 shrink-0" />
             <span className="hidden sm:inline">Logout</span>
           </button>
         </div>
@@ -831,6 +803,7 @@ export function App() {
             {activeSection === 'billing' && (
               <BillingSection 
                 onToast={addToast} 
+                onOpenSyncModal={() => setIsSyncModalOpen(true)}
                 onOpenAddProductModal={() => {
                   navigateToSection('products', () => setIsAddProductOpenFromApp(true));
                 }} 

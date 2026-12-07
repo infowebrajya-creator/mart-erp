@@ -34,6 +34,7 @@ import { formatCurrency } from '../../utils/formatters';
 import { triggerA5Print, triggerInvoicePrint, openWhatsAppReceipt } from '../../lib/print';
 import { dispatchWhatsAppReceipt } from '../../lib/whatsappDispatcher';
 import { getSupabaseClient } from '../../lib/supabase';
+import { useRealtimeStore } from '../../lib/realtimeSync';
 import { useKeyboardShortcuts } from '../../utils/keyboard';
 import { playBeep, playError, playCashChime } from '../../utils/audio';
 import { db } from '../../lib/db';
@@ -41,9 +42,10 @@ import { db } from '../../lib/db';
 interface BillingSectionProps {
   onToast: (type: 'success' | 'error' | 'info', title: string, desc?: string) => void;
   onOpenAddProductModal: () => void;
+  onOpenSyncModal?: () => void;
 }
 
-export const BillingSection: React.FC<BillingSectionProps> = ({ onToast, onOpenAddProductModal }) => {
+export const BillingSection: React.FC<BillingSectionProps> = ({ onToast, onOpenAddProductModal, onOpenSyncModal }) => {
   const { 
     customerName, customerMobile, customerGstin, customerAddress, invoiceType,
     items, paymentMode, paidAmount, billDiscountAmount, billDiscountPct, freightAmount, isInterstate, notes, idempotencyKey,
@@ -61,6 +63,7 @@ export const BillingSection: React.FC<BillingSectionProps> = ({ onToast, onOpenA
   const { createCompletedInvoice, recordReturnInvoice } = useSalesStore();
   const { promotions, redemptions, loadPromotions, loadRedemptions, recordRedemptions } = usePromotionStore();
   const { shopProfile, printSettings, billingSettings } = useSettingsStore();
+  const { status: realtimeStatus, latencyMs, connectedDevices } = useRealtimeStore();
   const currentUser = useAuthStore((state) => state.user);
   const canEditPrice = currentUser?.permissions?.canEditPrice !== false;
   const canGiveDiscount = currentUser?.permissions?.canGiveDiscount !== false;
@@ -1442,35 +1445,83 @@ export const BillingSection: React.FC<BillingSectionProps> = ({ onToast, onOpenA
           New Cart
         </button>
 
-        {/* Return Cart pinned to the right side */}
-        {carts.filter((c) => Boolean(c.isReturn)).map((cart) => {
-          const isActive = cart.id === activeCartId;
-          const count = isActive ? items.length : cart.items.length;
-          const displayCustomer = isActive ? customerName : cart.customerName;
-          return (
-            <div
-              key={cart.id}
-              onClick={() => switchCart(cart.id)}
-              className={`ml-auto group flex items-center gap-2 px-3.5 py-2 rounded-[8px] border text-[13px] font-semibold cursor-pointer transition-colors shrink-0 select-none ${
-                isActive
-                  ? 'bg-[#DC2626] text-white border-[#B91C1C]'
-                  : 'bg-[#FEE2E2] text-[#B91C1C] border-[#FCA5A5] hover:bg-[#FECACA]'
-              }`}
+        {/* Live Sync, Active User & Return Cart pinned to the right side */}
+        <div className="ml-auto flex items-center gap-2 shrink-0">
+          {realtimeStatus === 'connected' ? (
+            <button
+              type="button"
+              onClick={() => onOpenSyncModal?.()}
+              className="inline-flex items-center gap-1.5 text-[12px] font-bold px-3 py-1.5 rounded-full bg-emerald-50 text-[#15803D] border border-emerald-200 hover:bg-emerald-100 transition-colors cursor-pointer tabular-nums"
+              title={`Supabase Realtime Live Sync Active • ${connectedDevices} device(s) live • Latency: ${latencyMs || 45}ms • Click for multi-device status`}
             >
-              <RotateCcw className={`w-4 h-4 ${isActive ? 'text-white' : 'text-[#DC2626]'}`} />
-              <span>{displayCustomer ? `${cart.label} (${displayCustomer})` : cart.label}</span>
-              {count > 0 && (
-                <span className={`px-1.5 py-0.5 rounded-full text-[11px] tabular-nums font-semibold ${
-                  isActive
-                    ? 'bg-white text-[#B91C1C]'
-                    : 'bg-[#DC2626] text-white'
-                }`}>
-                  {count}
+              <span className="w-2 h-2 rounded-full bg-[#159B55]" />
+              <span>Live</span>
+              <span className="text-emerald-700/80 text-[11px]">({latencyMs || 45}ms)</span>
+              {connectedDevices > 1 && (
+                <span className="bg-[#15803D] text-white text-[10px] px-1.5 rounded-full font-bold">
+                  {connectedDevices}
                 </span>
               )}
-            </div>
-          );
-        })}
+            </button>
+          ) : realtimeStatus === 'connecting' || realtimeStatus === 'reconnecting' ? (
+            <button
+              type="button"
+              onClick={() => onOpenSyncModal?.()}
+              className="inline-flex items-center gap-1.5 text-[12px] font-bold px-3 py-1.5 rounded-full bg-amber-50 text-amber-800 border border-amber-200 hover:bg-amber-100 transition-colors cursor-pointer"
+              title="Connecting to Supabase Realtime WebSocket..."
+            >
+              <span className="w-2 h-2 rounded-full bg-amber-500" />
+              <span>Syncing...</span>
+            </button>
+          ) : (
+            <button
+              type="button"
+              onClick={() => onOpenSyncModal?.()}
+              className="inline-flex items-center gap-1.5 text-[12px] font-bold px-3 py-1.5 rounded-full bg-slate-100 text-[#475569] border border-[#D8E1EC] hover:bg-slate-200 transition-colors cursor-pointer"
+              title="Local Database Active (Offline Buffer Ready) • Click for sync status"
+            >
+              <span className="w-2 h-2 rounded-full bg-[#2161E8]" />
+              <span>Ready</span>
+            </button>
+          )}
+
+          <div
+            className="flex items-center gap-1.5 px-3 py-1.5 rounded-[8px] bg-[#334155] border border-[#1E293B] text-white text-[12px] font-bold shadow-2xs max-w-[190px]"
+            title={`Logged in as ${currentUser?.name || currentUser?.email || 'Admin'} (${currentUser?.role || 'admin'})`}
+          >
+            <User className="w-3.5 h-3.5 text-slate-200 shrink-0" />
+            <span className="truncate">{currentUser?.name || currentUser?.email || 'Admin'}</span>
+          </div>
+
+          {carts.filter((c) => Boolean(c.isReturn)).map((cart) => {
+            const isActive = cart.id === activeCartId;
+            const count = isActive ? items.length : cart.items.length;
+            const displayCustomer = isActive ? customerName : cart.customerName;
+            return (
+              <div
+                key={cart.id}
+                onClick={() => switchCart(cart.id)}
+                className={`group flex items-center gap-2 px-3.5 py-2 rounded-[8px] border text-[13px] font-semibold cursor-pointer transition-colors shrink-0 select-none ${
+                  isActive
+                    ? 'bg-[#DC2626] text-white border-[#B91C1C]'
+                    : 'bg-[#FEE2E2] text-[#B91C1C] border-[#FCA5A5] hover:bg-[#FECACA]'
+                }`}
+              >
+                <RotateCcw className={`w-4 h-4 ${isActive ? 'text-white' : 'text-[#DC2626]'}`} />
+                <span>{displayCustomer ? `${cart.label} (${displayCustomer})` : cart.label}</span>
+                {count > 0 && (
+                  <span className={`px-1.5 py-0.5 rounded-full text-[11px] tabular-nums font-semibold ${
+                    isActive
+                      ? 'bg-white text-[#B91C1C]'
+                      : 'bg-[#DC2626] text-white'
+                  }`}>
+                    {count}
+                  </span>
+                )}
+              </div>
+            );
+          })}
+        </div>
       </div>
       )}
 
