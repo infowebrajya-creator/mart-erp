@@ -717,15 +717,16 @@ export function App() {
             <button
               type="button"
               onClick={() => navigateToSection('settings')}
-              className={`hidden md:inline-flex items-center justify-center p-2 rounded-[8px] border transition-colors cursor-pointer ${
+              className={`hidden md:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[8px] border text-[13px] font-semibold transition-colors cursor-pointer whitespace-nowrap ${
                 activeSection === 'settings'
                   ? 'bg-[#2161E8] text-white border-[#2161E8]'
-                  : 'bg-[#192F56] hover:bg-[#223C6A] text-white/90 hover:text-white border-white/15'
+                  : 'bg-[#192F56] hover:bg-[#223C6A] text-white/95 hover:text-white border-white/15'
               }`}
               title="Settings"
               aria-label="Settings"
             >
               <Settings className="w-4 h-4 shrink-0" />
+              <span>Settings</span>
             </button>
           )}
 

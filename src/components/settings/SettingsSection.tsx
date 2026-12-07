@@ -828,9 +828,9 @@ export const SettingsSection: React.FC<SettingsSectionProps> = ({ onToast }) => 
           </div>
 
           {/* ========================================================================= */}
-          {/* DESKTOP 3-COLUMN DASHBOARD GRID (Clean, spacious, computer-friendly)      */}
+          {/* DESKTOP COMPACT INLINE TILES (Small, clean, single-screen view)           */}
           {/* ========================================================================= */}
-          <div className="hidden md:grid md:grid-cols-2 lg:grid-cols-3 gap-4.5">
+          <div className="hidden md:grid md:grid-cols-2 lg:grid-cols-3 gap-2.5">
             {settingCategories.map((cat) => (
               <div
                 key={cat.id}
@@ -840,31 +840,32 @@ export const SettingsSection: React.FC<SettingsSectionProps> = ({ onToast }) => 
                   }
                   setActiveTab(cat.id);
                 }}
-                className="p-5 bg-white hover:bg-[#F8FAFC] border border-[#D8E1EC] hover:border-[#2563EB]/40 rounded-2xl cursor-pointer transition-all shadow-xs hover:shadow-md hover:-translate-y-0.5 flex flex-col justify-between gap-4 group"
+                className="p-3 bg-white hover:bg-[#F8FAFC] border border-[#D8E1EC] hover:border-[#2563EB]/50 rounded-xl cursor-pointer transition-all shadow-2xs hover:shadow-sm flex items-center justify-between gap-2.5 group"
               >
-                <div>
-                  <div className="flex items-start justify-between gap-3 mb-3">
-                    <div className={`w-12 h-12 rounded-xl border flex items-center justify-center shrink-0 shadow-2xs ${cat.iconBg} group-hover:scale-105 transition-transform`}>
-                      {cat.icon}
-                    </div>
-                    {cat.meta && (
-                      <span className="text-[11px] font-bold px-2.5 py-1 rounded-full bg-[#F1F5F9] text-[#334155] border border-[#CBD5E1] shrink-0 group-hover:bg-[#EFF6FF] group-hover:text-[#2563EB] group-hover:border-[#BFDBFE] transition-colors">
-                        {cat.meta}
-                      </span>
-                    )}
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <div className={`w-9 h-9 rounded-lg border flex items-center justify-center shrink-0 shadow-2xs ${cat.iconBg} group-hover:scale-105 transition-transform`}>
+                    {cat.icon}
                   </div>
-                  <h3 className="text-base font-extrabold text-[#172B4D] group-hover:text-[#2563EB] transition-colors">
-                    {cat.title}
-                  </h3>
-                  <p className="text-xs text-[#64748B] mt-1.5 leading-relaxed">
-                    {cat.subtitle}
-                  </p>
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-1.5">
+                      <h3 className="text-[13px] font-extrabold text-[#172B4D] group-hover:text-[#2563EB] transition-colors truncate">
+                        {cat.title}
+                      </h3>
+                    </div>
+                    <p className="text-[11px] text-[#64748B] truncate mt-0.5">
+                      {cat.subtitle}
+                    </p>
+                  </div>
                 </div>
 
-                <div className="pt-3 border-t border-[#F1F5F9] flex items-center justify-between text-xs font-bold text-[#2563EB]">
-                  <span className="group-hover:underline">Configure Settings</span>
-                  <div className="w-7 h-7 rounded-lg bg-[#EFF6FF] group-hover:bg-[#2563EB] text-[#2563EB] group-hover:text-white flex items-center justify-center transition-all group-hover:translate-x-0.5">
-                    <ChevronRight className="w-4 h-4" />
+                <div className="flex items-center gap-1.5 shrink-0">
+                  {cat.meta && (
+                    <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-[#F1F5F9] text-[#334155] border border-[#CBD5E1] group-hover:bg-[#EFF6FF] group-hover:text-[#2563EB] group-hover:border-[#BFDBFE] transition-colors">
+                      {cat.meta}
+                    </span>
+                  )}
+                  <div className="w-6 h-6 rounded-md bg-[#EFF6FF] group-hover:bg-[#2563EB] text-[#2563EB] group-hover:text-white flex items-center justify-center transition-all">
+                    <ChevronRight className="w-3.5 h-3.5" />
                   </div>
                 </div>
               </div>
