@@ -2999,9 +2999,20 @@ export const SettingsSection: React.FC<SettingsSectionProps> = ({ onToast }) => 
                 </div>
 
                 <div>
-                  <label className="block text-xs font-bold text-[#172B4D] mb-1.5">
-                    OpenAI / ChatGPT API Key (Optional)
-                  </label>
+                  <div className="flex items-center justify-between gap-2 mb-1.5">
+                    <label className="text-xs font-bold text-[#172B4D]">
+                      OpenAI / ChatGPT API Key (Optional)
+                    </label>
+                    <a
+                      href="https://platform.openai.com/api-keys"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1 text-[11px] font-bold text-[#10A37F] hover:underline"
+                    >
+                      <span>Get OpenAI API Key</span>
+                      <ExternalLink className="w-3 h-3" />
+                    </a>
+                  </div>
                   <input
                     type={showApiKey ? 'text' : 'password'}
                     placeholder="sk-..."
