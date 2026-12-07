@@ -553,7 +553,7 @@ export const InventorySection: React.FC<InventorySectionProps> = ({ onToast }) =
       {/* Main Content Split: Stock List & Movement Log */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 flex-1 min-h-0">
         {/* Stock Status Table & Valuation Tab */}
-        <div className="col-span-1 lg:col-span-7 bg-white border border-[#D8E1EC] rounded-xl overflow-hidden flex flex-col shadow-xs">
+        <div className="col-span-1 lg:col-span-9 bg-white border border-[#D8E1EC] rounded-xl overflow-hidden flex flex-col shadow-xs">
           <div className="p-3 bg-[#F5F9FF] border-b border-[#D8E1EC] flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2">
             <div className="flex items-center gap-1 bg-white p-0.5 rounded-lg border border-[#D8E1EC] text-xs">
               <button
@@ -928,7 +928,7 @@ export const InventorySection: React.FC<InventorySectionProps> = ({ onToast }) =
         </div>
 
         {/* Stock Movement History Log */}
-        <div className="col-span-1 lg:col-span-5 bg-white border border-[#D8E1EC] rounded-xl overflow-hidden flex flex-col shadow-xs">
+        <div className="col-span-1 lg:col-span-3 bg-white border border-[#D8E1EC] rounded-xl overflow-hidden flex flex-col shadow-xs self-start">
           <div className="p-3 bg-[#F5F9FF] border-b border-[#D8E1EC] flex items-center justify-between">
             <h3 className="text-xs font-extrabold text-[#172B4D] uppercase tracking-wider flex items-center gap-1.5">
               <TrendingUp className="w-4 h-4 text-[#15803D]" /> Recent Stock Movements Log
@@ -955,14 +955,14 @@ export const InventorySection: React.FC<InventorySectionProps> = ({ onToast }) =
             </div>
           </div>
 
-          <div className="flex-1 overflow-y-auto p-3 space-y-2 text-xs">
+          <div className="max-h-[380px] lg:max-h-[440px] overflow-y-auto p-2.5 space-y-1.5 text-xs">
             {movements.length === 0 ? (
               <div className="py-12 text-center text-[#64748B] text-xs">
                 No stock movement logs recorded yet.
               </div>
             ) : (
               movements.map((m) => (
-                <div key={m.id} className="p-2.5 bg-[#F5F9FF] border border-[#D8E1EC] rounded-lg space-y-1">
+                <div key={m.id} className="p-2 bg-[#F5F9FF] border border-[#D8E1EC] rounded-lg space-y-0.5">
                   <div className="flex items-center justify-between">
                     <span className="font-bold text-[#172B4D] truncate">{m.productName}</span>
                     <span className={`font-mono font-bold ${m.quantityChange > 0 ? 'text-[#15803D]' : 'text-[#B91C1C]'}`}>
