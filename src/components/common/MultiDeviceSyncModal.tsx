@@ -1,9 +1,22 @@
 import React, { useState } from 'react';
 import { 
   Radio, CheckCircle2, AlertTriangle, RefreshCw, Smartphone, 
-  Monitor, Laptop, Tablet, Zap, ShieldCheck, Database, X, ArrowRight, Clock
+  Monitor, Laptop, Tablet, Zap, ShieldCheck, Database, X, ArrowRight, Clock, User as UserIcon, Edit2, Check
 } from 'lucide-react';
-import { useRealtimeStore, initializeRealtimeLiveSync, flushOfflineBuffer, measureRealtimeLatency } from '../../lib/realtimeSync';
+import {
+  useRealtimeStore,
+  initializeRealtimeLiveSync,
+  flushOfflineBuffer,
+  measureRealtimeLatency,
+  getPersistentDeviceId,
+  getDeviceLabel,
+  setDeviceLabel,
+  detectDeviceType,
+  detectOsBrowser,
+  getUserPermissionLabels,
+  type LiveDeviceInfo
+} from '../../lib/realtimeSync';
+import { useAuthStore } from '../../store/useAuthStore';
 import { useProductStore } from '../../store/useProductStore';
 import { useSalesStore } from '../../store/useSalesStore';
 
@@ -17,14 +30,36 @@ export function MultiDeviceSyncModal({ isOpen, onClose, onNavigateToSettings }: 
   const { 
     status, 
     connectedDevices, 
+    activeDevices,
     latencyMs, 
     lastSyncTime, 
     errorMessage, 
     pendingOfflineCount 
   } = useRealtimeStore();
+  const currentUser = useAuthStore((s) => s.user);
+  const isAdminOrOwner =
+    currentUser?.role === 'admin' ||
+    (currentUser?.role as string) === 'owner' ||
+    Boolean(currentUser?.permissions?.staffAdmin);
 
   const [isSyncingManual, setIsSyncingManual] = useState(false);
   const [syncFeedback, setSyncFeedback] = useState<string | null>(null);
+  const [isEditingDeviceName, setIsEditingDeviceName] = useState(false);
+  const [deviceNameDraft, setDeviceNameDraft] = useState(() => getDeviceLabel());
+
+  const displayDevices: LiveDeviceInfo[] = activeDevices.length > 0
+    ? activeDevices
+    : [{
+        deviceId: getPersistentDeviceId(),
+        deviceName: getDeviceLabel(),
+        deviceType: detectDeviceType(),
+        osBrowser: detectOsBrowser(),
+        userName: currentUser?.name || currentUser?.email || 'Admin',
+        userRole: currentUser?.role || 'admin',
+        permissions: getUserPermissionLabels(),
+        onlineAt: new Date().toISOString(),
+        isCurrentDevice: true
+      }];
 
   if (!isOpen) return null;
 
@@ -101,13 +136,23 @@ export function MultiDeviceSyncModal({ isOpen, onClose, onNavigateToSettings }: 
               <span className="text-[10px] text-slate-400 block mt-0.5">WebSocket ping</span>
             </div>
 
-            <div className="bg-slate-50 border border-slate-200/80 rounded-xl p-3 text-center">
-              <span className="text-[11px] font-bold text-slate-500 uppercase tracking-wider block">Live Devices</span>
-              <span className="text-lg font-mono font-black text-blue-600">
-                {connectedDevices} {connectedDevices === 1 ? 'Counter' : 'Counters'}
-              </span>
-              <span className="text-[10px] text-slate-400 block mt-0.5">Active swarm</span>
-            </div>
+            {isAdminOrOwner ? (
+              <div className="bg-slate-50 border border-slate-200/80 rounded-xl p-3 text-center">
+                <span className="text-[11px] font-bold text-slate-500 uppercase tracking-wider block">Live Devices</span>
+                <span className="text-lg font-mono font-black text-blue-600">
+                  {connectedDevices} {connectedDevices === 1 ? 'Counter' : 'Counters'}
+                </span>
+                <span className="text-[10px] text-slate-400 block mt-0.5">Active swarm</span>
+              </div>
+            ) : (
+              <div className="bg-slate-50 border border-slate-200/80 rounded-xl p-3 text-center">
+                <span className="text-[11px] font-bold text-slate-500 uppercase tracking-wider block">Sync Mode</span>
+                <span className="text-sm font-mono font-black text-blue-600 block mt-1">
+                  This Device
+                </span>
+                <span className="text-[10px] text-slate-400 block mt-0.5">Cloud synced</span>
+              </div>
+            )}
 
             <div className="bg-slate-50 border border-slate-200/80 rounded-xl p-3 text-center">
               <span className="text-[11px] font-bold text-slate-500 uppercase tracking-wider block">Offline Queue</span>
@@ -126,40 +171,134 @@ export function MultiDeviceSyncModal({ isOpen, onClose, onNavigateToSettings }: 
             </div>
           </div>
 
-          {/* Device Topology Visual */}
-          <div className="bg-gradient-to-r from-blue-50 to-indigo-50 border border-blue-100 rounded-xl p-4">
-            <span className="text-xs font-bold text-slate-700 uppercase tracking-wider block mb-3">
-              Connected Multi-Device Topology
-            </span>
-            <div className="grid grid-cols-3 gap-2 text-center">
-              <div className="bg-white rounded-lg p-2.5 shadow-2xs border border-blue-200/60 flex flex-col items-center">
-                <Monitor className="w-5 h-5 text-blue-600 mb-1" />
-                <span className="text-xs font-bold text-slate-800">Counter 1</span>
-                <span className="text-[10px] text-slate-500">Main Cashier PC</span>
-                <span className="text-[9px] font-bold text-emerald-600 mt-1 flex items-center gap-1">
-                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-500"></span> Live
-                </span>
-              </div>
+          {/* Connected Devices, Active Users & Permissions (Admin / Owner Only) */}
+          {isAdminOrOwner && (
+          <div className="bg-gradient-to-r from-blue-50 to-indigo-50 border border-blue-100 rounded-xl p-3.5 space-y-2.5">
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-bold text-slate-700 uppercase tracking-wider">
+                Live Connected Devices & Users ({displayDevices.length})
+              </span>
+              <span className="text-[10px] font-semibold text-blue-700">
+                Real-time Presence
+              </span>
+            </div>
 
-              <div className="bg-white rounded-lg p-2.5 shadow-2xs border border-blue-200/60 flex flex-col items-center">
-                <Tablet className="w-5 h-5 text-indigo-600 mb-1" />
-                <span className="text-xs font-bold text-slate-800">Counter 2</span>
-                <span className="text-[10px] text-slate-500">Mobile / Tablet</span>
-                <span className="text-[9px] font-bold text-emerald-600 mt-1 flex items-center gap-1">
-                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-500"></span> Live
-                </span>
-              </div>
+            <div className="space-y-2 max-h-60 overflow-y-auto pr-0.5">
+              {displayDevices.map((dev) => {
+                const DevIcon = dev.deviceType === 'mobile' ? Smartphone : dev.deviceType === 'tablet' ? Tablet : Monitor;
+                const onlineTime = new Date(dev.onlineAt).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' });
+                return (
+                  <div
+                    key={dev.deviceId}
+                    className={`bg-white rounded-xl p-3 shadow-2xs border ${
+                      dev.isCurrentDevice ? 'border-blue-300 ring-1 ring-blue-100' : 'border-slate-200'
+                    }`}
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="flex items-start gap-2.5 min-w-0">
+                        <div className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 ${
+                          dev.deviceType === 'mobile'
+                            ? 'bg-indigo-50 text-indigo-600'
+                            : dev.deviceType === 'tablet'
+                            ? 'bg-violet-50 text-violet-600'
+                            : 'bg-blue-50 text-blue-600'
+                        }`}>
+                          <DevIcon className="w-4 h-4" />
+                        </div>
+                        <div className="min-w-0">
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            {dev.isCurrentDevice && isEditingDeviceName ? (
+                              <div className="flex items-center gap-1">
+                                <input
+                                  type="text"
+                                  value={deviceNameDraft}
+                                  onChange={(e) => setDeviceNameDraft(e.target.value)}
+                                  className="px-2 py-0.5 text-xs font-bold border border-blue-400 rounded bg-white text-slate-900 focus:outline-none w-40"
+                                  autoFocus
+                                />
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setDeviceLabel(deviceNameDraft);
+                                    setIsEditingDeviceName(false);
+                                  }}
+                                  className="p-1 rounded bg-blue-600 text-white cursor-pointer"
+                                  title="Save device name"
+                                >
+                                  <Check className="w-3 h-3" />
+                                </button>
+                              </div>
+                            ) : (
+                              <>
+                                <span className="text-xs font-extrabold text-slate-900 truncate">
+                                  {dev.deviceName}
+                                </span>
+                                {dev.isCurrentDevice && (
+                                  <>
+                                    <span className="text-[9px] font-bold px-1.5 py-0.5 rounded bg-blue-100 text-blue-800">
+                                      This Device
+                                    </span>
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        setDeviceNameDraft(dev.deviceName);
+                                        setIsEditingDeviceName(true);
+                                      }}
+                                      className="p-0.5 text-slate-400 hover:text-blue-600 cursor-pointer"
+                                      title="Rename this device"
+                                    >
+                                      <Edit2 className="w-3 h-3" />
+                                    </button>
+                                  </>
+                                )}
+                              </>
+                            )}
+                          </div>
 
-              <div className="bg-white rounded-lg p-2.5 shadow-2xs border border-blue-200/60 flex flex-col items-center">
-                <Laptop className="w-5 h-5 text-violet-600 mb-1" />
-                <span className="text-xs font-bold text-slate-800">Owner</span>
-                <span className="text-[10px] text-slate-500">Remote / Laptop</span>
-                <span className="text-[9px] font-bold text-emerald-600 mt-1 flex items-center gap-1">
-                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-500"></span> Live
-                </span>
-              </div>
+                          <div className="flex flex-wrap items-center gap-2 mt-1 text-[11px]">
+                            <span className="inline-flex items-center gap-1 font-bold text-slate-800">
+                              <UserIcon className="w-3 h-3 text-blue-600" />
+                              {dev.userName}
+                            </span>
+                            <span className="px-1.5 py-0.5 rounded bg-slate-100 text-slate-700 border border-slate-200 text-[9px] font-extrabold uppercase">
+                              {dev.userRole}
+                            </span>
+                            <span className="text-slate-500 font-medium">{dev.osBrowser}</span>
+                          </div>
+                        </div>
+                      </div>
+
+                      <div className="text-right shrink-0">
+                        <span className="inline-flex items-center gap-1 text-[10px] font-bold text-emerald-600">
+                          <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" /> Live
+                        </span>
+                        <div className="text-[10px] text-slate-400 font-mono mt-0.5">
+                          Since {onlineTime}
+                        </div>
+                      </div>
+                    </div>
+
+                    {dev.permissions.length > 0 && (
+                      <div className="mt-2 pt-2 border-t border-slate-100 flex flex-wrap items-center gap-1">
+                        <span className="text-[9px] font-bold uppercase text-slate-400 mr-1">
+                          Permissions:
+                        </span>
+                        {dev.permissions.map((perm) => (
+                          <span
+                            key={perm}
+                            className="text-[9px] font-bold px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200/80"
+                          >
+                            {perm}
+                          </span>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
             </div>
           </div>
+          )}
 
           {/* 4 Core Real-Time Guarantees */}
           <div className="space-y-2">

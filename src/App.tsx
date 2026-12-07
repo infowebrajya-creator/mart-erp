@@ -24,7 +24,7 @@ import { useSalesStore } from './store/useSalesStore';
 import { useBillingStore } from './store/useBillingStore';
 import { useSettingsStore } from './store/useSettingsStore';
 import { useChatbotStore } from './store/useChatbotStore';
-import { initializeRealtimeLiveSync, useRealtimeStore } from './lib/realtimeSync';
+import { initializeRealtimeLiveSync, updateRealtimePresence, useRealtimeStore } from './lib/realtimeSync';
 import { getSupabaseClient } from './lib/supabase';
 import { db } from './lib/db';
 
@@ -242,6 +242,7 @@ export function App() {
       loadInvoices(true);
       loadSettings();
       initializeRealtimeLiveSync();
+      void updateRealtimePresence();
 
       // Phase 4: Weekly automatic storage retention (prunes >45d audit_logs, >90d drafts, >180d stock_movements)
       try {

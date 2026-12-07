@@ -1,9 +1,10 @@
 import React, { useState } from 'react';
 import { 
   KeyRound, User as UserIcon, Eye, EyeOff, LogIn, Globe, Package, 
-  Receipt, ShoppingBag, ShieldCheck, Headphones, AlertCircle, ArrowRight, Sparkles, Download
+  Receipt, ShoppingBag, ShieldCheck, Headphones, AlertCircle, ArrowRight, Sparkles, Download, Monitor, Camera
 } from 'lucide-react';
 import { useAuthStore, isMobileAppVersion } from '../../store/useAuthStore';
+import { getDeviceLabel, setDeviceLabel, updateRealtimePresence } from '../../lib/realtimeSync';
 import { WINDOWS_EXE_URL } from '../../utils/constants';
 
 interface LoginPageProps {
@@ -17,8 +18,25 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onOpenSupport }) => {
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [rememberDevice, setRememberDevice] = useState(true);
+  const [deviceName, setDeviceName] = useState(() => getDeviceLabel());
+  const [cameraPermStatus, setCameraPermStatus] = useState<'unknown' | 'granted' | 'denied'>('unknown');
   const [errorMsg, setErrorMsg] = useState('');
   const [isLoading, setIsLoading] = useState(false);
+
+  const handleRequestDevicePermissions = async () => {
+    try {
+      if (navigator.mediaDevices?.getUserMedia) {
+        const stream = await navigator.mediaDevices.getUserMedia({ video: true });
+        stream.getTracks().forEach((t) => t.stop());
+        setCameraPermStatus('granted');
+      }
+    } catch {
+      setCameraPermStatus('denied');
+    }
+    if (typeof Notification !== 'undefined' && Notification.permission === 'default') {
+      Notification.requestPermission().catch(() => {});
+    }
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -26,9 +44,12 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onOpenSupport }) => {
     setIsLoading(true);
 
     try {
+      setDeviceLabel(deviceName);
       const res = await login(email, password, rememberDevice);
       if (!res.success) {
         setErrorMsg(res.message || 'Invalid credentials');
+      } else {
+        void updateRealtimePresence();
       }
     } finally {
       setIsLoading(false);
@@ -159,6 +180,44 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onOpenSupport }) => {
                   tabIndex={-1}
                 >
                   {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                </button>
+              </div>
+            </div>
+
+            {/* Counter / Device Name & Hardware Permissions */}
+            <div className="p-2.5 bg-[#FAF6EE] border border-[#E5D7C3] rounded-xl space-y-2">
+              <div>
+                <label className="block text-[11px] font-bold text-[#6B5E4C] uppercase tracking-wider mb-1">
+                  This Device / Counter Name
+                </label>
+                <div className="relative">
+                  <Monitor className="w-3.5 h-3.5 text-[#8C7A65] absolute left-2.5 top-1/2 -translate-y-1/2" />
+                  <input
+                    type="text"
+                    value={deviceName}
+                    onChange={(e) => setDeviceName(e.target.value)}
+                    placeholder="e.g. Counter 1 PC / Owner Mobile"
+                    className="w-full pl-8 pr-3 py-1.5 bg-white border border-[#E5D7C3] rounded-lg text-xs font-bold text-[#0F172A] focus:outline-none focus:border-[#D9683E]"
+                  />
+                </div>
+              </div>
+              <div className="flex items-center justify-between text-[11px]">
+                <span className="text-[#6B5E4C] font-medium flex items-center gap-1">
+                  <Camera className="w-3.5 h-3.5 text-[#D9683E]" />
+                  Camera & Alert Permissions
+                </span>
+                <button
+                  type="button"
+                  onClick={handleRequestDevicePermissions}
+                  className={`px-2 py-0.5 rounded-md font-bold cursor-pointer transition-colors ${
+                    cameraPermStatus === 'granted'
+                      ? 'bg-emerald-100 text-emerald-800 border border-emerald-200'
+                      : cameraPermStatus === 'denied'
+                      ? 'bg-red-100 text-red-800 border border-red-200'
+                      : 'bg-white hover:bg-[#F2E6D5] text-[#0F172A] border border-[#E5D7C3]'
+                  }`}
+                >
+                  {cameraPermStatus === 'granted' ? '✓ Allowed' : cameraPermStatus === 'denied' ? 'Blocked' : 'Allow Permissions'}
                 </button>
               </div>
             </div>

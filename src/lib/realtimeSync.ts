@@ -5,14 +5,128 @@ import { useProductStore } from '../store/useProductStore';
 import { useSalesStore, mapRemoteInvoiceToLocal, resolveNextCloudInvoiceNumber } from '../store/useSalesStore';
 import { useCustomerStore, mapRemoteCustomerToLocal, toSupabaseCustomerPayload } from '../store/useCustomerStore';
 import { usePurchaseStore } from '../store/usePurchaseStore';
+import { useAuthStore } from '../store/useAuthStore';
+import { ROLE_PERMISSION_PRESETS } from '../store/useStaffStore';
 import type { Product, Customer, Invoice, UnitType, GstRate, TaxType, StockMovement, PurchaseInvoice } from '../types';
 
 export type RealtimeStatus = 'disconnected' | 'connecting' | 'connected' | 'reconnecting' | 'error';
+
+export interface LiveDeviceInfo {
+  deviceId: string;
+  deviceName: string;
+  deviceType: 'mobile' | 'tablet' | 'counter_pc';
+  osBrowser: string;
+  userName: string;
+  userRole: string;
+  permissions: string[];
+  onlineAt: string;
+  isCurrentDevice: boolean;
+}
+
+const DEVICE_ID_KEY = 'webrajya_device_id';
+const DEVICE_NAME_KEY = 'webrajya_device_name';
+
+export function getPersistentDeviceId(): string {
+  if (typeof window === 'undefined') return 'server-device';
+  let id = localStorage.getItem(DEVICE_ID_KEY);
+  if (!id) {
+    id = 'dev_' + Date.now().toString(36) + '_' + Math.random().toString(36).substring(2, 6);
+    localStorage.setItem(DEVICE_ID_KEY, id);
+  }
+  return id;
+}
+
+export function detectDeviceType(): 'mobile' | 'tablet' | 'counter_pc' {
+  if (typeof window === 'undefined') return 'counter_pc';
+  const w = window.innerWidth;
+  if (w < 640) return 'mobile';
+  if (w < 1024) return 'tablet';
+  return 'counter_pc';
+}
+
+export function detectOsBrowser(): string {
+  if (typeof navigator === 'undefined') return 'Unknown';
+  const ua = navigator.userAgent || '';
+  let os = 'Desktop';
+  if (/iPhone|iPad|iPod/i.test(ua)) os = /iPad/i.test(ua) ? 'iPadOS' : 'iOS';
+  else if (/Android/i.test(ua)) os = 'Android';
+  else if (/Mac OS X|Macintosh/i.test(ua)) os = 'macOS';
+  else if (/Windows/i.test(ua)) os = 'Windows';
+  else if (/Linux/i.test(ua)) os = 'Linux';
+
+  let browser = 'Browser';
+  if (/Edg\//i.test(ua)) browser = 'Edge';
+  else if (/Chrome\//i.test(ua) && !/Edg\//i.test(ua)) browser = 'Chrome';
+  else if (/Safari\//i.test(ua) && !/Chrome\//i.test(ua)) browser = 'Safari';
+  else if (/Firefox\//i.test(ua)) browser = 'Firefox';
+
+  return `${os} • ${browser}`;
+}
+
+export function getDeviceLabel(): string {
+  if (typeof window === 'undefined') return 'Counter PC';
+  const saved = localStorage.getItem(DEVICE_NAME_KEY);
+  if (saved && saved.trim()) return saved.trim();
+  const type = detectDeviceType();
+  const os = detectOsBrowser().split(' • ')[0];
+  return type === 'mobile' ? `Mobile (${os})` : type === 'tablet' ? `Tablet (${os})` : `Counter PC (${os})`;
+}
+
+export function setDeviceLabel(name: string): void {
+  if (typeof window === 'undefined') return;
+  const trimmed = name.trim();
+  if (trimmed) {
+    localStorage.setItem(DEVICE_NAME_KEY, trimmed);
+  } else {
+    localStorage.removeItem(DEVICE_NAME_KEY);
+  }
+  void updateRealtimePresence();
+}
+
+export function getUserPermissionLabels(): string[] {
+  const user = useAuthStore.getState().user;
+  if (!user) return [];
+  const perms = user.permissions || ROLE_PERMISSION_PRESETS[user.role || 'admin'];
+  const labels: string[] = [];
+  if (perms.billing !== false) labels.push('Invoicing');
+  if (perms.products !== false) labels.push('Products');
+  if (perms.inventory !== false) labels.push('Stock');
+  if (perms.customers !== false) labels.push('Khata');
+  if (perms.sales !== false) labels.push('Sales');
+  if (perms.promotions !== false) labels.push('Offers');
+  if (perms.settings) labels.push('Settings');
+  if (perms.canEditPrice) labels.push('Edit Price');
+  if (perms.canGiveDiscount) labels.push('Discount');
+  return labels;
+}
+
+function buildPresencePayload() {
+  const user = useAuthStore.getState().user;
+  return {
+    deviceId: getPersistentDeviceId(),
+    deviceName: getDeviceLabel(),
+    deviceType: detectDeviceType(),
+    osBrowser: detectOsBrowser(),
+    userName: user?.name || user?.email || 'Guest',
+    userRole: user?.role || 'staff',
+    permissions: getUserPermissionLabels(),
+    onlineAt: new Date().toISOString()
+  };
+}
+
+export async function updateRealtimePresence() {
+  if (activeChannel && useRealtimeStore.getState().status === 'connected') {
+    try {
+      await activeChannel.track(buildPresencePayload());
+    } catch (_) {}
+  }
+}
 
 interface RealtimeStoreState {
   status: RealtimeStatus;
   isOnline: boolean;
   connectedDevices: number;
+  activeDevices: LiveDeviceInfo[];
   lastSyncTime: string | null;
   latencyMs: number | null;
   errorMessage: string | null;
@@ -21,6 +135,7 @@ interface RealtimeStoreState {
   // Actions
   setStatus: (status: RealtimeStatus) => void;
   setConnectedDevices: (count: number) => void;
+  setActiveDevices: (devices: LiveDeviceInfo[]) => void;
   setLastSyncTime: (time: string) => void;
   setLatency: (ms: number) => void;
   setError: (msg: string | null) => void;
@@ -31,6 +146,7 @@ export const useRealtimeStore = create<RealtimeStoreState>((set) => ({
   status: 'disconnected',
   isOnline: typeof navigator !== 'undefined' ? navigator.onLine : true,
   connectedDevices: 1,
+  activeDevices: [],
   lastSyncTime: null,
   latencyMs: null,
   errorMessage: null,
@@ -38,6 +154,7 @@ export const useRealtimeStore = create<RealtimeStoreState>((set) => ({
 
   setStatus: (status) => set({ status, isOnline: status === 'connected' }),
   setConnectedDevices: (connectedDevices) => set({ connectedDevices: Math.max(1, connectedDevices) }),
+  setActiveDevices: (activeDevices) => set({ activeDevices, connectedDevices: Math.max(1, activeDevices.length) }),
   setLastSyncTime: (lastSyncTime) => set({ lastSyncTime }),
   setLatency: (latencyMs) => set({ latencyMs }),
   setError: (errorMessage) => set({ errorMessage }),
@@ -261,9 +378,10 @@ export function initializeRealtimeLiveSync() {
 
   try {
     const channelName = 'store-realtime-channel';
+    const myDeviceId = getPersistentDeviceId();
     const channel = client.channel(channelName, {
       config: {
-        presence: { key: `device-${Math.random().toString(36).substring(2, 7)}` }
+        presence: { key: myDeviceId }
       }
     });
 
@@ -425,11 +543,35 @@ export function initializeRealtimeLiveSync() {
       }
     );
 
-    // 6. MULTI-DEVICE PRESENCE (Tracks number of active counter devices)
+    // 6. MULTI-DEVICE PRESENCE (Tracks active counter devices, users & permissions)
     channel.on('presence', { event: 'sync' }, () => {
       const state = channel.presenceState();
-      const count = Object.keys(state).length;
-      useRealtimeStore.getState().setConnectedDevices(count);
+      const myId = getPersistentDeviceId();
+      const deviceMap = new Map<string, LiveDeviceInfo>();
+
+      for (const [key, presences] of Object.entries(state)) {
+        const list = Array.isArray(presences) ? presences : [];
+        const latest: any = list[list.length - 1];
+        if (!latest) continue;
+        const devId = latest.deviceId || key;
+        deviceMap.set(devId, {
+          deviceId: devId,
+          deviceName: latest.deviceName || 'Counter Device',
+          deviceType: latest.deviceType || 'counter_pc',
+          osBrowser: latest.osBrowser || 'Browser',
+          userName: latest.userName || 'Staff',
+          userRole: latest.userRole || 'staff',
+          permissions: Array.isArray(latest.permissions) ? latest.permissions : [],
+          onlineAt: latest.onlineAt || new Date().toISOString(),
+          isCurrentDevice: devId === myId
+        });
+      }
+
+      const sortedDevices = Array.from(deviceMap.values()).sort((a, b) => {
+        if (a.isCurrentDevice !== b.isCurrentDevice) return a.isCurrentDevice ? -1 : 1;
+        return b.onlineAt.localeCompare(a.onlineAt);
+      });
+      useRealtimeStore.getState().setActiveDevices(sortedDevices);
     });
 
     // 7. SUBSCRIBE & CHANNEL STATUS
@@ -440,11 +582,8 @@ export function initializeRealtimeLiveSync() {
         useRealtimeStore.getState().setError(null);
         useRealtimeStore.getState().setLastSyncTime(new Date().toLocaleTimeString('en-IN'));
 
-        // Track self in presence
-        await channel.track({
-          onlineAt: new Date().toISOString(),
-          deviceType: typeof window !== 'undefined' && window.innerWidth < 768 ? 'mobile' : 'counter_pc'
-        });
+        // Track self in presence with full device, user, and permissions details
+        await channel.track(buildPresencePayload());
 
         // Flush any pending offline transactions buffered locally
         flushOfflineBuffer().catch(() => {});
