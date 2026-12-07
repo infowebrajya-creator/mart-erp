@@ -81,8 +81,9 @@ export const SettingsSection: React.FC<SettingsSectionProps> = ({ onToast }) => 
   );
 
   // Gemini AI Key State
-  const { geminiApiKey, setGeminiApiKey } = usePurchaseStore();
+  const { geminiApiKey, openaiApiKey, aiProvider, setGeminiApiKey, setOpenaiApiKey, setAiProvider } = usePurchaseStore();
   const [apiKeyInput, setApiKeyInput] = useState(geminiApiKey);
+  const [openaiKeyInput, setOpenaiKeyInput] = useState(openaiApiKey);
   const [showApiKey, setShowApiKey] = useState(false);
   const [isTestingAi, setIsTestingAi] = useState(false);
   
@@ -2902,9 +2903,9 @@ export const SettingsSection: React.FC<SettingsSectionProps> = ({ onToast }) => 
                 </p>
               </div>
               <span className={`text-[10px] font-black uppercase px-2 py-0.5 rounded-full border ${
-                geminiApiKey ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : 'bg-amber-50 text-amber-700 border-amber-200'
+                geminiApiKey || openaiApiKey ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : 'bg-amber-50 text-amber-700 border-amber-200'
               }`}>
-                {geminiApiKey ? 'AI Active' : 'Key Required'}
+                {geminiApiKey || openaiApiKey ? 'AI Active' : 'Key Required'}
               </span>
             </div>
 
@@ -2966,8 +2967,49 @@ export const SettingsSection: React.FC<SettingsSectionProps> = ({ onToast }) => 
                   </button>
                 </div>
                 <p className="text-[11px] text-[#64748B] mt-1.5">
-                  Your key is stored securely in your browser's local storage and used directly for AI requests.
+                  Your key is stored securely in your browser&apos;s local storage and used directly for AI requests.
                 </p>
+              </div>
+
+              <div className="pt-3 border-t border-slate-100 space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <label className="text-xs font-bold text-[#172B4D]">
+                    Bill Scanner AI Provider
+                  </label>
+                  <div className="inline-flex bg-[#F1F5F9] border border-[#CBD5E1] rounded-lg p-0.5 gap-0.5">
+                    <button
+                      type="button"
+                      onClick={() => setAiProvider('gemini')}
+                      className={`px-3 py-1 rounded-md text-xs font-extrabold cursor-pointer ${
+                        aiProvider === 'gemini' ? 'bg-[#2563EB] text-white' : 'text-[#475569]'
+                      }`}
+                    >
+                      Google Gemini (Photo & PDF)
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setAiProvider('openai')}
+                      className={`px-3 py-1 rounded-md text-xs font-extrabold cursor-pointer ${
+                        aiProvider === 'openai' ? 'bg-[#10A37F] text-white' : 'text-[#475569]'
+                      }`}
+                    >
+                      ChatGPT / OpenAI (Photo)
+                    </button>
+                  </div>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-bold text-[#172B4D] mb-1.5">
+                    OpenAI / ChatGPT API Key (Optional)
+                  </label>
+                  <input
+                    type={showApiKey ? 'text' : 'password'}
+                    placeholder="sk-..."
+                    value={openaiKeyInput}
+                    onChange={(e) => setOpenaiKeyInput(e.target.value)}
+                    className="w-full px-3 py-2.5 bg-[#F8FAFC] border border-[#CBD5E1] rounded-xl text-xs font-mono text-[#0F172A] focus:outline-none focus:border-[#10A37F] focus:bg-white transition-all"
+                  />
+                </div>
               </div>
 
               {/* Action Buttons */}
@@ -3000,7 +3042,10 @@ export const SettingsSection: React.FC<SettingsSectionProps> = ({ onToast }) => 
 
                 <button
                   type="button"
-                  onClick={handleSaveGeminiKey}
+                  onClick={() => {
+                    setOpenaiApiKey(openaiKeyInput);
+                    handleSaveGeminiKey();
+                  }}
                   className="px-5 py-2 bg-[#2563EB] hover:bg-[#1D4ED8] text-white rounded-xl text-xs font-bold flex items-center gap-1.5 shadow-xs cursor-pointer active:scale-95 transition-all"
                 >
                   <Save className="w-3.5 h-3.5" />

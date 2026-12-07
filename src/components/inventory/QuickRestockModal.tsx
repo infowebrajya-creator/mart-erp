@@ -318,6 +318,7 @@ export const QuickRestockModal: React.FC<QuickRestockModalProps> = ({
         isOpen={isCameraOpen}
         onClose={() => setIsCameraOpen(false)}
         onScan={handleCameraScan}
+        continuous={true}
       />
     </>
   );

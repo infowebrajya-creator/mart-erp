@@ -381,15 +381,9 @@ const GEMINI_BILL_RESPONSE_SCHEMA = {
 };
 
 /**
- * Call Gemini Vision AI with multi-format FMCG/Mart bill extraction and built-in quality gate.
+ * Shared extraction prompt for Gemini & OpenAI Vision bill parsing.
  */
-export async function extractBillWithGemini(
-  base64Image: string,
-  mimeType: string,
-  apiKey: string,
-  options?: { skipQualityGate?: boolean }
-): Promise<ExtractedBill> {
-  const prompt = `You are a high-accuracy Indian FMCG, grocery, and general-mart purchase bill parser.
+const BILL_EXTRACTION_PROMPT = `You are a high-accuracy Indian FMCG, grocery, and general-mart purchase bill parser.
 
 STEP 1 — IMAGE CLARITY & DOCUMENT GATE (MANDATORY):
 First evaluate if the image is a readable purchase bill / invoice / delivery challan:
@@ -421,6 +415,17 @@ HANDWRITTEN EDITS & CROSSED-OUT ROWS:
 - Capture any bottom "Market Return" or "Credit/Debit Adj" in "totals.adjustments" (negative if subtracted from bill total).
 
 Extract EVERY valid line item without skipping or summarizing.`;
+
+/**
+ * Call Gemini Vision AI with multi-format FMCG/Mart bill extraction and built-in quality gate.
+ */
+export async function extractBillWithGemini(
+  base64Image: string,
+  mimeType: string,
+  apiKey: string,
+  options?: { skipQualityGate?: boolean }
+): Promise<ExtractedBill> {
+  const prompt = BILL_EXTRACTION_PROMPT;
 
   const CANDIDATE_MODELS = ['gemini-2.5-flash', 'gemini-2.0-flash', 'gemini-1.5-flash'];
   let lastError: any = null;
@@ -479,6 +484,93 @@ Extract EVERY valid line item without skipping or summarizing.`;
   }
 
   throw lastError || new Error('No compatible Gemini model could be reached for bill extraction.');
+}
+
+/**
+ * Call OpenAI / ChatGPT Vision API (gpt-4o-mini / gpt-4o) with the same structured bill schema.
+ */
+export async function extractBillWithOpenAI(
+  base64Image: string,
+  mimeType: string,
+  apiKey: string,
+  options?: { skipQualityGate?: boolean }
+): Promise<ExtractedBill> {
+  if (mimeType === 'application/pdf') {
+    throw new Error(
+      'ChatGPT (OpenAI) Vision API supports image uploads (JPG/PNG/WEBP). For PDF bills, please switch AI Provider to Gemini API or upload a photo/screenshot of the PDF.'
+    );
+  }
+
+  const jsonShapeHint = `
+Return ONLY a valid JSON object matching this exact structure:
+{
+  "qualityCheck": { "isBillDocument": boolean, "isReadable": boolean, "issues": string[], "declineReason": string, "suggestedRotation": 0 },
+  "documentType": "TAX_INVOICE" | "DELIVERY_CHALLAN" | "ESTIMATE",
+  "hasGst": boolean,
+  "supplier": { "name": string, "gstin": string, "mobile": string, "invoiceNumber": string, "invoiceDate": string },
+  "items": [
+    {
+      "rawName": string, "sku": string, "barcode": string, "hsnCode": string, "packInfo": string,
+      "caseQty": number, "quantity": number, "freeQuantity": number, "unit": string,
+      "mrp": number, "purchaseRate": number, "discountAmount": number, "gstRate": number,
+      "totalAmount": number, "isStruckThrough": boolean
+    }
+  ],
+  "totals": { "subtotal": number, "totalDiscount": number, "totalGst": number, "adjustments": number, "roundOff": number, "grandTotal": number }
+}`;
+
+  const MODELS = ['gpt-4o-mini', 'gpt-4o'];
+  let lastError: any = null;
+
+  for (const model of MODELS) {
+    try {
+      const response = await fetch('https://api.openai.com/v1/chat/completions', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${apiKey.trim()}`,
+        },
+        body: JSON.stringify({
+          model,
+          temperature: 0.1,
+          response_format: { type: 'json_object' },
+          messages: [
+            {
+              role: 'user',
+              content: [
+                { type: 'text', text: `${BILL_EXTRACTION_PROMPT}\n\n${jsonShapeHint}` },
+                {
+                  type: 'image_url',
+                  image_url: {
+                    url: `data:${mimeType};base64,${base64Image}`,
+                    detail: 'high',
+                  },
+                },
+              ],
+            },
+          ],
+        }),
+      });
+
+      if (!response.ok) {
+        const errBody = await response.text();
+        throw new Error(`OpenAI API Error (${response.status}): ${errBody}`);
+      }
+
+      const result = await response.json();
+      const textContent = result?.choices?.[0]?.message?.content;
+      if (textContent) {
+        return parseAndSanitizeBillJson(textContent, options);
+      }
+    } catch (err: any) {
+      if (err instanceof BillDeclinedError) {
+        throw err;
+      }
+      lastError = err;
+    }
+  }
+
+  throw lastError || new Error('Failed to extract bill with OpenAI / ChatGPT API.');
 }
 
 /**

@@ -6,18 +6,21 @@ interface CameraScannerModalProps {
   isOpen: boolean;
   onClose: () => void;
   onScan: (barcode: string) => void;
+  continuous?: boolean;
 }
 
 export const CameraScannerModal: React.FC<CameraScannerModalProps> = ({
   isOpen,
   onClose,
-  onScan
+  onScan,
+  continuous = false,
 }) => {
   const videoRef = useRef<HTMLVideoElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const streamRef = useRef<MediaStream | null>(null);
   const animationFrameRef = useRef<number | null>(null);
   const zxingReaderRef = useRef<BrowserMultiFormatReader | null>(null);
+  const cooldownUntilRef = useRef<number>(0);
 
   const [hasCameraPermission, setHasCameraPermission] = useState<boolean | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -27,6 +30,10 @@ export const CameraScannerModal: React.FC<CameraScannerModalProps> = ({
   const [activeEngine, setActiveEngine] = useState<'native' | 'zxing'>('zxing');
   const [isProcessingPhoto, setIsProcessingPhoto] = useState<boolean>(false);
   const [successResult, setSuccessResult] = useState<{ code: string; format: string } | null>(null);
+  const [isContinuous, setIsContinuous] = useState<boolean>(continuous);
+  const [scannedCount, setScannedCount] = useState<number>(0);
+  const isContinuousRef = useRef<boolean>(continuous);
+  isContinuousRef.current = isContinuous;
 
   const startCamera = async () => {
     setErrorMessage(null);
@@ -142,13 +149,17 @@ export const CameraScannerModal: React.FC<CameraScannerModalProps> = ({
       return;
     }
 
+    setIsContinuous(continuous);
+    setScannedCount(0);
+    setSuccessResult(null);
+    cooldownUntilRef.current = 0;
     startCamera();
 
     return () => {
       stopCamera();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isOpen, facingMode]);
+  }, [isOpen, facingMode, continuous]);
 
   const toggleTorch = async () => {
     if (!streamRef.current) return;
@@ -202,7 +213,17 @@ export const CameraScannerModal: React.FC<CameraScannerModalProps> = ({
       format: formatName || (cleanDigits.length === 13 ? 'EAN-13' : '1D Barcode')
     });
 
-    // Provide immediate visual feedback on the detected barcode number before closing
+    if (isContinuousRef.current) {
+      cooldownUntilRef.current = Date.now() + 1400;
+      setScannedCount((prev) => prev + 1);
+      onScan(cleanDigits);
+      setTimeout(() => {
+        setSuccessResult(null);
+      }, 950);
+      return;
+    }
+
+    // Single-scan mode: brief feedback then close
     setTimeout(() => {
       onScan(cleanDigits);
       onClose();
@@ -259,6 +280,11 @@ export const CameraScannerModal: React.FC<CameraScannerModalProps> = ({
     let lastScanTime = 0;
     const detectFrame = async (timestamp: number) => {
       if (isHandled) return;
+
+      if (Date.now() < cooldownUntilRef.current) {
+        animationFrameRef.current = requestAnimationFrame(detectFrame);
+        return;
+      }
 
       if (!videoRef.current || videoRef.current.readyState < 2) {
         animationFrameRef.current = requestAnimationFrame(detectFrame);
@@ -414,9 +440,12 @@ export const CameraScannerModal: React.FC<CameraScannerModalProps> = ({
 
         // Barcode successfully recognized!
         if (detectedText) {
-          isHandled = true;
+          if (!isContinuousRef.current) {
+            isHandled = true;
+            handleSuccessfulBarcode(detectedText, detectedFormatName);
+            return;
+          }
           handleSuccessfulBarcode(detectedText, detectedFormatName);
-          return;
         }
       }
 
@@ -560,13 +589,27 @@ export const CameraScannerModal: React.FC<CameraScannerModalProps> = ({
             </div>
           </div>
 
-          <button
-            type="button"
-            onClick={onClose}
-            className="w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center text-white/80 hover:text-white transition-colors cursor-pointer"
-          >
-            <X className="w-4 h-4" />
-          </button>
+          <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() => setIsContinuous((prev) => !prev)}
+              className={`px-2 py-1 rounded-full text-[10px] font-extrabold border transition-colors cursor-pointer ${
+                isContinuous
+                  ? 'bg-emerald-500/25 text-emerald-200 border-emerald-400/50'
+                  : 'bg-white/10 text-blue-200 border-white/20'
+              }`}
+              title="Toggle continuous multi-item scanning"
+            >
+              {isContinuous ? `Continuous${scannedCount > 0 ? ` (${scannedCount})` : ''}` : 'Single Scan'}
+            </button>
+            <button
+              type="button"
+              onClick={onClose}
+              className="px-2.5 h-8 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center gap-1 text-white/90 hover:text-white text-[11px] font-bold transition-colors cursor-pointer"
+            >
+              {scannedCount > 0 ? <span>Done</span> : <X className="w-4 h-4" />}
+            </button>
+          </div>
         </div>
 
         {/* Video Viewport */}

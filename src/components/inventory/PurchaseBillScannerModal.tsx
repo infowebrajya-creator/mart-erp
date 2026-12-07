@@ -9,7 +9,7 @@ import { useProductStore } from '../../store/useProductStore';
 import { usePurchaseStore } from '../../store/usePurchaseStore';
 import { matchCatalogItem } from '../../lib/catalogMatcher';
 import { 
-  preprocessImage, extractBillWithGemini, rotateImageDataUrl,
+  preprocessImage, extractBillWithGemini, extractBillWithOpenAI, rotateImageDataUrl,
   BillDeclinedError, DEMO_PURCHASE_BILLS,
   CHATGPT_BILL_PROMPT, parseChatGptBillOutput,
   type ExtractedBill, type ExtractedBillItem, type BillDocumentType
@@ -40,7 +40,15 @@ export const PurchaseBillScannerModal: React.FC<PurchaseBillScannerModalProps> =
   onToast
 }) => {
   const { products } = useProductStore();
-  const { inwardPurchaseInvoice, geminiApiKey, setGeminiApiKey } = usePurchaseStore();
+  const {
+    inwardPurchaseInvoice,
+    geminiApiKey,
+    openaiApiKey,
+    aiProvider,
+    setGeminiApiKey,
+    setOpenaiApiKey,
+    setAiProvider,
+  } = usePurchaseStore();
 
   const [step, setStep] = useState<ScanStep>('CAPTURE');
   const [processingStatus, setProcessingStatus] = useState<string>('Preparing image...');
@@ -89,6 +97,8 @@ export const PurchaseBillScannerModal: React.FC<PurchaseBillScannerModalProps> =
   // Key configuration toggle
   const [isConfiguringKey, setIsConfiguringKey] = useState(false);
   const [keyInput, setKeyInput] = useState(geminiApiKey || '');
+  const [openaiKeyInput, setOpenaiKeyInput] = useState(openaiApiKey || '');
+  const [uploadError, setUploadError] = useState<string | null>(null);
 
   // Camera stream refs
   const videoRef = useRef<HTMLVideoElement>(null);
@@ -182,6 +192,7 @@ export const PurchaseBillScannerModal: React.FC<PurchaseBillScannerModalProps> =
   const processCapturedImage = async (dataUrl: string, options?: { skipQualityGate?: boolean }) => {
     setCapturedImage(dataUrl);
     setDeclineInfo(null);
+    setUploadError(null);
     setPreviewZoom(1);
     setStep('PROCESSING');
     setProcessingStatus('Checking image clarity & enhancing resolution...');
@@ -198,8 +209,21 @@ export const PurchaseBillScannerModal: React.FC<PurchaseBillScannerModalProps> =
         return;
       }
 
-      // Check if Gemini API key exists
-      if (geminiApiKey.trim()) {
+      const useOpenAi =
+        (aiProvider === 'openai' && openaiApiKey.trim().length > 0) ||
+        (!geminiApiKey.trim() && openaiApiKey.trim().length > 0);
+
+      if (useOpenAi) {
+        setProcessingStatus('Extracting bill items using ChatGPT (OpenAI) Vision AI...');
+        const extracted = await extractBillWithOpenAI(
+          preprocessed.base64,
+          preprocessed.mimeType,
+          openaiApiKey.trim(),
+          { skipQualityGate: options?.skipQualityGate }
+        );
+        setCapturedImage(preprocessed.dataUrl);
+        loadExtractedBillIntoReview(extracted);
+      } else if (geminiApiKey.trim()) {
         setProcessingStatus('Detecting bill format, reading line items & verifying totals...');
         const extracted = await extractBillWithGemini(
           preprocessed.base64,
@@ -222,7 +246,10 @@ export const PurchaseBillScannerModal: React.FC<PurchaseBillScannerModalProps> =
 
         loadExtractedBillIntoReview(extracted);
       } else {
-        onToast('info', 'Gemini API Key Required', 'Please enter your Google Gemini API key in Settings > AI Config to extract purchase bills live.');
+        const msg = 'No AI API Key configured. Please paste your Google Gemini API key or ChatGPT (OpenAI) API key below to scan uploaded bills.';
+        setUploadError(msg);
+        setIsConfiguringKey(true);
+        onToast('info', 'AI API Key Required', msg);
         setStep('CAPTURE');
       }
     } catch (err: any) {
@@ -236,7 +263,9 @@ export const PurchaseBillScannerModal: React.FC<PurchaseBillScannerModalProps> =
         return;
       }
       console.error('Extraction error:', err);
-      onToast('error', 'AI Extraction Error', err?.message || 'Could not parse bill');
+      const errMsg = err?.message || 'Could not parse bill';
+      setUploadError(errMsg);
+      onToast('error', 'AI Extraction Error', errMsg);
       setStep('CAPTURE');
     }
   };
@@ -398,8 +427,14 @@ export const PurchaseBillScannerModal: React.FC<PurchaseBillScannerModalProps> =
 
   const handleSaveApiKey = () => {
     setGeminiApiKey(keyInput);
+    setOpenaiApiKey(openaiKeyInput);
+    setUploadError(null);
     setIsConfiguringKey(false);
-    onToast('success', 'Gemini API Key Saved', 'You can now scan custom purchase bills live with Google Vision AI.');
+    onToast(
+      'success',
+      'AI API Key Saved',
+      `Active provider: ${aiProvider === 'openai' ? 'ChatGPT (OpenAI)' : 'Google Gemini'}. You can now upload & scan bills.`
+    );
   };
 
   const handleOpenChatGpt = async () => {
@@ -506,29 +541,67 @@ export const PurchaseBillScannerModal: React.FC<PurchaseBillScannerModalProps> =
 
         {/* API Key Drawer */}
         {isConfiguringKey && step === 'CAPTURE' && (
-          <div className="p-3 bg-[#FEF3C7] border-b border-[#FDE68A] flex flex-col sm:flex-row items-center justify-between gap-2 text-xs">
-            <div className="flex-1 w-full">
-              <div className="font-bold text-[#92400E] flex items-center gap-1">
-                <Key className="w-3.5 h-3.5" /> Google Gemini Flash API Key (Optional)
+          <div className="p-3 bg-[#FEF3C7] border-b border-[#FDE68A] space-y-2.5 text-xs">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="font-bold text-[#92400E] flex items-center gap-1.5">
+                <Key className="w-3.5 h-3.5" /> AI Vision API Configuration
               </div>
-              <p className="text-[10px] text-[#78350F] mt-0.5">
-                Get a 100% free API key directly from <a href="https://aistudio.google.com/app/api-keys" target="_blank" rel="noopener noreferrer" className="underline font-bold">aistudio.google.com/app/api-keys</a> to scan real paper bills live.
-              </p>
-              <input
-                type="password"
-                placeholder="Paste AI Studio Key (AIzaSy...)"
-                value={keyInput}
-                onChange={(e) => setKeyInput(e.target.value)}
-                className="w-full mt-1.5 px-3 py-1.5 bg-white border border-[#D8E1EC] rounded-lg text-xs font-mono focus:outline-none focus:border-[#2563EB]"
-              />
+              <div className="inline-flex bg-white border border-[#F59E0B]/40 rounded-lg p-0.5 gap-0.5">
+                <button
+                  type="button"
+                  onClick={() => setAiProvider('gemini')}
+                  className={`px-2.5 py-1 rounded-md text-[11px] font-extrabold cursor-pointer ${
+                    aiProvider === 'gemini' ? 'bg-[#2563EB] text-white' : 'text-[#78350F]'
+                  }`}
+                >
+                  Gemini API (Photo & PDF)
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setAiProvider('openai')}
+                  className={`px-2.5 py-1 rounded-md text-[11px] font-extrabold cursor-pointer ${
+                    aiProvider === 'openai' ? 'bg-[#10A37F] text-white' : 'text-[#78350F]'
+                  }`}
+                >
+                  ChatGPT / OpenAI API (Photo)
+                </button>
+              </div>
             </div>
-            <div className="flex items-center gap-1.5 self-end sm:self-auto shrink-0">
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              <div>
+                <label className="block text-[10px] font-bold text-[#78350F] mb-0.5">
+                  Google Gemini API Key (<a href="https://aistudio.google.com/app/api-keys" target="_blank" rel="noopener noreferrer" className="underline">Free Key</a>)
+                </label>
+                <input
+                  type="password"
+                  placeholder="AIzaSy..."
+                  value={keyInput}
+                  onChange={(e) => setKeyInput(e.target.value)}
+                  className="w-full px-3 py-1.5 bg-white border border-[#D8E1EC] rounded-lg text-xs font-mono focus:outline-none focus:border-[#2563EB]"
+                />
+              </div>
+              <div>
+                <label className="block text-[10px] font-bold text-[#78350F] mb-0.5">
+                  OpenAI / ChatGPT API Key (<a href="https://platform.openai.com/api-keys" target="_blank" rel="noopener noreferrer" className="underline">API Keys</a>)
+                </label>
+                <input
+                  type="password"
+                  placeholder="sk-..."
+                  value={openaiKeyInput}
+                  onChange={(e) => setOpenaiKeyInput(e.target.value)}
+                  className="w-full px-3 py-1.5 bg-white border border-[#D8E1EC] rounded-lg text-xs font-mono focus:outline-none focus:border-[#10A37F]"
+                />
+              </div>
+            </div>
+
+            <div className="flex items-center justify-end gap-1.5">
               <button
                 type="button"
                 onClick={handleSaveApiKey}
                 className="px-3 py-1.5 bg-[#2563EB] text-white rounded-lg font-bold text-xs shadow-xs cursor-pointer hover:bg-[#1D4ED8]"
               >
-                Save Key
+                Save Settings
               </button>
               <button
                 type="button"
@@ -543,6 +616,24 @@ export const PurchaseBillScannerModal: React.FC<PurchaseBillScannerModalProps> =
 
         {/* Content Step Viewport */}
         <div className="flex-1 overflow-y-auto min-h-0 p-3 sm:p-5">
+          {uploadError && step === 'CAPTURE' && (
+            <div className="mb-3 p-3 bg-red-50 border border-red-200 rounded-xl flex items-start justify-between gap-2 text-xs text-red-800">
+              <div className="flex items-start gap-2">
+                <AlertTriangle className="w-4 h-4 text-red-600 shrink-0 mt-0.5" />
+                <div>
+                  <div className="font-extrabold">Upload / Extraction Failed</div>
+                  <div className="text-[11px] mt-0.5 break-words">{uploadError}</div>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setUploadError(null)}
+                className="p-1 text-red-500 hover:text-red-800 cursor-pointer"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            </div>
+          )}
           {/* STEP 1: CAPTURE */}
           {step === 'CAPTURE' && (
             <div className="space-y-4">

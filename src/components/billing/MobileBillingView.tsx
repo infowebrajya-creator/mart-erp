@@ -219,6 +219,7 @@ export const MobileBillingView: React.FC<MobileBillingViewProps> = ({
       triggerHaptic([70, 40, 70]);
       playError();
       setSearchQuery(rawCode);
+      setIsCameraScannerOpen(false);
       onToast('error', 'No Result — Add Product First', `Barcode "${rawCode}" is not in database. Add product first.`);
       setQuickAddQuery(rawCode);
     }
@@ -1242,6 +1243,7 @@ export const MobileBillingView: React.FC<MobileBillingViewProps> = ({
         isOpen={isCameraScannerOpen}
         onClose={() => setIsCameraScannerOpen(false)}
         onScan={handleCameraBarcodeScanned}
+        continuous={true}
       />
 
       {/* Quick Price Keypad Modal */}

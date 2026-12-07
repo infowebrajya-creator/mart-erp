@@ -5,17 +5,23 @@ import { requireOnlineSupabase } from '../lib/supabase';
 import { useProductStore } from './useProductStore';
 import { createSuggestedProduct } from '../lib/catalogMatcher';
 
+export type AiVisionProvider = 'gemini' | 'openai';
+
 interface PurchaseState {
   purchaseInvoices: PurchaseInvoice[];
   suppliers: Supplier[];
   isLoading: boolean;
   geminiApiKey: string;
+  openaiApiKey: string;
+  aiProvider: AiVisionProvider;
 
   // Actions
   loadPurchases: () => Promise<void>;
   loadSuppliers: () => Promise<void>;
   addPurchaseFromCloud: (purchase: PurchaseInvoice) => Promise<void>;
   setGeminiApiKey: (key: string) => void;
+  setOpenaiApiKey: (key: string) => void;
+  setAiProvider: (provider: AiVisionProvider) => void;
   inwardPurchaseInvoice: (params: {
     supplier: {
       name: string;
@@ -37,13 +43,27 @@ interface PurchaseState {
 }
 
 const STORAGE_API_KEY = 'webrajya_gemini_api_key';
+const STORAGE_OPENAI_KEY = 'webrajya_openai_api_key';
+const STORAGE_AI_PROVIDER = 'webrajya_ai_provider';
 const ENV_API_KEY = (import.meta as any).env?.VITE_GEMINI_API_KEY || '';
+const ENV_OPENAI_KEY = (import.meta as any).env?.VITE_OPENAI_API_KEY || '';
+
+function readStorageStr(key: string, fallback = ''): string {
+  if (typeof window === 'undefined') return fallback;
+  try {
+    return localStorage.getItem(key) || fallback;
+  } catch {
+    return fallback;
+  }
+}
 
 export const usePurchaseStore = create<PurchaseState>((set, get) => ({
   purchaseInvoices: [],
   suppliers: [],
   isLoading: false,
-  geminiApiKey: ENV_API_KEY,
+  geminiApiKey: readStorageStr(STORAGE_API_KEY, ENV_API_KEY),
+  openaiApiKey: readStorageStr(STORAGE_OPENAI_KEY, ENV_OPENAI_KEY),
+  aiProvider: (readStorageStr(STORAGE_AI_PROVIDER, 'gemini') as AiVisionProvider) === 'openai' ? 'openai' : 'gemini',
 
   loadPurchases: async () => {
     try {
@@ -64,7 +84,28 @@ export const usePurchaseStore = create<PurchaseState>((set, get) => ({
   },
 
   setGeminiApiKey: (key: string) => {
-    set({ geminiApiKey: key.trim() });
+    const clean = key.trim();
+    try {
+      if (clean) localStorage.setItem(STORAGE_API_KEY, clean);
+      else localStorage.removeItem(STORAGE_API_KEY);
+    } catch {}
+    set({ geminiApiKey: clean });
+  },
+
+  setOpenaiApiKey: (key: string) => {
+    const clean = key.trim();
+    try {
+      if (clean) localStorage.setItem(STORAGE_OPENAI_KEY, clean);
+      else localStorage.removeItem(STORAGE_OPENAI_KEY);
+    } catch {}
+    set({ openaiApiKey: clean });
+  },
+
+  setAiProvider: (aiProvider: AiVisionProvider) => {
+    try {
+      localStorage.setItem(STORAGE_AI_PROVIDER, aiProvider);
+    } catch {}
+    set({ aiProvider });
   },
 
   inwardPurchaseInvoice: async ({ supplier, items, billImageUrl }) => {
