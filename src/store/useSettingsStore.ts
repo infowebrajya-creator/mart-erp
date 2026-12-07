@@ -3,6 +3,35 @@ import { ShopProfile, PrintSettings, BillingSettings, SupabaseConfig } from '../
 import { db, DEFAULT_SHOP_PROFILE, DEFAULT_PRINT_SETTINGS, DEFAULT_BILLING_SETTINGS, DEFAULT_SUPABASE_CONFIG } from '../lib/db';
 import { resetSupabaseClient, testSupabaseConnection, getSupabaseClient } from '../lib/supabase';
 import { useBillingStore } from './useBillingStore';
+import { usePurchaseStore } from './usePurchaseStore';
+import { setSoundEnabled } from '../utils/audio';
+
+function applyRuntimeSettingsFromBilling(b: BillingSettings) {
+  useBillingStore.setState((prev) => ({
+    restrictZeroStockBilling: b.restrictZeroStockBilling === true,
+    defaultInvoiceType: b.defaultInvoiceType || 'simple',
+    invoiceType: prev.items.length === 0 ? (b.defaultInvoiceType || 'simple') : prev.invoiceType,
+  }));
+
+  const purchaseState = usePurchaseStore.getState();
+  if (b.geminiApiKey !== undefined && b.geminiApiKey.trim()) {
+    purchaseState.setGeminiApiKey(b.geminiApiKey);
+  }
+  if (b.openaiApiKey !== undefined && b.openaiApiKey.trim()) {
+    purchaseState.setOpenaiApiKey(b.openaiApiKey);
+  }
+  if (b.aiProvider === 'gemini' || b.aiProvider === 'openai') {
+    purchaseState.setAiProvider(b.aiProvider);
+  }
+  if (b.chatGptUrl && typeof window !== 'undefined') {
+    try {
+      localStorage.setItem('webrajya_chatgpt_project_url', b.chatGptUrl);
+    } catch {}
+  }
+  if (typeof b.soundEnabled === 'boolean') {
+    setSoundEnabled(b.soundEnabled);
+  }
+}
 
 interface SettingsState {
   shopProfile: ShopProfile;
@@ -61,11 +90,7 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
         supabaseConfig: supaRec ? supaRec.value : DEFAULT_SUPABASE_CONFIG,
         isLoading: false
       });
-      useBillingStore.setState((prev) => ({
-        restrictZeroStockBilling: currentBilling.restrictZeroStockBilling === true,
-        defaultInvoiceType: currentBilling.defaultInvoiceType || 'simple',
-        invoiceType: prev.items.length === 0 ? (currentBilling.defaultInvoiceType || 'simple') : prev.invoiceType
-      }));
+      applyRuntimeSettingsFromBilling(currentBilling);
 
       // 3. Non-blocking Cloud Sync: Fetch Shop Profile from Supabase
       const client = getSupabaseClient();
@@ -108,11 +133,7 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
             const remoteBilling: BillingSettings = { ...DEFAULT_BILLING_SETTINGS, ...remoteData.billing_settings };
             await db.keyValueSettings.put({ key: 'billingSettings', value: remoteBilling });
             set({ billingSettings: remoteBilling });
-            useBillingStore.setState((prev) => ({
-              restrictZeroStockBilling: remoteBilling.restrictZeroStockBilling === true,
-              defaultInvoiceType: remoteBilling.defaultInvoiceType || 'simple',
-              invoiceType: prev.items.length === 0 ? (remoteBilling.defaultInvoiceType || 'simple') : prev.invoiceType
-            }));
+            applyRuntimeSettingsFromBilling(remoteBilling);
           }
         } catch (_) {}
       }

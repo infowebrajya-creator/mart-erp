@@ -7,6 +7,7 @@ import {
 } from 'lucide-react';
 import { useProductStore } from '../../store/useProductStore';
 import { usePurchaseStore } from '../../store/usePurchaseStore';
+import { useSettingsStore } from '../../store/useSettingsStore';
 import { matchCatalogItem } from '../../lib/catalogMatcher';
 import { 
   preprocessImage, extractBillWithGemini, extractBillWithOpenAI, rotateImageDataUrl,
@@ -49,6 +50,7 @@ export const PurchaseBillScannerModal: React.FC<PurchaseBillScannerModalProps> =
     setOpenaiApiKey,
     setAiProvider,
   } = usePurchaseStore();
+  const { billingSettings, saveBillingSettings } = useSettingsStore();
 
   const [step, setStep] = useState<ScanStep>('CAPTURE');
   const [processingStatus, setProcessingStatus] = useState<string>('Preparing image...');
@@ -446,15 +448,21 @@ export const PurchaseBillScannerModal: React.FC<PurchaseBillScannerModalProps> =
     }
   };
 
-  const handleSaveApiKey = () => {
+  const handleSaveApiKey = async () => {
     setGeminiApiKey(keyInput);
     setOpenaiApiKey(openaiKeyInput);
+    await saveBillingSettings({
+      ...billingSettings,
+      geminiApiKey: keyInput.trim(),
+      openaiApiKey: openaiKeyInput.trim(),
+      aiProvider,
+    });
     setUploadError(null);
     setIsConfiguringKey(false);
     onToast(
       'success',
       'AI API Key Saved',
-      `Active provider: ${aiProvider === 'openai' ? 'ChatGPT (OpenAI)' : 'Google Gemini'}. You can now upload & scan bills.`
+      `Active provider: ${aiProvider === 'openai' ? 'ChatGPT (OpenAI)' : 'Google Gemini'}. Saved & synced to database.`
     );
   };
 

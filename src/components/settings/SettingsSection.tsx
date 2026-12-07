@@ -185,10 +185,20 @@ export const SettingsSection: React.FC<SettingsSectionProps> = ({ onToast }) => 
     }
   };
 
-  const handleSaveGeminiKey = () => {
+  const handleSaveGeminiKey = async () => {
     const key = apiKeyInput.trim();
+    const oaiKey = openaiKeyInput.trim();
     setGeminiApiKey(key);
-    onToast('success', 'AI Configuration Saved', key ? 'Google Gemini API key saved successfully.' : 'API key cleared.');
+    setOpenaiApiKey(oaiKey);
+    const updated: BillingSettings = {
+      ...billingForm,
+      geminiApiKey: key,
+      openaiApiKey: oaiKey,
+      aiProvider,
+    };
+    setBillingForm(updated);
+    await saveBillingSettings(updated);
+    onToast('success', 'AI Configuration Saved', 'AI keys & provider saved and synced to database.');
   };
 
   const { hasNativePrompt, isInstalled, isStandalone, isIos, promptInstall } = usePwaInstall();
@@ -1225,6 +1235,7 @@ export const SettingsSection: React.FC<SettingsSectionProps> = ({ onToast }) => 
                       const nextState = e.target.checked;
                       setSoundEnabled(nextState);
                       setSoundOn(nextState);
+                      void handleToggleBillingSetting('soundEnabled', nextState);
                       if (nextState) playBeep();
                       onToast('info', 'Sound Settings', nextState ? 'Audio feedback enabled' : 'Audio muted');
                     }}
@@ -2850,6 +2861,7 @@ export const SettingsSection: React.FC<SettingsSectionProps> = ({ onToast }) => 
                     const nextState = !soundOn;
                     setSoundEnabled(nextState);
                     setSoundOn(nextState);
+                    void handleToggleBillingSetting('soundEnabled', nextState);
                     if (nextState) playBeep();
                     onToast('info', 'Sound Settings', nextState ? 'Audio feedback enabled' : 'Audio muted');
                   }}
@@ -3039,9 +3051,12 @@ export const SettingsSection: React.FC<SettingsSectionProps> = ({ onToast }) => 
                   {geminiApiKey && (
                     <button
                       type="button"
-                      onClick={() => {
+                      onClick={async () => {
                         setApiKeyInput('');
                         setGeminiApiKey('');
+                        const updated: BillingSettings = { ...billingForm, geminiApiKey: '' };
+                        setBillingForm(updated);
+                        await saveBillingSettings(updated);
                         onToast('info', 'AI Key Cleared', 'Google Gemini API key removed.');
                       }}
                       className="px-3 py-2 text-rose-600 hover:bg-rose-50 rounded-xl text-xs font-semibold cursor-pointer transition-colors"
@@ -3054,8 +3069,7 @@ export const SettingsSection: React.FC<SettingsSectionProps> = ({ onToast }) => 
                 <button
                   type="button"
                   onClick={() => {
-                    setOpenaiApiKey(openaiKeyInput);
-                    handleSaveGeminiKey();
+                    void handleSaveGeminiKey();
                   }}
                   className="px-5 py-2 bg-[#2563EB] hover:bg-[#1D4ED8] text-white rounded-xl text-xs font-bold flex items-center gap-1.5 shadow-xs cursor-pointer active:scale-95 transition-all"
                 >

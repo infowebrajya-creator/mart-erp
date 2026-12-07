@@ -236,6 +236,11 @@ export interface BillingSettings {
   pinLockEnabled?: boolean;
   adminPinHash?: string;
   adminPasswordHash?: string;
+  geminiApiKey?: string;
+  openaiApiKey?: string;
+  aiProvider?: 'gemini' | 'openai';
+  chatGptUrl?: string;
+  soundEnabled?: boolean;
   showQuickSettleButton?: boolean;
   enableMultipleBillingCarts?: boolean;
 }

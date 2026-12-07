@@ -118,6 +118,11 @@ export const DEFAULT_BILLING_SETTINGS: BillingSettings = {
   pinLockEnabled: false,
   adminPinHash: '',
   adminPasswordHash: '',
+  geminiApiKey: '',
+  openaiApiKey: '',
+  aiProvider: 'gemini',
+  chatGptUrl: 'https://chatgpt.com/',
+  soundEnabled: true,
   showQuickSettleButton: false,
   enableMultipleBillingCarts: true
 };
