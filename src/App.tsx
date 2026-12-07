@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef, Suspense, lazy } from 'react';
 import { 
-  ShoppingBag, ShoppingCart, Package, Boxes, Users, Receipt, Settings, Store, 
+  ShoppingBag, ShoppingCart, Package, Boxes, Users, User, Receipt, Settings, Store, 
   Headphones, LogOut, FileSpreadsheet, Download, Smartphone, Monitor,
   ShieldCheck, X, Calculator, LayoutGrid, ChevronDown, Maximize2, Minimize2,
   Sparkles, Lock, Wrench, Tag, BarChart3
@@ -766,6 +766,14 @@ export function App() {
               <Maximize2 className="w-4 h-4 shrink-0" />
             )}
           </button>
+
+          <div
+            className="hidden sm:flex items-center gap-1.5 px-2.5 py-1.5 rounded-[8px] bg-[#192F56] border border-white/15 text-white/95 text-[12px] font-semibold max-w-[170px]"
+            title={`Logged in as ${user?.name || user?.email || 'Admin'} (${user?.role || 'admin'})`}
+          >
+            <User className="w-3.5 h-3.5 text-[#E5AD45] shrink-0" />
+            <span className="truncate">{user?.name || user?.email || 'Admin'}</span>
+          </div>
 
           <button
             onClick={() => openClosingModal()}

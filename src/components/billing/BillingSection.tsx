@@ -2888,15 +2888,24 @@ export const BillingSection: React.FC<BillingSectionProps> = ({ onToast, onOpenA
               : 'Ready for Billing...'}
           </span>
         </div>
-        <button
-          type="button"
-          onClick={() => setIsShortcutsDrawerOpen(true)}
-          className="flex items-center gap-1.5 text-[#64748B] hover:text-[#2161E8] transition-colors cursor-pointer font-medium"
-          title="Click to open all POS Hotkeys & Actions"
-        >
-          <Keyboard className="w-3.5 h-3.5" />
-          <span>F7: Save | F9: Print | F4: Search</span>
-        </button>
+        <div className="flex items-center gap-3">
+          <div
+            className="flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-[#F1F5F9] border border-[#D8E1EC] text-[#0F172A] text-[11px] font-bold"
+            title={`Active User: ${currentUser?.name || currentUser?.email || 'Admin'} (${currentUser?.role || 'admin'})`}
+          >
+            <User className="w-3 h-3 text-[#2161E8]" />
+            <span className="truncate max-w-[140px]">{currentUser?.name || currentUser?.email || 'Admin'}</span>
+          </div>
+          <button
+            type="button"
+            onClick={() => setIsShortcutsDrawerOpen(true)}
+            className="flex items-center gap-1.5 text-[#64748B] hover:text-[#2161E8] transition-colors cursor-pointer font-medium"
+            title="Click to open all POS Hotkeys & Actions"
+          >
+            <Keyboard className="w-3.5 h-3.5" />
+            <span>F7: Save | F9: Print | F4: Search</span>
+          </button>
+        </div>
       </div>
 
       {/* Slide-Over Drawer for POS Shortcuts & Actions */}
