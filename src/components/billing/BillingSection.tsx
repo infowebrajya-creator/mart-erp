@@ -22,12 +22,14 @@ import { QuickPayModal, type QuickPayPaymentOverride } from './QuickPayModal';
 import { AddCustomerModal } from './AddCustomerModal';
 import { NewBillRemarkModal } from './NewBillRemarkModal';
 import { QuantityPickerModal } from './QuantityPickerModal';
+import { BatchPickerModal } from './BatchPickerModal';
+import { useBatchStore } from '../../store/useBatchStore';
 import { useDeviceTier } from '../../utils/useDeviceTier';
 import { useBarcodeGun } from '../../hooks/useBarcodeGun';
 const MobileBillingView = lazy(() => import('./MobileBillingView').then(m => ({ default: m.MobileBillingView })));
 import { KeyboardBadge } from '../common/KeyboardBadge';
 import { NumericCellInput } from '../common/NumericCellInput';
-import type { Product, Invoice, InvoiceType, Customer } from '../../types';
+import type { Product, ProductBatch, Invoice, InvoiceType, Customer } from '../../types';
 import { formatCurrency } from '../../utils/formatters';
 import { triggerA5Print, triggerInvoicePrint, openWhatsAppReceipt } from '../../lib/print';
 import { dispatchWhatsAppReceipt } from '../../lib/whatsappDispatcher';
@@ -54,8 +56,9 @@ export const BillingSection: React.FC<BillingSectionProps> = ({ onToast, onOpenA
   } = useBillingStore();
 
   const { products, isLoading: isCatalogLoading, loadProducts, updateProduct, adjustStock } = useProductStore();
+  const { getBatchesForProduct } = useBatchStore();
   const { customers, findOrCreateCustomer, updateCustomer } = useCustomerStore();
-  const { createCompletedInvoice } = useSalesStore();
+  const { createCompletedInvoice, recordReturnInvoice } = useSalesStore();
   const { promotions, redemptions, loadPromotions, loadRedemptions, recordRedemptions } = usePromotionStore();
   const { shopProfile, printSettings, billingSettings } = useSettingsStore();
   const currentUser = useAuthStore((state) => state.user);
@@ -110,6 +113,12 @@ export const BillingSection: React.FC<BillingSectionProps> = ({ onToast, onOpenA
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
   const [challanPurpose, setChallanPurpose] = useState<'job_work' | 'godown_transfer' | 'approval' | 'others'>('approval');
   const [isShortcutsDrawerOpen, setIsShortcutsDrawerOpen] = useState(false);
+  const [pendingBatchPick, setPendingBatchPick] = useState<{
+    product: Product;
+    batches: ProductBatch[];
+    serial?: string;
+    askQuantity: boolean;
+  } | null>(null);
 
   const barcodeInputRef = useRef<HTMLInputElement>(null);
   const remarkInputRef = useRef<HTMLInputElement>(null);
@@ -371,16 +380,17 @@ export const BillingSection: React.FC<BillingSectionProps> = ({ onToast, onOpenA
     }, 50);
   };
 
-  const handleSelectProduct = (prod: Product, scannedSerial?: string, askQuantity: boolean = true) => {
-    const rawSearch = fastSearch.trim();
-    const cleanCode = rawSearch.replace(/[\s\r\n\t>]+/g, '');
-    const serialToAdd = scannedSerial || (cleanCode && (
-      cleanCode === prod.barcode?.replace(/[\s\r\n\t>]+/g, '') ||
-      (prod.alternateBarcodes || []).some(b => b.replace(/[\s\r\n\t>]+/g, '') === cleanCode)
-    ) ? cleanCode : undefined);
+  const proceedWithProductAndBatch = (
+    prod: Product,
+    serialToAdd: string | undefined,
+    askQuantity: boolean,
+    selectedBatch?: ProductBatch
+  ) => {
+    const effectiveStock = selectedBatch ? selectedBatch.stockQty : prod.stockQty;
+    const effectiveRate = selectedBatch ? selectedBatch.salePrice : prod.saleRate;
 
     if (prod.unit === 'Kg' || prod.unit === 'Gm') {
-      if (billingSettings?.restrictZeroStockBilling && !isReturnMode && prod.stockQty <= 0) {
+      if (billingSettings?.restrictZeroStockBilling && !isReturnMode && effectiveStock <= 0) {
         playError();
         onToast('error', 'Stock Restricted', `"${prod.name}" is out of stock (0 ${prod.unit}).`);
         return;
@@ -393,12 +403,12 @@ export const BillingSection: React.FC<BillingSectionProps> = ({ onToast, onOpenA
 
     if (isQuickSearchAdd) {
       if (askQuantity) {
-        if (billingSettings?.restrictZeroStockBilling && !isReturnMode && prod.stockQty <= 0) {
+        if (billingSettings?.restrictZeroStockBilling && !isReturnMode && effectiveStock <= 0) {
           playError();
           onToast('error', 'Stock Restricted', `"${prod.name}" is out of stock (0 ${prod.unit}).`);
           return;
         }
-        setPendingQtyProduct({ product: prod, serial: serialToAdd });
+        setPendingQtyProduct({ product: prod, serial: serialToAdd, batch: selectedBatch } as any);
         setShowSuggestions(false);
         return;
       }
@@ -407,7 +417,7 @@ export const BillingSection: React.FC<BillingSectionProps> = ({ onToast, onOpenA
       const freeQtyToAdd = fastFreeQty > 0 ? fastFreeQty : 0;
       const remarkToAdd = fastRemark.trim();
 
-      const res = addItemByProduct(prod, qtyToAdd, 0, 0, freeQtyToAdd, remarkToAdd, serialToAdd);
+      const res = addItemByProduct(prod, qtyToAdd, 0, 0, freeQtyToAdd, remarkToAdd, serialToAdd, selectedBatch);
       if (!res.added) {
         playError();
         onToast('error', 'Stock Restricted', res.reason || `"${prod.name}" is out of stock.`);
@@ -420,7 +430,7 @@ export const BillingSection: React.FC<BillingSectionProps> = ({ onToast, onOpenA
         barcodeInputRef.current?.focus();
       }, 50);
     } else {
-      if (billingSettings?.restrictZeroStockBilling && prod.stockQty <= 0) {
+      if (billingSettings?.restrictZeroStockBilling && !isReturnMode && effectiveStock <= 0) {
         playError();
         onToast('error', 'Stock Restricted', `"${prod.name}" is out of stock (0 ${prod.unit || 'Pcs'}). Zero-stock billing is restricted in Settings.`);
         return;
@@ -428,7 +438,7 @@ export const BillingSection: React.FC<BillingSectionProps> = ({ onToast, onOpenA
       // Step-by-Step Mode: populate inputs and move focus to Qty
       setSelectedProduct(prod);
       setFastSearch(prod.name);
-      setFastRate(prod.saleRate);
+      setFastRate(effectiveRate);
       setFastQty(1);
       if (serialToAdd) {
         setFastRemark(`SN: ${serialToAdd}`);
@@ -439,6 +449,24 @@ export const BillingSection: React.FC<BillingSectionProps> = ({ onToast, onOpenA
         qtyInputRef.current?.select();
       }, 50);
     }
+  };
+
+  const handleSelectProduct = (prod: Product, scannedSerial?: string, askQuantity: boolean = true) => {
+    const rawSearch = fastSearch.trim();
+    const cleanCode = rawSearch.replace(/[\s\r\n\t>]+/g, '');
+    const serialToAdd = scannedSerial || (cleanCode && (
+      cleanCode === prod.barcode?.replace(/[\s\r\n\t>]+/g, '') ||
+      (prod.alternateBarcodes || []).some(b => b.replace(/[\s\r\n\t>]+/g, '') === cleanCode)
+    ) ? cleanCode : undefined);
+
+    const inStockBatches = getBatchesForProduct(prod.id, !isReturnMode);
+    if (inStockBatches.length > 1) {
+      setPendingBatchPick({ product: prod, batches: inStockBatches, serial: serialToAdd, askQuantity });
+      setShowSuggestions(false);
+      return;
+    }
+    const singleBatch = inStockBatches.length === 1 ? inStockBatches[0] : undefined;
+    proceedWithProductAndBatch(prod, serialToAdd, askQuantity, singleBatch);
   };
 
   const handleQtyKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
@@ -796,9 +824,11 @@ export const BillingSection: React.FC<BillingSectionProps> = ({ onToast, onOpenA
   };
 
   const handleProcessReturnCart = async (): Promise<boolean> => {
+    const cleanName = customerName.trim();
+    const cleanMobileDigits = customerMobile.replace(/\D/g, '');
+    const hasCustomer = (cleanName.length >= 2 && cleanName.toLowerCase() !== 'cash customer') || cleanMobileDigits.length >= 10;
+
     if (returnRefundMode === 'wallet') {
-      const cleanName = customerName.trim();
-      const cleanMobileDigits = customerMobile.replace(/\D/g, '');
       if (cleanName.length < 2 || cleanName.toLowerCase() === 'cash customer' || cleanMobileDigits.length < 10) {
         playError();
         onToast('error', 'Invalid Customer Data', 'Please enter Customer Name and 10-digit Mobile to add refund to Khata Wallet.');
@@ -812,17 +842,49 @@ export const BillingSection: React.FC<BillingSectionProps> = ({ onToast, onOpenA
         if (!item.id.startsWith('custom_item_') && item.productId) {
           const restoreQty = item.qty + (item.freeQty || 0);
           await adjustStock(item.productId, restoreQty, 'Customer Return (Return Cart)');
+          if (item.batchId) {
+            await useBatchStore.getState().adjustBatchStock(item.batchId, restoreQty).catch(() => {});
+          }
         }
       }
 
-      if (returnRefundMode === 'wallet' && totals.netPayable > 0) {
-        const cust = await findOrCreateCustomer(customerName.trim(), customerMobile.trim(), customerGstin.trim() || undefined, customerAddress.trim() || undefined);
-        if (cust) {
-          await updateCustomer(cust.id, {
-            walletBalance: Number(((cust.walletBalance || 0) + totals.netPayable).toFixed(2))
-          });
-        }
+      let resolvedCust = selectedKhataCustomer || null;
+      if (!resolvedCust && hasCustomer) {
+        resolvedCust = await findOrCreateCustomer(
+          cleanName || 'Customer',
+          customerMobile.trim(),
+          customerGstin.trim() || undefined,
+          customerAddress.trim() || undefined
+        );
       }
+
+      let settledUdhar = 0;
+      let addedWallet = 0;
+      if (returnRefundMode === 'wallet' && totals.netPayable > 0 && resolvedCust) {
+        const currentUdhar = Math.max(0, resolvedCust.creditBalance || 0);
+        settledUdhar = Number(Math.min(currentUdhar, totals.netPayable).toFixed(2));
+        addedWallet = Number((totals.netPayable - settledUdhar).toFixed(2));
+        await updateCustomer(resolvedCust.id, {
+          creditBalance: Number((currentUdhar - settledUdhar).toFixed(2)),
+          walletBalance: Number(((resolvedCust.walletBalance || 0) + addedWallet).toFixed(2))
+        });
+      }
+
+      const savedCreditNote = await recordReturnInvoice({
+        items,
+        customerName: resolvedCust?.name || cleanName || 'Cash Customer',
+        customerMobile: resolvedCust?.mobile || customerMobile.trim(),
+        customerId: resolvedCust?.id,
+        customerGstin: customerGstin.trim() || resolvedCust?.gstin,
+        customerAddress: customerAddress.trim() || resolvedCust?.address,
+        refundMode: returnRefundMode,
+        subtotal: totals.subtotal,
+        taxAmount: totals.totalGst,
+        discountAmount: totals.totalDiscount,
+        roundOff: totals.roundOff,
+        netPayable: totals.netPayable,
+        notes: notes.trim() || undefined
+      });
 
       const itemCount = items.length;
       const refundAmt = totals.netPayable;
@@ -830,13 +892,18 @@ export const BillingSection: React.FC<BillingSectionProps> = ({ onToast, onOpenA
       setCashTenderedInput('');
       setOnlineTenderedInput('');
       playCashChime();
-      onToast(
-        'success',
-        'Return Completed!',
-        returnRefundMode === 'wallet'
-          ? `Restored stock for ${itemCount} item(s) • Added ₹${refundAmt.toFixed(2)} to Khata Wallet.`
-          : `Restored stock for ${itemCount} item(s) • Cash Refund: ₹${refundAmt.toFixed(2)}`
-      );
+
+      let toastDetail = `Restored stock for ${itemCount} item(s) • Cash Refund: ₹${refundAmt.toFixed(2)} (${savedCreditNote.invoiceNumber})`;
+      if (returnRefundMode === 'wallet') {
+        if (settledUdhar > 0 && addedWallet > 0) {
+          toastDetail = `Restored ${itemCount} item(s) • Settled ₹${settledUdhar.toFixed(2)} Udhar + ₹${addedWallet.toFixed(2)} to Wallet (${savedCreditNote.invoiceNumber})`;
+        } else if (settledUdhar > 0) {
+          toastDetail = `Restored ${itemCount} item(s) • Settled ₹${settledUdhar.toFixed(2)} Udhar Due (${savedCreditNote.invoiceNumber})`;
+        } else {
+          toastDetail = `Restored ${itemCount} item(s) • Added ₹${refundAmt.toFixed(2)} to Khata Wallet (${savedCreditNote.invoiceNumber})`;
+        }
+      }
+      onToast('success', 'Return Completed!', toastDetail);
       setTimeout(() => barcodeInputRef.current?.focus(), 150);
       return true;
     } catch (err: any) {
@@ -2145,7 +2212,7 @@ export const BillingSection: React.FC<BillingSectionProps> = ({ onToast, onOpenA
                         </td>
 
                         {/* MRP (Snapshot) */}
-                        <td className="py-3 px-2 text-right font-mono font-bold text-xs text-[#64748B]">₹{item.mrp}</td>
+                        <td className="py-3 px-2 text-right font-mono font-black text-base text-[#0F172A]">₹{item.mrp}</td>
 
                         {/* Addl Disc (% or ₹ toggle) */}
                         <td className="py-3 px-2 text-center font-mono">
@@ -2966,6 +3033,22 @@ export const BillingSection: React.FC<BillingSectionProps> = ({ onToast, onOpenA
           </div>
         </div>
       )}
+      {/* Batch Picker Modal when product has multiple MRP batches */}
+      <BatchPickerModal
+        product={pendingBatchPick?.product || null}
+        batches={pendingBatchPick?.batches || []}
+        onClose={() => {
+          setPendingBatchPick(null);
+          setTimeout(() => barcodeInputRef.current?.focus(), 50);
+        }}
+        onSelect={(batch) => {
+          if (!pendingBatchPick) return;
+          const { product, serial, askQuantity } = pendingBatchPick;
+          setPendingBatchPick(null);
+          proceedWithProductAndBatch(product, serial, askQuantity, batch);
+        }}
+      />
+
       {/* Quantity Picker Modal on Search / Barcode Scan */}
       <QuantityPickerModal
         product={pendingQtyProduct?.product || null}
@@ -2977,7 +3060,7 @@ export const BillingSection: React.FC<BillingSectionProps> = ({ onToast, onOpenA
         onConfirm={(prod, qty, _unit, serial) => {
           const freeQtyToAdd = fastFreeQty > 0 ? fastFreeQty : 0;
           const remarkToAdd = fastRemark.trim();
-          const res = addItemByProduct(prod, qty, 0, 0, freeQtyToAdd, remarkToAdd, serial);
+          const res = addItemByProduct(prod, qty, 0, 0, freeQtyToAdd, remarkToAdd, serial, (pendingQtyProduct as any)?.batch);
           if (!res.added) {
             playError();
             onToast('error', 'Stock Restricted', res.reason || `"${prod.name}" is out of stock.`);

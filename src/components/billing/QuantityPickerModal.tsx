@@ -61,7 +61,7 @@ export const QuantityPickerModal: React.FC<QuantityPickerModalProps> = ({
           </div>
           <div className="text-right shrink-0">
             <div className="text-sm font-black font-mono text-[#15803D]">₹{product.saleRate.toFixed(2)}</div>
-            <div className="text-[10px] font-mono text-[#64748B]">MRP: ₹{product.mrp.toFixed(2)}</div>
+            <div className="text-sm font-black font-mono text-[#0F172A]">MRP: ₹{product.mrp.toFixed(2)}</div>
           </div>
         </div>
 

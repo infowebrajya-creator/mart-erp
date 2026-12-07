@@ -15,9 +15,11 @@ import { CameraScannerModal } from '../common/CameraScannerModal';
 import { QuickPriceModal } from './QuickPriceModal';
 import { QuickAddProductModal } from './QuickAddProductModal';
 import { QuantityPickerModal } from './QuantityPickerModal';
+import { BatchPickerModal } from './BatchPickerModal';
+import { useBatchStore } from '../../store/useBatchStore';
 import { playBeep, playError } from '../../utils/audio';
 import { db } from '../../lib/db';
-import type { Product, Customer } from '../../types';
+import type { Product, ProductBatch, Customer } from '../../types';
 
 interface MobileBillingViewProps {
   onToast: (type: 'success' | 'error' | 'info', title: string, desc?: string) => void;
@@ -126,9 +128,21 @@ export const MobileBillingView: React.FC<MobileBillingViewProps> = ({
     onToast('info', 'SP Updated', `"${productName}" master SP updated to ₹${newRate.toFixed(2)}.`);
   };
 
+  const [pendingBatchPick, setPendingBatchPick] = useState<{ product: Product; batches: ProductBatch[] } | null>(null);
+
   // 1-Tap Quick Product Adder with Haptic Touch & Audio Beep
-  const handleQuickTapProduct = (prod: Product): boolean => {
-    const res = addItemByProduct(prod, 1);
+  const handleQuickTapProduct = (prod: Product, selectedBatch?: ProductBatch): boolean => {
+    if (!selectedBatch) {
+      const inStockBatches = useBatchStore.getState().getBatchesForProduct(prod.id, !useBillingStore.getState().isReturnMode);
+      if (inStockBatches.length > 1) {
+        setPendingBatchPick({ product: prod, batches: inStockBatches });
+        return false;
+      }
+      if (inStockBatches.length === 1) {
+        selectedBatch = inStockBatches[0];
+      }
+    }
+    const res = addItemByProduct(prod, 1, 0, 0, 0, '', '', selectedBatch);
     if (!res.added) {
       triggerHaptic([70, 40, 70]);
       playError();
@@ -928,8 +942,8 @@ export const MobileBillingView: React.FC<MobileBillingViewProps> = ({
                         className="w-16 px-1 py-0.5 bg-[#F8FAFC] border border-[#CBD5E1] rounded text-xs font-bold text-[#172B4D] font-mono focus:border-[#2563EB] focus:bg-white focus:outline-none"
                       />
                     </div>
-                    {item.mrp > item.unitRate && (
-                      <div className="text-[10px] text-[#94A3B8] line-through font-mono">
+                    {item.mrp > 0 && (
+                      <div className="text-xs text-[#0F172A] font-black font-mono mt-0.5">
                         MRP ₹{item.mrp.toFixed(2)}
                       </div>
                     )}
@@ -1095,6 +1109,19 @@ export const MobileBillingView: React.FC<MobileBillingViewProps> = ({
       </div>
 
 
+
+      {/* Batch Picker Modal on Multi-MRP Product */}
+      <BatchPickerModal
+        product={pendingBatchPick?.product || null}
+        batches={pendingBatchPick?.batches || []}
+        onClose={() => setPendingBatchPick(null)}
+        onSelect={(batch) => {
+          if (!pendingBatchPick) return;
+          const prod = pendingBatchPick.product;
+          setPendingBatchPick(null);
+          handleQuickTapProduct(prod, batch);
+        }}
+      />
 
       {/* Quantity Picker Modal on Search / Camera Scan */}
       <QuantityPickerModal

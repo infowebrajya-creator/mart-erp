@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import type { InvoiceItem, Product, PaymentMode, InvoiceType, DraftInvoice, Invoice, UnitType, AppliedPromotionSnapshot } from '../types';
+import type { InvoiceItem, Product, ProductBatch, PaymentMode, InvoiceType, DraftInvoice, Invoice, UnitType, AppliedPromotionSnapshot } from '../types';
 import type { CartPromoEvaluationResult } from '../lib/promotionEngine';
 import { calculateItemTaxes } from '../lib/taxCalculator';
 import { db } from '../lib/db';
@@ -69,7 +69,7 @@ interface BillingState {
   setPromoCode: (code: string) => void;
   applyEvaluatedPromotions: (evalRes: CartPromoEvaluationResult) => void;
 
-  addItemByProduct: (product: Product, qty?: number, schemeDiscPct?: number, addlDiscPct?: number, freeQty?: number, remark?: string, serialNumber?: string) => { added: boolean; reason?: string };
+  addItemByProduct: (product: Product, qty?: number, schemeDiscPct?: number, addlDiscPct?: number, freeQty?: number, remark?: string, serialNumber?: string, batch?: ProductBatch) => { added: boolean; reason?: string };
   addCustomItem: (custom: { name: string; rate: number; mrp?: number; qty?: number; unit?: any; hsnCode?: string; gstRate?: any }) => void;
   updateItemRemark: (itemId: string, remark: string) => void;
   updateItemQty: (itemId: string, qty: number) => boolean;
@@ -386,23 +386,28 @@ export const useBillingStore = create<BillingState>((set, get) => ({
     });
   },
 
-  addItemByProduct: (product, qty = 1, schemeDiscPct = 0, addlDiscPct = 0, freeQty = 0, remark = '', serialNumber = '') => {
+  addItemByProduct: (product, qty = 1, schemeDiscPct = 0, addlDiscPct = 0, freeQty = 0, remark = '', serialNumber = '', batch) => {
     const { items, isInterstate, restrictZeroStockBilling, isReturnMode } = get();
-    const existingIndex = items.findIndex(i => i.productId === product.id);
+    const effectiveStock = batch ? Number(batch.stockQty) : Number(product.stockQty);
+    const effectiveMrp = batch ? Number(batch.mrp) : Number(product.mrp);
+    const effectiveRate = batch ? Number(batch.salePrice) : Number(product.saleRate);
+    const existingIndex = items.findIndex((i) =>
+      batch ? (i.productId === product.id && i.batchId === batch.id) : (i.productId === product.id && !i.batchId)
+    );
 
     if (restrictZeroStockBilling && !isReturnMode) {
-      if (product.stockQty <= 0) {
+      if (effectiveStock <= 0) {
         return {
           added: false,
-          reason: `"${product.name}" is out of stock (0 ${product.unit || 'Pcs'}). Zero-stock billing is restricted in Settings.`
+          reason: `"${product.name}"${batch ? ` (MRP ₹${effectiveMrp})` : ''} is out of stock (0 ${product.unit || 'Pcs'}). Zero-stock billing is restricted in Settings.`
         };
       }
       const existing = existingIndex >= 0 ? items[existingIndex] : null;
       const requestedTotal = (existing ? existing.qty + (existing.freeQty || 0) : 0) + qty + freeQty;
-      if (requestedTotal > product.stockQty) {
+      if (requestedTotal > effectiveStock) {
         return {
           added: false,
-          reason: `Only ${product.stockQty} ${product.unit || 'Pcs'} of "${product.name}" available in stock.`
+          reason: `Only ${effectiveStock} ${product.unit || 'Pcs'} of "${product.name}"${batch ? ` (MRP ₹${effectiveMrp})` : ''} available in stock.`
         };
       }
     }
@@ -426,14 +431,14 @@ export const useBillingStore = create<BillingState>((set, get) => ({
         freeQty: existing.freeQty + freeQty,
         remark: remark ? (existing.remark ? `${existing.remark}, ${remark}` : remark) : existing.remark,
         serialNumber: serialNumber ? (existing.serialNumber ? `${existing.serialNumber}, ${serialNumber}` : serialNumber) : existing.serialNumber,
-        availableStock: product.stockQty,
+        availableStock: effectiveStock,
         ...taxes
       };
       set({ items: [updatedItem, ...items.filter((_, idx) => idx !== existingIndex)] });
     } else {
       const taxes = calculateItemTaxes(
         qty, 
-        product.saleRate, 
+        effectiveRate, 
         schemeDiscPct, 
         addlDiscPct, 
         product.gstRate, 
@@ -448,20 +453,22 @@ export const useBillingStore = create<BillingState>((set, get) => ({
         sku: product.sku || '',
         barcode: product.barcode || '',
         serialNumber: serialNumber || '',
+        batchId: batch?.id,
+        batchNo: batch?.batchNo,
         hsnCode: product.hsnCode || '',
         pack: product.packInfo || '1 Pcs',
         remark: remark || '',
         unit: product.unit,
         qty,
         freeQty,
-        mrp: product.mrp,
-        unitRate: product.saleRate,
+        mrp: effectiveMrp,
+        unitRate: effectiveRate,
         schemeDiscountPct: schemeDiscPct,
         addlDiscountPct: addlDiscPct,
         discountPct: schemeDiscPct + addlDiscPct,
         gstRate: product.gstRate,
         taxType: product.taxType,
-        availableStock: product.stockQty,
+        availableStock: effectiveStock,
         ...taxes
       };
       set({ items: [newItem, ...items] });

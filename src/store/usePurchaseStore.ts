@@ -3,6 +3,7 @@ import type { PurchaseInvoice, PurchaseInvoiceItem, Supplier, Product, StockMove
 import { db } from '../lib/db';
 import { requireOnlineSupabase } from '../lib/supabase';
 import { useProductStore } from './useProductStore';
+import { useBatchStore } from './useBatchStore';
 import { createSuggestedProduct } from '../lib/catalogMatcher';
 
 export type AiVisionProvider = 'gemini' | 'openai';
@@ -136,6 +137,14 @@ export const usePurchaseStore = create<PurchaseState>((set, get) => ({
     }
 
     const processedItems: PurchaseInvoiceItem[] = [];
+    const batchTargets: {
+      productId: string;
+      mrp: number;
+      purchasePrice: number;
+      salePrice: number;
+      qtyToAdd: number;
+      previousProductStock: number;
+    }[] = [];
 
     // Atomic Dexie Transaction
     await db.transaction('rw', [db.products, db.stockMovements, db.purchaseInvoices, db.suppliers], async () => {
@@ -178,6 +187,15 @@ export const usePurchaseStore = create<PurchaseState>((set, get) => ({
           targetProductId = newProduct.id;
           createdCount++;
 
+          batchTargets.push({
+            productId: targetProductId,
+            mrp: newProduct.mrp,
+            purchasePrice: newProduct.purchaseRate || 0,
+            salePrice: newProduct.saleRate || 0,
+            qtyToAdd: totalQty,
+            previousProductStock: 0
+          });
+
           // Movement log
           const movement: StockMovement = {
             id: `sm_pur_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`,
@@ -210,6 +228,15 @@ export const usePurchaseStore = create<PurchaseState>((set, get) => ({
 
             await db.products.put(updatedProduct);
             updatedCount++;
+
+            batchTargets.push({
+              productId: targetProductId,
+              mrp: updatedProduct.mrp,
+              purchasePrice: item.purchaseRate > 0 ? item.purchaseRate : (existing.purchaseRate || 0),
+              salePrice: updatedProduct.saleRate || 0,
+              qtyToAdd: totalQty,
+              previousProductStock: previousStock
+            });
 
             // Movement log
             const movement: StockMovement = {
@@ -281,6 +308,9 @@ export const usePurchaseStore = create<PurchaseState>((set, get) => ({
     });
 
     // Refresh products catalog in memory immediately (0ms delay)
+    for (const bt of batchTargets) {
+      await useBatchStore.getState().addOrIncrementBatchForPurchase(bt);
+    }
     await useProductStore.getState().loadProducts(true);
     await get().loadPurchases();
     await get().loadSuppliers();

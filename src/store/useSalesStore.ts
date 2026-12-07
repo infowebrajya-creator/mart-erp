@@ -1,10 +1,11 @@
 import { create } from 'zustand';
-import type { Invoice, PaymentMode, StockMovement, AuditLog } from '../types';
+import type { Invoice, InvoiceItem, PaymentMode, StockMovement, AuditLog } from '../types';
 import { db } from '../lib/db';
 import { getSupabaseClient } from '../lib/supabase';
 import { calculateNextInvoiceNumber } from '../utils/formatters';
 import { useCustomerStore, toSupabaseCustomerPayload } from './useCustomerStore';
 import { useProductStore } from './useProductStore';
+import { useBatchStore } from './useBatchStore';
 import { useAuthStore } from './useAuthStore';
 
 
@@ -31,6 +32,21 @@ interface SalesState {
     originalInvoice: Invoice;
     returnedItems: { item: any; returnQty: number }[];
     returnReason: string;
+  }) => Promise<Invoice>;
+  recordReturnInvoice: (params: {
+    items: InvoiceItem[];
+    customerName: string;
+    customerMobile: string;
+    customerId?: string;
+    customerGstin?: string;
+    customerAddress?: string;
+    refundMode: 'cash' | 'wallet';
+    subtotal: number;
+    taxAmount: number;
+    discountAmount: number;
+    roundOff: number;
+    netPayable: number;
+    notes?: string;
   }) => Promise<Invoice>;
   cancelInvoice: (invoiceId: string, restoreStock?: boolean, reason?: string) => Promise<void>;
   syncInvoicesWithSupabase: (forceAll?: boolean) => Promise<{ success: boolean; message: string }>;
@@ -626,13 +642,23 @@ export const useSalesStore = create<SalesState>((set, get) => ({
             newStock,
             reason: `Invoice ${newInvoice.invoiceNumber}`,
             createdAt: now.toISOString(),
-            referenceId: newInvoice.id
+            referenceId: newInvoice.id,
+            batchId: item.batchId,
+            batchNo: item.batchNo
           };
           await db.stockMovements.put(movement);
           localMovements.push(movement);
         }
       }
     });
+
+    // Deduct batch-level stock if items were billed from specific MRP batches
+    for (const item of resultInvoice.items) {
+      if (item.batchId) {
+        const totalDeduct = item.qty + (item.freeQty || 0);
+        await useBatchStore.getState().adjustBatchStock(item.batchId, -totalDeduct).catch(() => {});
+      }
+    }
 
     // 6. Update in-memory state immediately so UI updates with zero lag
     set((state) => ({
@@ -972,6 +998,111 @@ export const useSalesStore = create<SalesState>((set, get) => ({
           }
         } catch (syncErr) {
           console.warn('Background Supabase credit note sync warning:', syncErr);
+        }
+      })();
+    }
+
+    return creditNote;
+  },
+
+  recordReturnInvoice: async (params) => {
+    const localInvoices = await db.invoices.toArray();
+    const inMemoryInvoices = get().invoices || [];
+    const allKnownNumbers = Array.from(new Set([
+      ...localInvoices.map((i: any) => i.invoiceNumber),
+      ...inMemoryInvoices.map((i: any) => i.invoiceNumber)
+    ]));
+    const client = getSupabaseClient();
+    const cnNumber = await resolveNextCloudInvoiceNumber(client, allKnownNumbers, 'CN-');
+
+    const now = new Date();
+    const dateStr = now.toLocaleDateString('en-CA');
+    const timeStr = now.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', hour12: true });
+    const roundedNet = Number(params.netPayable.toFixed(2));
+    const currentUser = useAuthStore.getState().user;
+
+    const cgstTotal = Number((params.taxAmount / 2).toFixed(2));
+    const sgstTotal = Number((params.taxAmount - cgstTotal).toFixed(2));
+
+    const creditNote: Invoice = {
+      id: 'cn_ret_' + Date.now() + '_' + Math.random().toString(36).substring(2, 6),
+      invoiceNumber: cnNumber,
+      invoiceType: 'credit_note',
+      date: dateStr,
+      time: timeStr,
+      customerName: params.customerName || 'Cash Customer',
+      customerMobile: params.customerMobile || '',
+      customerGstin: params.customerGstin,
+      customerAddress: params.customerAddress,
+      placeOfSupply: 'Madhya Pradesh (23)',
+      placeOfSupplyCode: '23',
+      reverseCharge: false,
+      copyType: 'original',
+      returnReason: params.refundMode === 'wallet' ? 'POS Return Cart (Khata Wallet / Udhar Settlement)' : 'POS Return Cart (Cash Refund)',
+      items: params.items,
+      subtotal: Number(params.subtotal.toFixed(2)),
+      totalDiscount: Number(params.discountAmount.toFixed(2)),
+      totalGst: Number(params.taxAmount.toFixed(2)),
+      cgstTotal,
+      sgstTotal,
+      igstTotal: 0,
+      freightAmount: 0,
+      roundOff: Number(params.roundOff.toFixed(2)),
+      netPayable: roundedNet,
+      paymentMode: params.refundMode === 'wallet' ? 'credit' : 'cash',
+      paidAmount: roundedNet,
+      balanceAmount: 0,
+      status: 'completed',
+      isInterstate: false,
+      notes: params.notes || (params.refundMode === 'wallet' ? 'POS Return Cart • Credited to Khata / Wallet' : 'POS Return Cart • Cash Refund'),
+      createdBy: currentUser?.name || currentUser?.id,
+      createdByRole: currentUser?.role,
+      createdAt: now.toISOString(),
+      synced: false
+    };
+
+    await db.transaction('rw', db.invoices, db.auditLogs, async () => {
+      await db.invoices.put(creditNote);
+      const auditEntry: AuditLog = {
+        id: 'audit_' + Date.now() + '_' + Math.random().toString(36).substring(2, 6),
+        action: 'RETURN_CART_COMPLETED',
+        tableName: 'invoices',
+        recordId: creditNote.id,
+        details: {
+          creditNoteNumber: cnNumber,
+          customerName: creditNote.customerName,
+          customerMobile: creditNote.customerMobile,
+          refundMode: params.refundMode,
+          netPayable: roundedNet,
+          itemCount: params.items.length
+        },
+        createdAt: now.toISOString()
+      };
+      await db.auditLogs.put(auditEntry);
+    });
+
+    set((state) => ({
+      invoices: [creditNote, ...state.invoices]
+    }));
+
+    if (client) {
+      (async () => {
+        try {
+          await ensureProductsExistInSupabase(client, creditNote.items);
+          const { invoiceRow, itemRows } = mapLocalInvoiceToRemote(creditNote);
+          let res = await client.from('invoices').upsert(invoiceRow, { onConflict: 'id' });
+          if (res.error && (res.error.message?.includes('created_by') || res.error.message?.includes('applied_promotions') || res.error.code === 'PGRST204')) {
+            const { created_by: _cb, created_by_role: _cbr, applied_promotions: _ap, ...fallbackInvoiceRow } = invoiceRow as any;
+            res = await client.from('invoices').upsert(fallbackInvoiceRow, { onConflict: 'id' });
+          }
+          if (!res.error) {
+            if (itemRows.length > 0) {
+              await client.from('invoice_items').upsert(itemRows, { onConflict: 'id' });
+            }
+            await db.invoices.update(creditNote.id, { synced: true });
+          }
+        } catch (syncErr) {
+          console.warn('Background Supabase return invoice sync warning:', syncErr);
         }
       })();
     }

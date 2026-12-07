@@ -56,6 +56,8 @@ export interface InvoiceItem {
   sku: string;
   barcode: string;
   serialNumber?: string;
+  batchId?: string;
+  batchNo?: string;
   hsnCode: string;
   pack: string;
   remark?: string;
@@ -180,6 +182,24 @@ export interface StockMovement {
   reason: string;
   createdAt: string;
   referenceId?: string;
+  batchId?: string;
+  batchNo?: string;
+}
+
+export interface ProductBatch {
+  id: string;
+  productId: string;
+  batchNo: string;
+  mrp: number;
+  purchasePrice: number;
+  salePrice: number;
+  wholesalePrice?: number;
+  stockQty: number;
+  expiryDate?: string;
+  isActive: boolean;
+  createdAt: string;
+  updatedAt: string;
+  synced?: boolean;
 }
 
 export interface ShopProfile {

@@ -2,9 +2,10 @@ import React, { useState, useEffect, useRef } from 'react';
 import { 
   Boxes, AlertTriangle, TrendingUp, IndianRupee, 
   RefreshCw, PackageCheck, Camera, FileText, SlidersHorizontal, Trash2, ShieldCheck, Barcode,
-  Zap, Search, Plus, Minus, ChevronDown, History
+  Zap, Search, Plus, Minus, ChevronDown, History, Layers
 } from 'lucide-react';
 import { useProductStore } from '../../store/useProductStore';
+import { useBatchStore } from '../../store/useBatchStore';
 import { useSalesStore } from '../../store/useSalesStore';
 import { db } from '../../lib/db';
 import { getSupabaseClient } from '../../lib/supabase';
@@ -21,6 +22,7 @@ import { StockTakeModal } from './StockTakeModal';
 import { ProductBarcodeModal } from './ProductBarcodeModal';
 import { QuickRestockModal } from './QuickRestockModal';
 import { InventoryChangeLogModal } from './InventoryChangeLogModal';
+import { ProductBatchesModal } from './ProductBatchesModal';
 import { useSettingsStore } from '../../store/useSettingsStore';
 
 interface InventorySectionProps {
@@ -29,6 +31,7 @@ interface InventorySectionProps {
 
 export const InventorySection: React.FC<InventorySectionProps> = ({ onToast }) => {
   const { products, loadProducts, adjustStock } = useProductStore();
+  const { batches, loadBatches } = useBatchStore();
   const { invoices, loadInvoices } = useSalesStore();
   const { shopProfile, loadSettings } = useSettingsStore();
   const [stockFilter, setStockFilter] = useState<'all' | 'low' | 'out' | 'dead'>('all');
@@ -41,6 +44,7 @@ export const InventorySection: React.FC<InventorySectionProps> = ({ onToast }) =
   const [isReorderOpen, setIsReorderOpen] = useState(false);
   const [adjustTarget, setAdjustTarget] = useState<Product | null>(null);
   const [barcodeTarget, setBarcodeTarget] = useState<Product | null>(null);
+  const [batchTarget, setBatchTarget] = useState<Product | null>(null);
   const [isStockTakeOpen, setIsStockTakeOpen] = useState(false);
   const [isChangeLogOpen, setIsChangeLogOpen] = useState(false);
   const [inventoryTab, setInventoryTab] = useState<'stock' | 'valuation'>('stock');
@@ -63,6 +67,7 @@ export const InventorySection: React.FC<InventorySectionProps> = ({ onToast }) =
 
   useEffect(() => {
     loadProducts(true);
+    loadBatches(true);
     loadInvoices();
     loadMovements();
     loadSettings();
@@ -741,6 +746,21 @@ export const InventorySection: React.FC<InventorySectionProps> = ({ onToast }) =
                             <div className="inline-flex items-center gap-1.5">
                               <button
                                 type="button"
+                                onClick={() => setBatchTarget(p)}
+                                className="px-2 py-1 bg-[#F0FDF4] hover:bg-[#DCFCE7] text-[#15803D] border border-[#86EFAC] rounded-lg text-[11px] font-bold cursor-pointer transition-colors active:scale-95 inline-flex items-center gap-1"
+                                title={`Manage MRP batches for ${p.name}`}
+                              >
+                                <Layers className="w-3 h-3" />
+                                <span>MRP</span>
+                                {(() => {
+                                  const bCount = batches.filter((b) => b.productId === p.id && b.isActive !== false).length;
+                                  return bCount > 0 ? (
+                                    <span className="px-1 rounded bg-[#15803D] text-white text-[9px] font-mono">{bCount}</span>
+                                  ) : null;
+                                })()}
+                              </button>
+                              <button
+                                type="button"
                                 onClick={() => setBarcodeTarget(p)}
                                 className="px-2 py-1 bg-[#DBEAFE] hover:bg-[#BFDBFE] text-[#1E40AF] border border-[#93C5FD] rounded-lg text-[11px] font-bold cursor-pointer transition-colors active:scale-95 inline-flex items-center gap-1"
                                 title={`Edit barcode for ${p.name}`}
@@ -966,6 +986,7 @@ export const InventorySection: React.FC<InventorySectionProps> = ({ onToast }) =
         onClose={() => {
           setIsScannerOpen(false);
           loadProducts(true);
+    loadBatches(true);
           loadMovements();
         }}
         onToast={onToast}
@@ -987,11 +1008,18 @@ export const InventorySection: React.FC<InventorySectionProps> = ({ onToast }) =
       />
 
       {/* Stock Adjustment Modal */}
+      <ProductBatchesModal
+        product={batchTarget}
+        onClose={() => setBatchTarget(null)}
+        onToast={onToast}
+      />
+
       <StockAdjustmentModal
         isOpen={!!adjustTarget}
         onClose={() => {
           setAdjustTarget(null);
           loadProducts(true);
+    loadBatches(true);
           loadMovements();
         }}
         product={adjustTarget}
@@ -1004,6 +1032,7 @@ export const InventorySection: React.FC<InventorySectionProps> = ({ onToast }) =
         onClose={() => {
           setIsStockTakeOpen(false);
           loadProducts(true);
+    loadBatches(true);
           loadMovements();
         }}
         onToast={onToast}
@@ -1015,6 +1044,7 @@ export const InventorySection: React.FC<InventorySectionProps> = ({ onToast }) =
         onClose={() => {
           setBarcodeTarget(null);
           loadProducts(true);
+    loadBatches(true);
         }}
         product={barcodeTarget}
         onToast={onToast}
@@ -1026,6 +1056,7 @@ export const InventorySection: React.FC<InventorySectionProps> = ({ onToast }) =
         onClose={() => {
           setIsQuickRestockOpen(false);
           loadProducts(true);
+    loadBatches(true);
           loadMovements();
         }}
         onToast={onToast}

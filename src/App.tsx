@@ -18,6 +18,7 @@ import {
 import { ROLE_PERMISSION_PRESETS } from './store/useStaffStore';
 import { useKeyboardShortcuts } from './utils/keyboard';
 import { useProductStore, isDemoStationeryProduct } from './store/useProductStore';
+import { useBatchStore } from './store/useBatchStore';
 import { useCustomerStore } from './store/useCustomerStore';
 import { useSalesStore } from './store/useSalesStore';
 import { useBillingStore } from './store/useBillingStore';
@@ -236,6 +237,7 @@ export function App() {
 
       // Initial data load from new Supabase Realtime project
       loadProducts(true);
+      useBatchStore.getState().loadBatches(true);
       loadCustomers(true);
       loadInvoices(true);
       loadSettings();
