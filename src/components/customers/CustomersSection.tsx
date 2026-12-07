@@ -19,7 +19,7 @@ interface CustomersSectionProps {
 }
 
 export const CustomersSection: React.FC<CustomersSectionProps> = ({ onToast }) => {
-  const { customers, loadCustomers, addCustomer, updateCustomer, deleteCustomer, recordCustomerPayment } = useCustomerStore();
+  const { customers, loadCustomers, addCustomer, updateCustomer, deleteCustomer, recordCustomerPayment, settleDueWithWallet } = useCustomerStore();
   const { invoices, loadInvoices } = useSalesStore();
   const { suppliers, loadSuppliers } = usePurchaseStore();
   const shopProfile = useSettingsStore((state) => state.shopProfile);
@@ -880,6 +880,20 @@ export const CustomersSection: React.FC<CustomersSectionProps> = ({ onToast }) =
                   <Share2 className="w-3 h-3" /> Remind
                 </button>
               </div>
+              {(selectedCustomer.creditBalance || 0) > 0 && (selectedCustomer.walletBalance || 0) > 0 && (
+                <button
+                  type="button"
+                  onClick={async () => {
+                    const settled = await settleDueWithWallet(selectedCustomer.id);
+                    if (settled > 0) {
+                      onToast('success', 'Due Adjusted', `Settled ${formatCurrency(settled)} from Wallet against Due.`);
+                    }
+                  }}
+                  className="w-full py-1.5 px-2.5 rounded-lg bg-[#EFF6FF] hover:bg-[#DBEAFE] text-[#1D4ED8] border border-[#BFDBFE] text-xs font-extrabold cursor-pointer transition-colors"
+                >
+                  Adjust Wallet → Due ({formatCurrency(Math.min(selectedCustomer.creditBalance || 0, selectedCustomer.walletBalance || 0))})
+                </button>
+              )}
             </div>
 
             <div className="text-xs space-y-1 text-[#475569]">

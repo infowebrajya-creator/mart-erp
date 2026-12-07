@@ -16,6 +16,7 @@ interface CustomerState {
   deleteCustomer: (id: string) => Promise<void>;
   findOrCreateCustomer: (name: string, mobile?: string, gstin?: string, address?: string) => Promise<Customer | null>;
   recordCustomerPayment: (customerId: string, amount: number, paymentMode: 'cash' | 'upi', notes?: string) => Promise<void>;
+  settleDueWithWallet: (customerId: string) => Promise<number>;
 }
 
 let customerRealtimeSubscribed = false;
@@ -453,5 +454,38 @@ export const useCustomerStore = create<CustomerState>((set, get) => ({
       },
       createdAt: new Date().toISOString()
     });
+  },
+
+  settleDueWithWallet: async (customerId) => {
+    const existing = await db.customers.get(customerId);
+    if (!existing) return 0;
+
+    const currentDue = Math.max(0, existing.creditBalance || 0);
+    const currentWallet = Math.max(0, existing.walletBalance || 0);
+    const settledAmount = Number(Math.min(currentDue, currentWallet).toFixed(2));
+    if (settledAmount <= 0) return 0;
+
+    await get().updateCustomer(customerId, {
+      creditBalance: Number((currentDue - settledAmount).toFixed(2)),
+      walletBalance: Number((currentWallet - settledAmount).toFixed(2))
+    });
+
+    await db.auditLogs.put({
+      id: 'audit_wsettle_' + Date.now() + '_' + Math.random().toString(36).substring(2, 6),
+      action: 'CUSTOMER_WALLET_DUE_SETTLED',
+      tableName: 'customers',
+      recordId: customerId,
+      details: {
+        customerName: existing.name,
+        settledAmount,
+        previousDue: currentDue,
+        previousWallet: currentWallet,
+        newDue: Number((currentDue - settledAmount).toFixed(2)),
+        newWallet: Number((currentWallet - settledAmount).toFixed(2))
+      },
+      createdAt: new Date().toISOString()
+    });
+
+    return settledAmount;
   }
 }));

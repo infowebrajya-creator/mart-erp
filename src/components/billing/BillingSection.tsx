@@ -57,7 +57,7 @@ export const BillingSection: React.FC<BillingSectionProps> = ({ onToast, onOpenA
 
   const { products, isLoading: isCatalogLoading, loadProducts, updateProduct, adjustStock } = useProductStore();
   const { getBatchesForProduct } = useBatchStore();
-  const { customers, findOrCreateCustomer, updateCustomer } = useCustomerStore();
+  const { customers, findOrCreateCustomer, updateCustomer, settleDueWithWallet } = useCustomerStore();
   const { createCompletedInvoice, recordReturnInvoice } = useSalesStore();
   const { promotions, redemptions, loadPromotions, loadRedemptions, recordRedemptions } = usePromotionStore();
   const { shopProfile, printSettings, billingSettings } = useSettingsStore();
@@ -715,6 +715,7 @@ export const BillingSection: React.FC<BillingSectionProps> = ({ onToast, onOpenA
   }, [customers, customerMobile, customerName]);
 
   const availableWalletBalance = selectedKhataCustomer?.walletBalance || 0;
+  const availableDueBalance = selectedKhataCustomer?.creditBalance || 0;
   const walletAppliedAmount =
     autoApplyWallet && availableWalletBalance > 0
       ? Number(Math.min(availableWalletBalance, totals.netPayable).toFixed(2))
@@ -1529,11 +1530,18 @@ export const BillingSection: React.FC<BillingSectionProps> = ({ onToast, onOpenA
                       {cust.address && <span className="truncate max-w-[140px]">📍 {cust.address}</span>}
                     </div>
                   </div>
-                  {cust.creditBalance > 0 && (
-                    <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-amber-50 text-amber-700 border border-amber-200 shrink-0">
-                      Khata: ₹{cust.creditBalance.toFixed(2)}
-                    </span>
-                  )}
+                  <div className="flex items-center gap-1 shrink-0">
+                    {cust.creditBalance > 0 && (
+                      <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-red-50 text-[#DC2626] border border-red-200">
+                        Due: ₹{cust.creditBalance.toFixed(2)}
+                      </span>
+                    )}
+                    {(cust.walletBalance || 0) > 0 && (
+                      <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-emerald-50 text-[#15803D] border border-emerald-200">
+                        Wal: ₹{(cust.walletBalance || 0).toFixed(2)}
+                      </span>
+                    )}
+                  </div>
                 </div>
               ))}
               <div
@@ -1588,11 +1596,18 @@ export const BillingSection: React.FC<BillingSectionProps> = ({ onToast, onOpenA
                       <span>📱 {cust.mobile}</span>
                     </div>
                   </div>
-                  {cust.creditBalance > 0 && (
-                    <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-amber-50 text-amber-700 border border-amber-200 shrink-0">
-                      Khata: ₹{cust.creditBalance.toFixed(0)}
-                    </span>
-                  )}
+                  <div className="flex items-center gap-1 shrink-0">
+                    {cust.creditBalance > 0 && (
+                      <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-red-50 text-[#DC2626] border border-red-200">
+                        Due: ₹{cust.creditBalance.toFixed(0)}
+                      </span>
+                    )}
+                    {(cust.walletBalance || 0) > 0 && (
+                      <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-emerald-50 text-[#15803D] border border-emerald-200">
+                        Wal: ₹{(cust.walletBalance || 0).toFixed(0)}
+                      </span>
+                    )}
+                  </div>
                 </div>
               ))}
             </div>
@@ -1752,6 +1767,45 @@ export const BillingSection: React.FC<BillingSectionProps> = ({ onToast, onOpenA
           )}
         </div>
       </div>
+
+      {/* Selected Customer Khata Balance Strip (Due & Wallet) */}
+      {selectedKhataCustomer && (availableDueBalance > 0 || availableWalletBalance > 0) && (
+        <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-1.5 bg-[#F8FAFC] border border-[#D8E1EC] rounded-[9px] text-xs shrink-0">
+          <div className="flex flex-wrap items-center gap-2.5">
+            <span className="font-bold text-[#0F172A]">
+              Khata ({selectedKhataCustomer.name}):
+            </span>
+            <span className={`font-mono font-black px-2 py-0.5 rounded border ${
+              availableDueBalance > 0
+                ? 'bg-red-50 text-[#DC2626] border-red-200'
+                : 'bg-slate-100 text-[#64748B] border-slate-200'
+            }`}>
+              Due (Udhar): ₹{availableDueBalance.toFixed(2)}
+            </span>
+            <span className={`font-mono font-black px-2 py-0.5 rounded border ${
+              availableWalletBalance > 0
+                ? 'bg-emerald-50 text-[#15803D] border-emerald-200'
+                : 'bg-slate-100 text-[#64748B] border-slate-200'
+            }`}>
+              Wallet: ₹{availableWalletBalance.toFixed(2)}
+            </span>
+          </div>
+          {availableDueBalance > 0 && availableWalletBalance > 0 && (
+            <button
+              type="button"
+              onClick={async () => {
+                const settled = await settleDueWithWallet(selectedKhataCustomer.id);
+                if (settled > 0) {
+                  onToast('success', 'Due Settled with Wallet', `Adjusted ₹${settled.toFixed(2)} from Wallet against ${selectedKhataCustomer.name}'s Due.`);
+                }
+              }}
+              className="px-2.5 py-1 bg-[#2563EB] hover:bg-[#1D4ED8] text-white rounded-md text-[11px] font-bold cursor-pointer transition-colors"
+            >
+              Adjust Wallet → Due (₹{Math.min(availableDueBalance, availableWalletBalance).toFixed(2)})
+            </button>
+          )}
+        </div>
+      )}
 
       {/* Prominent Barcode / Search Fast Add Form */}
       <form onSubmit={handleAddFastItem} className={`grid grid-cols-12 lg:grid-cols-[minmax(0,56fr)_minmax(0,10fr)_minmax(0,10fr)_minmax(0,12fr)_minmax(0,12fr)] gap-2 border rounded-[10px] p-2.5 items-center shrink-0 transition-colors ${
@@ -2451,6 +2505,14 @@ export const BillingSection: React.FC<BillingSectionProps> = ({ onToast, onOpenA
           </div>
 
           <div className="flex-1 overflow-y-auto min-h-0 p-3 space-y-2.5">
+            {/* Previous Due (Udhar) Alert Row */}
+            {availableDueBalance > 0 && (
+              <div className="p-2 bg-red-50 border border-red-200 rounded-[8px] flex items-center justify-between text-xs">
+                <span className="font-bold text-[#991B1B]">Previous Due (Udhar):</span>
+                <span className="font-mono font-black text-[#DC2626]">₹{availableDueBalance.toFixed(2)}</span>
+              </div>
+            )}
+
             {/* Wallet Balance Auto-Deduction Row (when Khata customer has Wallet balance) */}
             {availableWalletBalance > 0 && (
               <div className="p-2 bg-[#E8F0FF] border border-[#C7DAFF] rounded-[8px] space-y-1 text-xs">
@@ -2642,7 +2704,11 @@ export const BillingSection: React.FC<BillingSectionProps> = ({ onToast, onOpenA
               <div className="pt-1.5 border-t border-[#E2E8F0] space-y-1 text-xs font-mono">
                 <div className={`flex items-center justify-between px-2 py-1 rounded-lg ${changeReturnAmount > 0 ? 'bg-emerald-50 border border-emerald-200' : ''}`}>
                   <span className="font-sans font-bold text-[#475569]">
-                    {changeReturnAmount > 0 ? (keepChangeInWallet ? 'Wallet Deposit' : 'Return Change') : 'Change'}
+                    {changeReturnAmount > 0
+                      ? keepChangeInWallet
+                        ? (availableDueBalance > 0 ? 'Settle Due / Wallet' : 'Wallet Deposit')
+                        : 'Return Change'
+                      : 'Change'}
                   </span>
                   <span className={`font-black ${changeReturnAmount > 0 ? 'text-[#15803D] text-sm' : 'text-[#64748B]'}`}>
                     ₹{changeReturnAmount.toFixed(2)}
@@ -2651,7 +2717,9 @@ export const BillingSection: React.FC<BillingSectionProps> = ({ onToast, onOpenA
                 {changeReturnAmount > 0 && (
                   <label className="flex items-center justify-between px-2 py-1 rounded-lg bg-[#EFF6FF] border border-[#BFDBFE] cursor-pointer font-sans">
                     <span className="text-[11px] font-bold text-[#1E3A8A]">
-                      Keep ₹{changeReturnAmount.toFixed(2)} in Khata Wallet
+                      {availableDueBalance > 0
+                        ? `Settle ₹${Math.min(availableDueBalance, changeReturnAmount).toFixed(2)} Due${changeReturnAmount > availableDueBalance ? ` + ₹${(changeReturnAmount - availableDueBalance).toFixed(2)} Wallet` : ''}`
+                        : `Keep ₹${changeReturnAmount.toFixed(2)} in Khata Wallet`}
                     </span>
                     <input
                       type="checkbox"

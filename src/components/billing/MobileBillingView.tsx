@@ -254,6 +254,17 @@ export const MobileBillingView: React.FC<MobileBillingViewProps> = ({
     }
   };
 
+  const selectedKhataCustomer = useMemo(() => {
+    const cleanMob = customerMobile.replace(/\D/g, '');
+    const cleanName = customerName.trim().toLowerCase();
+    if (!cleanMob && (!cleanName || cleanName === 'cash customer')) return null;
+    return (
+      customers.find((c) => cleanMob && c.mobile?.replace(/\D/g, '') === cleanMob) ||
+      customers.find((c) => cleanName && c.name.trim().toLowerCase() === cleanName) ||
+      null
+    );
+  }, [customers, customerMobile, customerName]);
+
   // Filter matching products
   const matchingProducts = useMemo(() => {
     const rawTerm = searchQuery.trim().toLowerCase();
@@ -376,8 +387,20 @@ export const MobileBillingView: React.FC<MobileBillingViewProps> = ({
               <User className="w-4 h-4" />
             </div>
             <div className="min-w-0">
-              <div className="text-xs font-black text-[#172B4D] truncate">
-                {customerName.trim() || 'Cash Customer'}
+              <div className="flex flex-wrap items-center gap-1.5">
+                <span className="text-xs font-black text-[#172B4D] truncate">
+                  {customerName.trim() || 'Cash Customer'}
+                </span>
+                {selectedKhataCustomer && selectedKhataCustomer.creditBalance > 0 && (
+                  <span className="text-[10px] font-mono font-black px-1.5 py-0.5 rounded bg-red-50 text-[#DC2626] border border-red-200">
+                    Due: ₹{selectedKhataCustomer.creditBalance.toFixed(0)}
+                  </span>
+                )}
+                {selectedKhataCustomer && (selectedKhataCustomer.walletBalance || 0) > 0 && (
+                  <span className="text-[10px] font-mono font-black px-1.5 py-0.5 rounded bg-emerald-50 text-[#15803D] border border-emerald-200">
+                    Wal: ₹{(selectedKhataCustomer.walletBalance || 0).toFixed(0)}
+                  </span>
+                )}
               </div>
               <div className="text-[11px] text-[#64748B] flex items-center gap-2 truncate">
                 {customerMobile && <span>📱 {customerMobile}</span>}

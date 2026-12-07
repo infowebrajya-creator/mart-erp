@@ -588,7 +588,11 @@ export const useSalesStore = create<SalesState>((set, get) => ({
             newWalletBalance = Math.max(0, newWalletBalance - Number(invoiceData.walletUsed || 0));
           }
           if ((invoiceData.walletAdded || 0) > 0) {
-            newWalletBalance += Number(invoiceData.walletAdded || 0);
+            const extraAmount = Number(invoiceData.walletAdded || 0);
+            const settledFromExtra = Math.min(newCreditBalance, extraAmount);
+            newCreditBalance = Number((newCreditBalance - settledFromExtra).toFixed(2));
+            const remainderToWallet = Number((extraAmount - settledFromExtra).toFixed(2));
+            newWalletBalance = Number((newWalletBalance + remainderToWallet).toFixed(2));
           }
           await db.customers.update(existingCust.id, {
             creditBalance: newCreditBalance,
