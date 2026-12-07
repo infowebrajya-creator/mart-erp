@@ -13,6 +13,7 @@ import { BarcodeGeneratorModal } from './BarcodeGeneratorModal';
 import { PurchaseBillScannerModal } from '../inventory/PurchaseBillScannerModal';
 import { CameraScannerModal } from '../common/CameraScannerModal';
 import { playBeep, playError } from '../../utils/audio';
+import { matchesProductFreeText, scoreProductSearchMatch } from '../../utils/formatters';
 import type { Product, UnitType, GstRate, TaxType } from '../../types';
 import { ProductSchema } from '../../utils/validation';
 import { runProductsImportTestSuite, TestCaseResult } from '../../lib/importTester';
@@ -29,10 +30,22 @@ export const ProductsSection: React.FC<ProductsSectionProps> = ({
   onCloseExternalModal 
 }) => {
   const { 
-    products, isLoading, searchQuery, selectedCategory, statusFilter,
-    setSearchQuery, setSelectedCategory, setStatusFilter, loadProducts, addProduct, updateProduct, 
+    products, customCategories, isLoading, searchQuery, selectedCategory, statusFilter,
+    setSearchQuery, setSelectedCategory, setStatusFilter, addCustomCategory, loadProducts, addProduct, updateProduct, 
     toggleProductActiveStatus, deleteProduct, adjustStock, seedDefaultProducts, commitBatchImport 
   } = useProductStore();
+
+  const allCategories = useMemo(() => {
+    const merged = new Set<string>([
+      ...STATIONERY_CATEGORIES.filter((c) => c !== 'All Categories'),
+      ...customCategories,
+      ...products.map((p) => p.category).filter(Boolean)
+    ]);
+    return ['All Categories', ...Array.from(merged)];
+  }, [customCategories, products]);
+
+  const [isAddingCategory, setIsAddingCategory] = useState(false);
+  const [newCategoryInput, setNewCategoryInput] = useState('');
 
   const { shopProfile, loadSettings } = useSettingsStore();
 
@@ -352,19 +365,18 @@ export const ProductsSection: React.FC<ProductsSectionProps> = ({
   const pageSize = 50;
 
   const filteredProducts = useMemo(() => {
-    const q = searchQuery.toLowerCase().trim();
-    return products.filter(p => {
+    const q = searchQuery.trim();
+    const list = products.filter((p) => {
       const matchesCategory = selectedCategory === 'All Categories' || p.category === selectedCategory;
       const matchesStatus = statusFilter === 'all' || (statusFilter === 'active' ? p.isActive : !p.isActive);
       if (!matchesCategory || !matchesStatus) return false;
       if (!q) return true;
-      return p.name.toLowerCase().includes(q) ||
-        p.sku.toLowerCase().includes(q) ||
-        p.barcode.toLowerCase().includes(q) ||
-        p.hsnCode.toLowerCase().includes(q) ||
-        (p.alternateBarcodes && p.alternateBarcodes.some(b => b.toLowerCase().includes(q))) ||
-        (p.serialNumbers && p.serialNumbers.some(s => s.toLowerCase().includes(q)));
+      return matchesProductFreeText(p, q);
     });
+    if (q) {
+      return [...list].sort((a, b) => scoreProductSearchMatch(a, q) - scoreProductSearchMatch(b, q));
+    }
+    return list;
   }, [products, selectedCategory, statusFilter, searchQuery]);
 
   const totalPages = Math.max(1, Math.ceil(filteredProducts.length / pageSize));
@@ -501,7 +513,7 @@ export const ProductsSection: React.FC<ProductsSectionProps> = ({
               onChange={(e) => setSelectedCategory(e.target.value)}
               className="w-full px-3 py-2 bg-white border border-[#D8E1EC] rounded-lg text-xs text-[#172B4D] focus:outline-none focus:border-[#2563EB] font-medium"
             >
-              {STATIONERY_CATEGORIES.map(cat => (
+              {allCategories.map(cat => (
                 <option key={cat} value={cat}>{cat}</option>
               ))}
             </select>
@@ -522,7 +534,7 @@ export const ProductsSection: React.FC<ProductsSectionProps> = ({
 
         {/* Mobile Horizontal Quick Category Touch Chips */}
         <div className="flex items-center gap-1.5 overflow-x-auto touch-scroll pb-0.5 no-scrollbar">
-          {STATIONERY_CATEGORIES.map((cat) => {
+          {allCategories.map((cat) => {
             const isSelected = selectedCategory === cat;
             return (
               <button
@@ -923,19 +935,59 @@ export const ProductsSection: React.FC<ProductsSectionProps> = ({
             </div>
 
             <div>
-              <label className="block text-xs font-bold text-[#172B4D] mb-1">
-                Category <span className="text-red-600 font-black">*</span>
-              </label>
-              <select
-                required
-                value={formData.category}
-                onChange={(e) => setFormData({ ...formData, category: e.target.value })}
-                className="w-full px-3 py-2 bg-white border border-[#D8E1EC] rounded-lg text-xs text-[#172B4D] focus:outline-none focus:border-[#2563EB]"
-              >
-                {STATIONERY_CATEGORIES.filter(c => c !== 'All Categories').map(c => (
-                  <option key={c} value={c}>{c}</option>
-                ))}
-              </select>
+              <div className="flex items-center justify-between mb-1">
+                <label className="block text-xs font-bold text-[#172B4D]">
+                  Category <span className="text-red-600 font-black">*</span>
+                </label>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setIsAddingCategory((prev) => !prev);
+                    setNewCategoryInput('');
+                  }}
+                  className="text-[11px] font-bold text-[#2563EB] hover:underline cursor-pointer"
+                >
+                  {isAddingCategory ? 'Cancel' : '+ New Category'}
+                </button>
+              </div>
+              {isAddingCategory ? (
+                <div className="flex items-center gap-1.5">
+                  <input
+                    type="text"
+                    value={newCategoryInput}
+                    onChange={(e) => setNewCategoryInput(e.target.value)}
+                    placeholder="Enter new category name..."
+                    autoFocus
+                    className="flex-1 px-3 py-2 bg-white border border-[#2563EB] rounded-lg text-xs text-[#172B4D] focus:outline-none"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const created = addCustomCategory(newCategoryInput);
+                      if (created) {
+                        setFormData({ ...formData, category: created });
+                        onToast('success', 'Category Created', `"${created}" added to categories.`);
+                      }
+                      setIsAddingCategory(false);
+                      setNewCategoryInput('');
+                    }}
+                    className="px-3 py-2 bg-[#2563EB] text-white rounded-lg text-xs font-bold cursor-pointer"
+                  >
+                    Add
+                  </button>
+                </div>
+              ) : (
+                <select
+                  required
+                  value={formData.category}
+                  onChange={(e) => setFormData({ ...formData, category: e.target.value })}
+                  className="w-full px-3 py-2 bg-white border border-[#D8E1EC] rounded-lg text-xs text-[#172B4D] focus:outline-none focus:border-[#2563EB]"
+                >
+                  {allCategories.filter(c => c !== 'All Categories').map(c => (
+                    <option key={c} value={c}>{c}</option>
+                  ))}
+                </select>
+              )}
             </div>
 
             <div>

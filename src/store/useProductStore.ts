@@ -8,6 +8,7 @@ import type { ValidatedImportRow, ImportMode, ImportSummaryResult } from '../lib
 
 interface ProductState {
   products: Product[];
+  customCategories: string[];
   isLoading: boolean;
   error: string | null;
   searchQuery: string;
@@ -18,6 +19,7 @@ interface ProductState {
   setSearchQuery: (query: string) => void;
   setSelectedCategory: (category: string) => void;
   setStatusFilter: (status: 'all' | 'active' | 'inactive') => void;
+  addCustomCategory: (name: string) => string;
   loadProducts: (force?: boolean) => Promise<void>;
   addProduct: (product: Omit<Product, 'id' | 'createdAt' | 'updatedAt'>) => Promise<Product>;
   updateProduct: (id: string, updates: Partial<Product>) => Promise<void>;
@@ -124,8 +126,22 @@ export const INITIAL_STATIONERY_PRODUCTS: Omit<Product, 'id' | 'createdAt' | 'up
 
 let productRealtimeSubscribed = false;
 
+const CUSTOM_CATEGORIES_KEY = 'webrajya_custom_categories';
+
+function loadSavedCustomCategories(): string[] {
+  try {
+    const raw = localStorage.getItem(CUSTOM_CATEGORIES_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed.filter((c): c is string => typeof c === 'string' && c.trim().length > 0) : [];
+  } catch {
+    return [];
+  }
+}
+
 export const useProductStore = create<ProductState>((set, get) => ({
   products: [],
+  customCategories: typeof window !== 'undefined' ? loadSavedCustomCategories() : [],
   isLoading: false,
   error: null,
   searchQuery: '',
@@ -135,6 +151,21 @@ export const useProductStore = create<ProductState>((set, get) => ({
   setSearchQuery: (query) => set({ searchQuery: query }),
   setSelectedCategory: (category) => set({ selectedCategory: category }),
   setStatusFilter: (statusFilter) => set({ statusFilter }),
+  addCustomCategory: (name) => {
+    const clean = name.trim();
+    if (!clean) return '';
+    const current = get().customCategories;
+    const exists = [...MART_CATEGORIES, ...current].find(
+      (c) => c.toLowerCase() === clean.toLowerCase()
+    );
+    if (exists) return exists;
+    const next = [...current, clean];
+    try {
+      localStorage.setItem(CUSTOM_CATEGORIES_KEY, JSON.stringify(next));
+    } catch {}
+    set({ customCategories: next });
+    return clean;
+  },
 
   updateProductStockInMemory: (productId: string, newStock: number) => {
     set((state) => ({

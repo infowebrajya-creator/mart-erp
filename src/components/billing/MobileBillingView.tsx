@@ -10,7 +10,7 @@ import { useSettingsStore } from '../../store/useSettingsStore';
 import { usePromotionStore } from '../../store/usePromotionStore';
 import { useProductStore, STATIONERY_CATEGORIES } from '../../store/useProductStore';
 import { useCustomerStore } from '../../store/useCustomerStore';
-import { formatCurrency } from '../../utils/formatters';
+import { formatCurrency, matchesProductFreeText, scoreProductSearchMatch } from '../../utils/formatters';
 import { CameraScannerModal } from '../common/CameraScannerModal';
 import { QuickPriceModal } from './QuickPriceModal';
 import { QuickAddProductModal } from './QuickAddProductModal';
@@ -266,21 +266,14 @@ export const MobileBillingView: React.FC<MobileBillingViewProps> = ({
     );
   }, [customers, customerMobile, customerName]);
 
-  // Filter matching products
+  // Filter matching products (word-order independent free-text search)
   const matchingProducts = useMemo(() => {
-    const rawTerm = searchQuery.trim().toLowerCase();
+    const rawTerm = searchQuery.trim();
     if (!rawTerm) return [];
-    const cleanTerm = rawTerm.replace(/[\s\r\n\t>]+/g, '');
-    return products.filter(p => {
-      const pName = p.name.toLowerCase();
-      const pSku = p.sku.toLowerCase();
-      const pBarcode = (p.barcode || '').trim().replace(/[\s\r\n\t>]+/g, '').toLowerCase();
-      return (
-        pName.includes(rawTerm) ||
-        pSku.includes(rawTerm) ||
-        (pBarcode && (pBarcode.includes(cleanTerm) || cleanTerm.includes(pBarcode)))
-      );
-    }).slice(0, 10);
+    return products
+      .filter((p) => matchesProductFreeText(p, rawTerm))
+      .sort((a, b) => scoreProductSearchMatch(a, rawTerm) - scoreProductSearchMatch(b, rawTerm))
+      .slice(0, 12);
   }, [products, searchQuery]);
 
   const handleAddProduct = (prod: Product) => {

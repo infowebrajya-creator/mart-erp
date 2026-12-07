@@ -87,3 +87,69 @@ export function generateInternalEan13Barcode(existingBarcodes?: Iterable<string>
   return `200${Date.now().toString().slice(-10)}`;
 }
 
+/**
+ * Free-text product search that matches all query words regardless of word order
+ * (e.g., "shampoo dove" matches "Dove Hair Fall Rescue Shampoo 180ml"),
+ * plus barcode, alternate barcodes, serials, SKU, category, and HSN code.
+ */
+export function matchesProductFreeText(
+  product: {
+    name?: string;
+    sku?: string;
+    barcode?: string;
+    category?: string;
+    packInfo?: string;
+    hsnCode?: string;
+    alternateBarcodes?: string[];
+    serialNumbers?: string[];
+  },
+  query: string
+): boolean {
+  const rawTerm = query.trim().toLowerCase();
+  if (!rawTerm) return true;
+
+  const cleanTerm = rawTerm.replace(/[\s\r\n\t>]+/g, '');
+  const pBarcode = (product.barcode || '').trim().replace(/[\s\r\n\t>]+/g, '').toLowerCase();
+  const altBarcodes = (product.alternateBarcodes || []).map((b) => b.trim().toLowerCase());
+  const serials = (product.serialNumbers || []).map((s) => s.trim().toLowerCase());
+
+  if (
+    (pBarcode && (pBarcode.includes(cleanTerm) || cleanTerm.includes(pBarcode))) ||
+    altBarcodes.some((b) => b.includes(cleanTerm) || cleanTerm.includes(b)) ||
+    serials.some((s) => s.includes(cleanTerm) || cleanTerm.includes(s))
+  ) {
+    return true;
+  }
+
+  const tokens = rawTerm.split(/\s+/).filter(Boolean);
+  if (tokens.length === 0) return true;
+
+  const haystack = [
+    product.name || '',
+    product.category || '',
+    product.packInfo || '',
+    product.sku || '',
+    pBarcode,
+    product.hsnCode || ''
+  ]
+    .join(' ')
+    .toLowerCase();
+
+  return tokens.every((tok) => haystack.includes(tok));
+}
+
+export function scoreProductSearchMatch(
+  product: { name?: string; barcode?: string },
+  query: string
+): number {
+  const rawTerm = query.trim().toLowerCase();
+  const cleanTerm = rawTerm.replace(/[\s\r\n\t>]+/g, '');
+  const pBarcode = (product.barcode || '').trim().replace(/[\s\r\n\t>]+/g, '').toLowerCase();
+  const pName = (product.name || '').toLowerCase();
+
+  if (pBarcode && pBarcode === cleanTerm) return 0;
+  if (pName.startsWith(rawTerm)) return 1;
+  if (pName.includes(rawTerm)) return 2;
+  return 3;
+}
+

@@ -30,7 +30,7 @@ const MobileBillingView = lazy(() => import('./MobileBillingView').then(m => ({ 
 import { KeyboardBadge } from '../common/KeyboardBadge';
 import { NumericCellInput } from '../common/NumericCellInput';
 import type { Product, ProductBatch, Invoice, InvoiceType, Customer } from '../../types';
-import { formatCurrency } from '../../utils/formatters';
+import { formatCurrency, matchesProductFreeText, scoreProductSearchMatch } from '../../utils/formatters';
 import { triggerA5Print, triggerInvoicePrint, openWhatsAppReceipt } from '../../lib/print';
 import { dispatchWhatsAppReceipt } from '../../lib/whatsappDispatcher';
 import { getSupabaseClient } from '../../lib/supabase';
@@ -329,21 +329,12 @@ export const BillingSection: React.FC<BillingSectionProps> = ({ onToast, onOpenA
   const [suggestionIndex, setSuggestionIndex] = useState(0);
 
   const matchingProducts = useMemo(() => {
-    const rawTerm = fastSearch.trim().toLowerCase();
+    const rawTerm = fastSearch.trim();
     if (!rawTerm) return [];
-    const cleanTerm = rawTerm.replace(/[\s\r\n\t>]+/g, '');
-    return products.filter(p => {
-      const pBarcode = (p.barcode || '').trim().replace(/[\s\r\n\t>]+/g, '').toLowerCase();
-      const altBarcodes = (p.alternateBarcodes || []).map(b => b.trim().toLowerCase());
-      const serials = (p.serialNumbers || []).map(s => s.trim().toLowerCase());
-      return (
-        p.name.toLowerCase().includes(rawTerm) ||
-        p.sku.toLowerCase().includes(rawTerm) ||
-        (pBarcode && (pBarcode.includes(cleanTerm) || cleanTerm.includes(pBarcode))) ||
-        altBarcodes.some(b => b.includes(cleanTerm) || cleanTerm.includes(b)) ||
-        serials.some(s => s.includes(cleanTerm) || cleanTerm.includes(s))
-      );
-    }).slice(0, 15);
+    return products
+      .filter((p) => matchesProductFreeText(p, rawTerm))
+      .sort((a, b) => scoreProductSearchMatch(a, rawTerm) - scoreProductSearchMatch(b, rawTerm))
+      .slice(0, 15);
   }, [products, fastSearch]);
 
   const handleSyncProductSp = async (itemId: string, productId: string, productName: string, newRate: number) => {

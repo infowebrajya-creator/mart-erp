@@ -13,7 +13,7 @@ import { auditAndReconcileAllStock } from '../../lib/stockAuditEngine';
 import { StockMovement } from '../../types';
 import type { Product } from '../../types';
 import { Badge } from '../common/Badge';
-import { formatCurrency, formatDate } from '../../utils/formatters';
+import { formatCurrency, formatDate, matchesProductFreeText } from '../../utils/formatters';
 import { PurchaseBillScannerModal } from './PurchaseBillScannerModal';
 import { PurchaseInvoicesModal } from './PurchaseInvoicesModal';
 import { ReorderAssistantModal } from './ReorderAssistantModal';
@@ -297,13 +297,8 @@ export const InventorySection: React.FC<InventorySectionProps> = ({ onToast }) =
       if (lastSold && lastSold >= thirtyDaysAgoMs) return false;
     }
     if (categoryFilter !== 'ALL' && p.category !== categoryFilter) return false;
-    if (searchQuery.trim()) {
-      const q = searchQuery.trim().toLowerCase();
-      const matchName = p.name.toLowerCase().includes(q);
-      const matchSku = p.sku.toLowerCase().includes(q);
-      const matchBarcode = (p.barcode || '').toLowerCase().includes(q);
-      const matchAlt = (p.alternateBarcodes || []).some(b => b.toLowerCase().includes(q));
-      if (!matchName && !matchSku && !matchBarcode && !matchAlt) return false;
+    if (searchQuery.trim() && !matchesProductFreeText(p, searchQuery)) {
+      return false;
     }
     return true;
   });
