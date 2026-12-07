@@ -102,9 +102,27 @@ export const PurchaseBillScannerModal: React.FC<PurchaseBillScannerModalProps> =
 
   // Camera stream refs
   const videoRef = useRef<HTMLVideoElement>(null);
+  const streamRef = useRef<MediaStream | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const nativeCameraInputRef = useRef<HTMLInputElement>(null);
   const [isCameraActive, setIsCameraActive] = useState(false);
   const [cameraError, setCameraError] = useState<string | null>(null);
+
+  // Attach MediaStream once <video> mounts into the DOM
+  useEffect(() => {
+    if (!isCameraActive || !streamRef.current || !videoRef.current) return;
+    const video = videoRef.current;
+    video.playsInline = true;
+    video.muted = true;
+    video.setAttribute('playsinline', 'true');
+    video.setAttribute('webkit-playsinline', 'true');
+    video.setAttribute('muted', 'true');
+    video.setAttribute('autoplay', 'true');
+    video.srcObject = streamRef.current;
+    video.play().catch((playErr) => {
+      console.warn('[Camera] play() catch:', playErr);
+    });
+  }, [isCameraActive]);
 
   // Stop camera when modal closes or step changes
   useEffect(() => {
@@ -115,34 +133,37 @@ export const PurchaseBillScannerModal: React.FC<PurchaseBillScannerModalProps> =
 
   const startCamera = async () => {
     setCameraError(null);
+    if (typeof navigator === 'undefined' || !navigator.mediaDevices?.getUserMedia) {
+      setCameraError('Live camera viewfinder is not supported on this browser. Please use "Upload Photo / PDF" or "Phone Camera".');
+      setIsCameraActive(false);
+      return;
+    }
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({
-        video: { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1080 } }
-      });
-      if (videoRef.current) {
-        const video = videoRef.current;
-        video.playsInline = true;
-        video.muted = true;
-        video.setAttribute('playsinline', 'true');
-        video.setAttribute('webkit-playsinline', 'true');
-        video.setAttribute('muted', 'true');
-        video.setAttribute('autoplay', 'true');
-        video.srcObject = stream;
-        try {
-          await video.play();
-        } catch (playErr) {
-          console.warn('[Camera] play() catch:', playErr);
-        }
-        setIsCameraActive(true);
+      let stream: MediaStream;
+      try {
+        stream = await navigator.mediaDevices.getUserMedia({
+          video: { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1080 } }
+        });
+      } catch {
+        stream = await navigator.mediaDevices.getUserMedia({
+          video: { facingMode: 'environment' },
+          audio: false
+        });
       }
+      streamRef.current = stream;
+      setIsCameraActive(true);
     } catch (err: any) {
       console.warn('Camera access not available:', err);
-      setCameraError('Camera access unavailable. You can upload an invoice image or try a demo bill.');
+      setCameraError('Camera access denied or unavailable. Please allow camera permission or use "Upload Photo / PDF".');
       setIsCameraActive(false);
     }
   };
 
   const stopCamera = () => {
+    if (streamRef.current) {
+      streamRef.current.getTracks().forEach(track => track.stop());
+      streamRef.current = null;
+    }
     if (videoRef.current && videoRef.current.srcObject) {
       const stream = videoRef.current.srcObject as MediaStream;
       stream.getTracks().forEach(track => track.stop());
@@ -731,7 +752,27 @@ export const PurchaseBillScannerModal: React.FC<PurchaseBillScannerModalProps> =
                       onChange={handleFileUpload}
                       className="hidden"
                     />
+                    <input
+                      ref={nativeCameraInputRef}
+                      type="file"
+                      accept="image/*"
+                      capture="environment"
+                      onChange={handleFileUpload}
+                      className="hidden"
+                    />
                   </div>
+                  {cameraError && (
+                    <div className="mt-2 p-2.5 bg-amber-50 border border-amber-200 rounded-xl text-[11px] text-amber-900 font-semibold flex flex-wrap items-center justify-center gap-2">
+                      <span>{cameraError}</span>
+                      <button
+                        type="button"
+                        onClick={() => nativeCameraInputRef.current?.click()}
+                        className="px-2.5 py-1 bg-amber-600 hover:bg-amber-700 text-white rounded-lg text-[11px] font-bold cursor-pointer"
+                      >
+                        Use Phone Camera
+                      </button>
+                    </div>
+                  )}
                 </div>
               )}
 
