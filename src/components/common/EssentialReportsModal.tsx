@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo } from 'react';
-import { BarChart3, Boxes, Download, FileSpreadsheet, IndianRupee, Receipt, Users, ArrowRight } from 'lucide-react';
+import { BarChart3, Boxes, Download, FileSpreadsheet, IndianRupee, Receipt, Users, ArrowRight, History } from 'lucide-react';
 import { Modal } from './Modal';
 import { useSalesStore } from '../../store/useSalesStore';
 import { useProductStore } from '../../store/useProductStore';
@@ -13,6 +13,7 @@ interface EssentialReportsModalProps {
   onNavigate: (section: 'sales' | 'inventory' | 'customers') => void;
   onOpenCaReports: () => void;
   onOpenCashRegister: () => void;
+  onOpenInventoryChangeLog?: () => void;
   onToast: (type: 'success' | 'error' | 'info', title: string, desc?: string) => void;
 }
 
@@ -22,6 +23,7 @@ export const EssentialReportsModal: React.FC<EssentialReportsModalProps> = ({
   onNavigate,
   onOpenCaReports,
   onOpenCashRegister,
+  onOpenInventoryChangeLog,
   onToast,
 }) => {
   const { invoices } = useSalesStore();
@@ -250,6 +252,34 @@ export const EssentialReportsModal: React.FC<EssentialReportsModalProps> = ({
             <span>Open GST Reports</span>
           </button>
         </div>
+
+        {/* 6. Inventory Change Log */}
+        {onOpenInventoryChangeLog && (
+          <div className="p-3.5 bg-[#F8FAFC] border border-[#E2E8F0] rounded-xl flex items-center justify-between gap-3">
+            <div className="flex items-center gap-3 min-w-0">
+              <div className="w-10 h-10 rounded-xl bg-amber-100 text-[#D97706] flex items-center justify-center shrink-0">
+                <History className="w-5 h-5" />
+              </div>
+              <div>
+                <div className="text-xs font-extrabold text-[#10213F]">6. Inventory Change Log</div>
+                <div className="text-[11px] text-[#64748B]">
+                  Staff stock/rate edits audit trail & CSV export
+                </div>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => {
+                onClose();
+                onOpenInventoryChangeLog();
+              }}
+              className="px-3 py-1.5 rounded-lg bg-[#D97706] hover:bg-[#B45309] text-white text-[11px] font-extrabold flex items-center gap-1 cursor-pointer shrink-0"
+            >
+              <span>Open Change Log</span>
+              <ArrowRight className="w-3 h-3" />
+            </button>
+          </div>
+        )}
       </div>
     </Modal>
   );

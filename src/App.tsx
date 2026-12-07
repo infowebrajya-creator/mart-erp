@@ -46,6 +46,7 @@ import { useCashSessionStore } from './store/useCashSessionStore';
 const AICopilotModal = lazy(() => import('./components/common/AICopilotModal').then(m => ({ default: m.AICopilotModal })));
 const MultiDeviceSyncModal = lazy(() => import('./components/common/MultiDeviceSyncModal').then(m => ({ default: m.MultiDeviceSyncModal })));
 const EssentialReportsModal = lazy(() => import('./components/common/EssentialReportsModal').then(m => ({ default: m.EssentialReportsModal })));
+const InventoryChangeLogModal = lazy(() => import('./components/inventory/InventoryChangeLogModal').then(m => ({ default: m.InventoryChangeLogModal })));
 
 export type MainSection = 'billing' | 'products' | 'inventory' | 'customers' | 'sales' | 'promotions' | 'settings';
 
@@ -67,6 +68,7 @@ export function App() {
   const { isAuthenticated, user } = useAuthStore();
   const { openClosingModal, resetLoginGate } = useCashSessionStore();
   const [isMobileMoreOpen, setIsMobileMoreOpen] = useState(false);
+  const [isInventoryChangeLogOpen, setIsInventoryChangeLogOpen] = useState(false);
 
   useEffect(() => {
     if (!isAuthenticated || !user) {
@@ -1067,6 +1069,15 @@ export function App() {
             onNavigate={(sec) => navigateToSection(sec)}
             onOpenCaReports={() => setIsShareReportsOpen(true)}
             onOpenCashRegister={() => setIsCashRegisterOpen(true)}
+            onOpenInventoryChangeLog={() => setIsInventoryChangeLogOpen(true)}
+            onToast={addToast}
+          />
+        )}
+
+        {isInventoryChangeLogOpen && (
+          <InventoryChangeLogModal
+            isOpen={isInventoryChangeLogOpen}
+            onClose={() => setIsInventoryChangeLogOpen(false)}
             onToast={addToast}
           />
         )}

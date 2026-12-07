@@ -359,12 +359,6 @@ export const MobileBillingView: React.FC<MobileBillingViewProps> = ({
         </div>
 
         <div className="flex items-center gap-2">
-          {/* Connection status dot */}
-          <span className="flex items-center gap-1 text-[11px] text-[#64748B] font-mono">
-            <span className={`w-2 h-2 rounded-full ${isOnline ? 'bg-[#15803D]' : 'bg-[#B91C1C]'}`}></span>
-            {isOnline ? 'Online' : 'Offline'}
-          </span>
-
           {/* New Bill Button */}
           <button
             type="button"
@@ -819,8 +813,8 @@ export const MobileBillingView: React.FC<MobileBillingViewProps> = ({
                       {item.productName}
                     </div>
                     <div className="text-[10px] text-[#64748B] font-mono mt-0.5 flex flex-wrap items-center gap-2">
-                      {item.pack && <span>{item.pack}</span>}
-                      {item.hsnCode && <span>HSN: {item.hsnCode}</span>}
+                      {isGstEnabled && item.pack && <span>{item.pack}</span>}
+                      {isGstEnabled && item.hsnCode && <span>HSN: {item.hsnCode}</span>}
                       {item.unit && <span>({item.unit})</span>}
                       {item.promoBadge && (
                         <span className="bg-[#DCFCE7] text-[#15803D] border border-[#BBF7D0] px-1.5 py-0.2 rounded font-extrabold">
@@ -928,7 +922,7 @@ export const MobileBillingView: React.FC<MobileBillingViewProps> = ({
                             (e.target as HTMLInputElement).blur();
                           }
                         }}
-                        className="w-16 px-1 py-0.5 bg-[#F8FAFC] border border-[#CBD5E1] rounded text-xs font-bold text-[#172B4D] font-mono focus:border-[#2563EB] focus:bg-white focus:outline-none"
+                        className="w-16 px-1.5 py-1 bg-[#F8FAFC] border border-[#CBD5E1] rounded text-xs font-bold text-[#172B4D] font-mono focus:border-[#2563EB] focus:bg-white focus:outline-none [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
                       />
                     </div>
                     {item.mrp > 0 && (
@@ -946,7 +940,7 @@ export const MobileBillingView: React.FC<MobileBillingViewProps> = ({
                         triggerHaptic(15);
                         updateItemQty(item.id, Math.max(1, item.qty - 1));
                       }}
-                      className="w-8 h-8 rounded bg-white text-[#172B4D] flex items-center justify-center font-bold text-sm shadow-2xs active:bg-gray-100 cursor-pointer active:scale-90 transition-transform"
+                      className="w-9 h-9 rounded-md bg-white text-[#172B4D] flex items-center justify-center font-bold text-sm shadow-2xs active:bg-gray-100 cursor-pointer active:scale-90 transition-transform"
                     >
                       <Minus className="w-3.5 h-3.5" />
                     </button>
@@ -965,7 +959,7 @@ export const MobileBillingView: React.FC<MobileBillingViewProps> = ({
                           onToast('error', 'Stock Limit Reached', `Only ${item.availableStock} ${item.unit} available in stock.`);
                         }
                       }}
-                      className="w-12 h-7 bg-transparent text-center font-mono font-black text-xs text-[#172B4D] focus:bg-white focus:outline-none rounded"
+                      className="w-11 h-8 bg-transparent text-center font-mono font-black text-xs text-[#172B4D] focus:bg-white focus:outline-none rounded [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
                     />
 
                     <button
@@ -978,7 +972,7 @@ export const MobileBillingView: React.FC<MobileBillingViewProps> = ({
                           onToast('error', 'Stock Limit Reached', `Only ${item.availableStock} ${item.unit} available in stock.`);
                         }
                       }}
-                      className="w-8 h-8 rounded bg-white text-[#172B4D] flex items-center justify-center font-bold text-sm shadow-2xs active:bg-gray-100 cursor-pointer active:scale-90 transition-transform"
+                      className="w-9 h-9 rounded-md bg-white text-[#172B4D] flex items-center justify-center font-bold text-sm shadow-2xs active:bg-gray-100 cursor-pointer active:scale-90 transition-transform"
                     >
                       <Plus className="w-3.5 h-3.5" />
                     </button>
