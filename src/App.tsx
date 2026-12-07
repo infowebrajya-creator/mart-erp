@@ -768,10 +768,10 @@ export function App() {
           </button>
 
           <div
-            className="hidden sm:flex items-center gap-1.5 px-2.5 py-1.5 rounded-[8px] bg-[#192F56] border border-white/15 text-white/95 text-[12px] font-semibold max-w-[170px]"
+            className="hidden sm:flex items-center gap-1.5 px-2.5 py-1.5 rounded-[8px] bg-white border border-white/90 text-[#10213F] text-[12px] font-bold shadow-xs max-w-[200px]"
             title={`Logged in as ${user?.name || user?.email || 'Admin'} (${user?.role || 'admin'})`}
           >
-            <User className="w-3.5 h-3.5 text-[#E5AD45] shrink-0" />
+            <User className="w-3.5 h-3.5 text-[#2161E8] shrink-0" />
             <span className="truncate">{user?.name || user?.email || 'Admin'}</span>
           </div>
 
