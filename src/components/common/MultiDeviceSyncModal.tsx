@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { 
   Radio, CheckCircle2, AlertTriangle, RefreshCw, Smartphone, 
   Monitor, Laptop, Tablet, Zap, ShieldCheck, Database, X, ArrowRight, Clock, User as UserIcon, Edit2, Check
@@ -8,6 +8,7 @@ import {
   initializeRealtimeLiveSync,
   flushOfflineBuffer,
   measureRealtimeLatency,
+  requestAllDevicesPresence,
   getPersistentDeviceId,
   getDeviceLabel,
   setDeviceLabel,
@@ -42,6 +43,12 @@ export function MultiDeviceSyncModal({ isOpen, onClose, onNavigateToSettings }: 
     (currentUser?.role as string) === 'owner' ||
     Boolean(currentUser?.permissions?.staffAdmin);
 
+  useEffect(() => {
+    if (isOpen && isAdminOrOwner) {
+      void requestAllDevicesPresence();
+    }
+  }, [isOpen, isAdminOrOwner]);
+
   const [isSyncingManual, setIsSyncingManual] = useState(false);
   const [syncFeedback, setSyncFeedback] = useState<string | null>(null);
   const [isEditingDeviceName, setIsEditingDeviceName] = useState(false);
@@ -72,6 +79,7 @@ export function MultiDeviceSyncModal({ isOpen, onClose, onNavigateToSettings }: 
       await useSalesStore.getState().syncInvoicesWithSupabase(true);
       await flushOfflineBuffer();
       await measureRealtimeLatency();
+      await requestAllDevicesPresence();
       setSyncFeedback('All local catalog items, stock, and transactions pushed to Supabase Cloud!');
     } catch (err: any) {
       setSyncFeedback(`Sync note: ${err?.message || 'Synchronized'}`);

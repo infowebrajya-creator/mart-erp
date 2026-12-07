@@ -122,6 +122,19 @@ export async function updateRealtimePresence() {
   }
 }
 
+export async function requestAllDevicesPresence() {
+  if (activeChannel && useRealtimeStore.getState().status === 'connected') {
+    try {
+      await activeChannel.track(buildPresencePayload());
+      await activeChannel.send({
+        type: 'broadcast',
+        event: 'request_presence',
+        payload: { ts: Date.now() }
+      });
+    } catch (_) {}
+  }
+}
+
 interface RealtimeStoreState {
   status: RealtimeStatus;
   isOnline: boolean;
@@ -554,12 +567,13 @@ export function initializeRealtimeLiveSync() {
         const latest: any = list[list.length - 1];
         if (!latest) continue;
         const devId = latest.deviceId || key;
+        const isLegacyTab = !latest.userName;
         deviceMap.set(devId, {
           deviceId: devId,
-          deviceName: latest.deviceName || 'Counter Device',
+          deviceName: latest.deviceName || (isLegacyTab ? (latest.deviceType === 'mobile' ? 'Mobile (Old Tab)' : 'Counter (Old Tab)') : 'Counter Device'),
           deviceType: latest.deviceType || 'counter_pc',
-          osBrowser: latest.osBrowser || 'Browser',
-          userName: latest.userName || 'Staff',
+          osBrowser: latest.osBrowser || (isLegacyTab ? 'Needs page refresh' : 'Browser'),
+          userName: latest.userName || 'Pending Refresh (Old Tab)',
           userRole: latest.userRole || 'staff',
           permissions: Array.isArray(latest.permissions) ? latest.permissions : [],
           onlineAt: latest.onlineAt || new Date().toISOString(),
@@ -572,6 +586,10 @@ export function initializeRealtimeLiveSync() {
         return b.onlineAt.localeCompare(a.onlineAt);
       });
       useRealtimeStore.getState().setActiveDevices(sortedDevices);
+    });
+
+    channel.on('broadcast', { event: 'request_presence' }, () => {
+      void updateRealtimePresence();
     });
 
     // 7. SUBSCRIBE & CHANNEL STATUS
