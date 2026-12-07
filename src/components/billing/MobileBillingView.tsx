@@ -659,16 +659,18 @@ export const MobileBillingView: React.FC<MobileBillingViewProps> = ({
             {isListening ? <MicOff className="w-4 h-4 text-red-600" /> : <Mic className="w-4 h-4" />}
           </button>
 
-          {/* Phone Camera Barcode Scanner Trigger Button */}
-          <button
-            type="button"
-            onClick={() => setIsCameraScannerOpen(true)}
-            className="px-3 sm:px-3.5 py-1.5 bg-[#DCFCE7] hover:bg-[#BBF7D0] active:scale-95 text-[#15803D] border border-[#86EFAC] rounded-lg text-xs font-bold flex items-center justify-center gap-1.5 shrink-0 transition-all cursor-pointer shadow-2xs"
-            title="Scan barcode with phone camera"
-          >
-            <Camera className="w-3.5 h-3.5 text-[#16A34A]" />
-            <span className="text-[11px] font-black tracking-wide">Scan Barcode</span>
-          </button>
+          {/* Phone Camera Barcode Scanner Trigger Button (shown in search bar once cart has items) */}
+          {items.length > 0 && (
+            <button
+              type="button"
+              onClick={() => setIsCameraScannerOpen(true)}
+              className="px-3 sm:px-3.5 py-1.5 bg-[#DCFCE7] hover:bg-[#BBF7D0] active:scale-95 text-[#15803D] border border-[#86EFAC] rounded-lg text-xs font-bold flex items-center justify-center gap-1.5 shrink-0 transition-all cursor-pointer shadow-2xs"
+              title="Scan barcode with phone camera"
+            >
+              <Camera className="w-3.5 h-3.5 text-[#16A34A]" />
+              <span className="text-[11px] font-black tracking-wide">Scan Barcode</span>
+            </button>
+          )}
         </div>
 
         {/* Live Search Suggestions Dropdown */}
@@ -719,240 +721,58 @@ export const MobileBillingView: React.FC<MobileBillingViewProps> = ({
         )}
       </div>
 
-      {/* 3.1 FAST MOVERS & QUICK PUNCH DOCK (HORIZONTAL SCROLL) */}
-      <div className="mb-2.5 -mx-1 px-1">
-        <div className="flex items-center gap-1.5 overflow-x-auto pb-1 scrollbar-none">
-          {/* Quick Price Punch Button (+ Custom ₹) */}
+      {items.length === 0 ? (
+        <div className="bg-white border border-[#D8E1EC] rounded-2xl p-6 text-center shadow-xs my-2 space-y-3">
+          <button
+            type="button"
+            onClick={() => setIsCameraScannerOpen(true)}
+            className="w-full py-4 px-5 bg-[#DCFCE7] hover:bg-[#BBF7D0] text-[#15803D] border border-[#86EFAC] rounded-xl font-black text-sm flex items-center justify-center gap-2.5 shadow-2xs active:scale-95 transition-all cursor-pointer"
+          >
+            <Camera className="w-5 h-5 text-[#16A34A]" />
+            <span>Scan Barcode</span>
+          </button>
           <button
             type="button"
             onClick={() => setIsQuickPriceOpen(true)}
-            className="flex items-center gap-1.5 px-3 py-1.5 bg-gradient-to-r from-[#FFFBEB] to-[#FEF3C7] hover:from-[#FEF3C7] text-[#B45309] border border-[#FCD34D] rounded-xl text-xs font-black shrink-0 shadow-xs active:scale-95 transition-all cursor-pointer"
-            title="Add custom item by price without typing"
+            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 bg-[#FEF3C7] text-[#B45309] border border-[#FCD34D] rounded-lg text-xs font-bold active:scale-95 cursor-pointer"
           >
-            <Sparkles className="w-3.5 h-3.5 text-[#D97706] animate-pulse" />
-            <span>+ Custom ₹</span>
+            <Plus className="w-3.5 h-3.5" />
+            <span>+ Custom Item ₹</span>
           </button>
-
-          {/* Top Fast Mover Stationery Counter Items */}
-          {fastMoverProducts.map((prod) => {
-            const inCartQty = items.find(i => i.productId === prod.id)?.qty || 0;
-            return (
-              <button
-                key={prod.id}
-                type="button"
-                onClick={() => handleQuickTapProduct(prod)}
-                className={`relative flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl border text-xs font-semibold shrink-0 transition-all active:scale-95 cursor-pointer shadow-xs ${
-                  inCartQty > 0
-                    ? 'bg-[#EFF6FF] border-[#93C5FD] text-[#1D4ED8]'
-                    : 'bg-white hover:bg-gray-50 border-[#D8E1EC] text-[#172B4D]'
-                }`}
-              >
-                {inCartQty > 0 && (
-                  <span className="w-4 h-4 rounded-full bg-[#2563EB] text-white text-[10px] font-black flex items-center justify-center shrink-0">
-                    {inCartQty}
-                  </span>
-                )}
-                <span className="max-w-[120px] truncate text-left">{prod.name}</span>
-                <span className="font-mono font-bold text-[#15803D] shrink-0">₹{prod.saleRate}</span>
-              </button>
-            );
-          })}
-        </div>
-      </div>
-
-      {/* 4. VIEW TOGGLE BAR: Cart List vs. Touch Product Grid */}
-      <div className="flex items-center justify-between px-1 mb-2">
-        <div className="flex items-center gap-1 bg-[#F1F5F9] p-0.5 rounded-lg border border-[#D8E1EC]">
-          <button
-            type="button"
-            onClick={() => setViewMode('cart')}
-            className={`px-2.5 py-1 rounded-md text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 ${
-              viewMode === 'cart'
-                ? 'bg-white text-[#123B70] shadow-xs'
-                : 'text-[#64748B] hover:text-[#172B4D]'
-            }`}
-          >
-            <ShoppingBag className="w-3.5 h-3.5" />
-            <span>Cart ({items.length})</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => setViewMode('grid')}
-            className={`px-2.5 py-1 rounded-md text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 ${
-              viewMode === 'grid'
-                ? 'bg-[#2563EB] text-white shadow-xs'
-                : 'text-[#64748B] hover:text-[#172B4D]'
-            }`}
-          >
-            <LayoutGrid className="w-3.5 h-3.5" />
-            <span>⚡ Touch Grid</span>
-          </button>
-        </div>
-
-        {viewMode === 'cart' && items.length > 0 && (
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              onClick={handleHoldDraft}
-              className="text-[10px] text-[#2563EB] bg-[#DBEAFE] px-2 py-0.5 rounded-full font-bold flex items-center gap-1 active:scale-95"
-              title="Hold this draft"
-            >
-              <Bookmark className="w-2.5 h-2.5" /> Hold
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                if (confirm('Clear all items from current bill?')) clearBill();
-              }}
-              className="text-[11px] text-[#B91C1C] font-bold hover:underline"
-            >
-              Clear All
-            </button>
-          </div>
-        )}
-      </div>
-
-      {viewMode === 'grid' ? (
-        <div className="space-y-2.5 mb-6">
-          {/* Category Filter Chips Bar */}
-          <div className="flex items-center gap-1.5 overflow-x-auto pb-1 scrollbar-none">
-            {STATIONERY_CATEGORIES.map((cat) => (
-              <button
-                key={cat}
-                type="button"
-                onClick={() => setSelectedGridCategory(cat)}
-                className={`px-3 py-1 rounded-full text-[11px] font-bold shrink-0 transition-all cursor-pointer ${
-                  selectedGridCategory === cat
-                    ? 'bg-[#123B70] text-white shadow-xs'
-                    : 'bg-white text-[#64748B] hover:bg-gray-100 border border-[#D8E1EC]'
-                }`}
-              >
-                {cat}
-              </button>
-            ))}
-          </div>
-
-          {/* 2-Column Responsive Touch Product Cards Grid */}
-          <div className="grid grid-cols-2 gap-2">
-            {products
-              .filter(p => {
-                if (!p.isActive) return false;
-                if (selectedGridCategory !== 'All Categories' && p.category !== selectedGridCategory) return false;
-                if (searchQuery.trim()) {
-                  const q = searchQuery.toLowerCase().trim();
-                  const qClean = q.replace(/[\s\r\n\t>]+/g, '');
-                  const pBarcode = (p.barcode || '').trim().replace(/[\s\r\n\t>]+/g, '').toLowerCase();
-                  return p.name.toLowerCase().includes(q) || p.sku.toLowerCase().includes(q) || (pBarcode && pBarcode.includes(qClean));
-                }
-                return true;
-              })
-              .slice(0, 48)
-              .map((prod) => {
-                const inCart = items.find(i => i.productId === prod.id)?.qty || 0;
-                return (
-                  <div
-                    key={prod.id}
-                    onClick={() => handleQuickTapProduct(prod)}
-                    className={`relative p-2.5 rounded-xl border flex flex-col justify-between transition-all active:scale-95 cursor-pointer shadow-xs select-none ${
-                      inCart > 0
-                        ? 'bg-[#EFF6FF] border-[#60A5FA] ring-1 ring-[#3B82F6]'
-                        : 'bg-white hover:bg-gray-50 border-[#D8E1EC]'
-                    }`}
-                  >
-                    {inCart > 0 && (
-                      <span className="absolute top-1.5 right-1.5 px-1.5 py-0.5 rounded-full bg-[#2563EB] text-white text-[10px] font-black flex items-center gap-0.5 shadow-xs">
-                        <Check className="w-2.5 h-2.5" /> {inCart}
-                      </span>
-                    )}
-                    <div>
-                      <div className="text-[10px] font-mono text-[#64748B] uppercase truncate">{prod.category}</div>
-                      <div className="text-xs font-bold text-[#172B4D] line-clamp-2 mt-0.5 leading-snug">
-                        {prod.name}
-                      </div>
-                    </div>
-                    <div className="mt-2 pt-1.5 border-t border-gray-100 flex items-center justify-between">
-                      <div>
-                        <div className="text-xs font-black text-[#15803D] font-mono">₹{prod.saleRate.toFixed(2)}</div>
-                        <div className="text-[10px] text-[#94A3B8]">{prod.unit}</div>
-                      </div>
-                      <span className="px-2.5 py-1 bg-[#2563EB] text-white rounded-lg text-[11px] font-bold shadow-2xs">
-                        + Add
-                      </span>
-                    </div>
-                  </div>
-                );
-              })}
-          </div>
         </div>
       ) : (
-        /* Cart View (Default) */
-        items.length === 0 ? (
-          <div className="space-y-3 my-1">
-            {/* Beginner-Friendly 3 Quick Actions */}
-            <div className="bg-white border border-[#D8E1EC] rounded-2xl p-3.5 shadow-xs space-y-2.5">
-              <div className="text-xs font-black text-[#10213F] uppercase tracking-wider">
-                Start Billing — Tap Any Option
-              </div>
-              <div className="grid grid-cols-3 gap-2 text-center">
-                <button
-                  type="button"
-                  onClick={() => setIsCameraScannerOpen(true)}
-                  className="p-3 rounded-xl bg-emerald-50 border border-emerald-200 flex flex-col items-center gap-1.5 active:scale-95 transition-transform"
-                >
-                  <Camera className="w-5 h-5 text-emerald-700" />
-                  <span className="text-[11px] font-extrabold text-emerald-900 leading-tight">Scan Barcode</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setViewMode('grid')}
-                  className="p-3 rounded-xl bg-blue-50 border border-blue-200 flex flex-col items-center gap-1.5 active:scale-95 transition-transform"
-                >
-                  <LayoutGrid className="w-5 h-5 text-[#2161E8]" />
-                  <span className="text-[11px] font-extrabold text-[#10213F] leading-tight">Browse Items</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setIsQuickPriceOpen(true)}
-                  className="p-3 rounded-xl bg-amber-50 border border-amber-200 flex flex-col items-center gap-1.5 active:scale-95 transition-transform"
-                >
-                  <Plus className="w-5 h-5 text-amber-700" />
-                  <span className="text-[11px] font-extrabold text-amber-900 leading-tight">Custom Item ₹</span>
-                </button>
-              </div>
-            </div>
-
-            {/* Quick Tap Popular Items */}
-            {fastMoverProducts.length > 0 && (
-              <div className="space-y-1.5">
-                <div className="text-[11px] font-bold text-[#64748B] uppercase tracking-wider px-1">
-                  Quick Tap Products
-                </div>
-                <div className="grid grid-cols-2 gap-2">
-                  {fastMoverProducts.slice(0, 6).map((prod) => (
-                    <button
-                      key={prod.id}
-                      type="button"
-                      onClick={() => handleQuickTapProduct(prod)}
-                      className="p-2.5 bg-white border border-[#D8E1EC] rounded-xl text-left flex flex-col justify-between gap-1.5 active:scale-95 transition-transform shadow-2xs"
-                    >
-                      <div className="text-xs font-bold text-[#172B4D] line-clamp-2 leading-snug">{prod.name}</div>
-                      <div className="flex items-center justify-between pt-1 border-t border-slate-100">
-                        <div>
-                          <div className="text-xs font-black text-[#15803D] font-mono">₹{prod.saleRate.toFixed(0)}</div>
-                          {prod.mrp > 0 && (
-                            <div className="text-[10px] font-black text-[#0F172A] font-mono">MRP ₹{prod.mrp}</div>
-                          )}
-                        </div>
-                        <span className="px-2 py-0.5 bg-[#2161E8] text-white rounded-md text-[10px] font-bold">+ Add</span>
-                      </div>
-                    </button>
-                  ))}
-                </div>
-              </div>
-            )}
-          </div>
-        ) : (
         <div className="space-y-2.5">
+          <div className="flex items-center justify-between px-1">
+            <span className="text-xs font-extrabold text-[#172B4D]">
+              Cart ({items.length})
+            </span>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setIsQuickPriceOpen(true)}
+                className="text-[10px] font-bold text-[#B45309] bg-[#FEF3C7] px-2 py-0.5 rounded-full"
+              >
+                + Custom ₹
+              </button>
+              <button
+                type="button"
+                onClick={handleHoldDraft}
+                className="text-[10px] text-[#2563EB] bg-[#DBEAFE] px-2 py-0.5 rounded-full font-bold flex items-center gap-1 active:scale-95"
+                title="Hold this draft"
+              >
+                <Bookmark className="w-2.5 h-2.5" /> Hold
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  if (confirm('Clear all items from current bill?')) clearBill();
+                }}
+                className="text-[11px] text-[#B91C1C] font-bold hover:underline"
+              >
+                Clear All
+              </button>
+            </div>
+          </div>
           {(promoBanners.length > 0 || promoNudges.length > 0 || promotions.some((p) => p.code)) && (
             <div className="p-2.5 bg-gradient-to-r from-[#ECFDF5] via-[#F0FDF4] to-[#FEFCE8] border border-[#BBF7D0] rounded-xl space-y-1.5 text-xs">
               <div className="flex flex-wrap items-center gap-1.5">
@@ -1175,7 +995,6 @@ export const MobileBillingView: React.FC<MobileBillingViewProps> = ({
             );
           })}
         </div>
-        )
       )}
 
       {/* 5. FIXED BOTTOM CHECKOUT BAR (MOBILE ONLY) */}
