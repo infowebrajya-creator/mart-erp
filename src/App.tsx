@@ -66,6 +66,7 @@ function getInitialSection(): MainSection {
 export function App() {
   const { isAuthenticated, user } = useAuthStore();
   const { openClosingModal, resetLoginGate } = useCashSessionStore();
+  const [isMobileMoreOpen, setIsMobileMoreOpen] = useState(false);
 
   useEffect(() => {
     if (!isAuthenticated || !user) {
@@ -483,6 +484,28 @@ export function App() {
 
         {/* RIGHT: Tools Dropdown, Settings, Fullscreen & Logout */}
         <div className="flex items-center gap-1.5 lg:gap-2 shrink-0">
+          {/* Mobile-only Live Sync & User Pill */}
+          <button
+            type="button"
+            onClick={() => setIsSyncModalOpen(true)}
+            className={`md:hidden inline-flex items-center gap-1 px-2 py-1 rounded-full text-[10px] font-bold border cursor-pointer ${
+              realtimeStatus === 'connected'
+                ? 'bg-[#0B1830] text-emerald-300 border-emerald-500/40'
+                : 'bg-[#0B1830] text-amber-300 border-amber-400/40'
+            }`}
+            title="Live Sync Status"
+          >
+            <span className={`w-1.5 h-1.5 rounded-full ${realtimeStatus === 'connected' ? 'bg-[#159B55]' : 'bg-amber-400'}`} />
+            <span>{realtimeStatus === 'connected' ? 'Live' : 'Sync'}</span>
+          </button>
+
+          <div
+            className="md:hidden flex items-center gap-1 px-2 py-1 rounded-md bg-[#334155] border border-white/15 text-white text-[10px] font-bold max-w-[90px]"
+            title={`Logged in as ${user?.name || user?.email || 'Admin'}`}
+          >
+            <span className="truncate">{user?.name || user?.email || 'Admin'}</span>
+          </div>
+
           {/* Single Unified Menu for App Download, CA Reports, Register & Support */}
           <div className="relative" ref={toolsMenuRef}>
             <button
@@ -863,40 +886,139 @@ export function App() {
         </main>
       </div>
 
-      {/* Mobile Fixed Bottom Navigation Bar with Safe Area Support */}
+      {/* Mobile Fixed 5-Tab Bottom Navigation Bar */}
       <nav className="md:hidden fixed bottom-0 left-0 right-0 z-40 bg-[#10213F] text-white border-t border-[#E5AD45] flex items-center justify-around py-1.5 px-2 shadow-2xl safe-area-pb">
-        {navItems.map((item) => {
-          const isActive = activeSection === item.id;
-          return (
-            <button
-              key={item.id}
-              onClick={() => navigateToSection(item.id)}
-              className={`relative flex flex-col items-center justify-center py-1.5 px-1 rounded-xl text-[10px] font-bold transition-all cursor-pointer flex-1 active:scale-95 ${
-                isActive
-                  ? 'bg-[#2161E8] text-white shadow-xs font-black'
-                  : 'text-blue-200/75 hover:text-white'
-              }`}
-            >
-              <div className="relative w-5 h-5 flex items-center justify-center">
-                {item.icon}
-                {item.id === 'billing' && cartItemsCount > 0 && (
-                  <span className="absolute -top-1.5 -right-2 min-w-[16px] h-4 px-1 rounded-full bg-[#EF4444] text-white text-[9px] font-mono font-black flex items-center justify-center border border-[#123B70]">
-                    {cartItemsCount}
-                  </span>
-                )}
-                {item.id === 'inventory' && lowStockCount > 0 && (
-                  <span className="absolute -top-1.5 -right-2 min-w-[16px] h-4 px-1 rounded-full bg-amber-500 text-white text-[9px] font-mono font-black flex items-center justify-center border border-[#123B70]">
-                    {lowStockCount}
-                  </span>
-                )}
-              </div>
-              <span className="mt-0.5 leading-none truncate max-w-full">
-                {item.id === 'promotions' ? 'Offers' : item.label}
-              </span>
-            </button>
-          );
-        })}
+        {navItems
+          .filter((item) => ['billing', 'inventory', 'customers', 'sales'].includes(item.id))
+          .map((item) => {
+            const isActive = activeSection === item.id;
+            const shortLabel = item.id === 'billing' ? 'Billing' : item.label;
+            return (
+              <button
+                key={item.id}
+                onClick={() => {
+                  setIsMobileMoreOpen(false);
+                  navigateToSection(item.id);
+                }}
+                className={`relative flex flex-col items-center justify-center py-1.5 px-1 rounded-xl text-[10px] font-bold transition-all cursor-pointer flex-1 active:scale-95 ${
+                  isActive
+                    ? 'bg-[#2161E8] text-white shadow-xs font-black'
+                    : 'text-blue-200/80 hover:text-white'
+                }`}
+              >
+                <div className="relative w-5 h-5 flex items-center justify-center">
+                  {item.icon}
+                  {item.id === 'billing' && cartItemsCount > 0 && (
+                    <span className="absolute -top-1.5 -right-2.5 min-w-[16px] h-4 px-1 rounded-full bg-[#EF4444] text-white text-[9px] font-mono font-black flex items-center justify-center border border-[#10213F]">
+                      {cartItemsCount}
+                    </span>
+                  )}
+                  {item.id === 'inventory' && lowStockCount > 0 && (
+                    <span className="absolute -top-1.5 -right-3 min-w-[16px] h-4 px-1 rounded-full bg-amber-500 text-white text-[8px] font-mono font-black flex items-center justify-center border border-[#10213F]">
+                      {lowStockCount > 99 ? '99+' : lowStockCount}
+                    </span>
+                  )}
+                </div>
+                <span className="mt-0.5 leading-none truncate max-w-full">{shortLabel}</span>
+              </button>
+            );
+          })}
+
+        <button
+          type="button"
+          onClick={() => setIsMobileMoreOpen((prev) => !prev)}
+          className={`relative flex flex-col items-center justify-center py-1.5 px-1 rounded-xl text-[10px] font-bold transition-all cursor-pointer flex-1 active:scale-95 ${
+            isMobileMoreOpen || ['products', 'promotions', 'settings'].includes(activeSection)
+              ? 'bg-[#2161E8] text-white shadow-xs font-black'
+              : 'text-blue-200/80 hover:text-white'
+          }`}
+        >
+          <LayoutGrid className="w-5 h-5" />
+          <span className="mt-0.5 leading-none">More</span>
+        </button>
       </nav>
+
+      {/* Mobile "More" Menu Bottom Sheet (Products, Offers, Settings, Sync, User) */}
+      {isMobileMoreOpen && (
+        <div
+          onClick={() => setIsMobileMoreOpen(false)}
+          className="md:hidden fixed inset-0 z-50 bg-black/50 backdrop-blur-2xs flex items-end animate-in fade-in duration-150"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="w-full bg-white rounded-t-2xl p-4 pb-8 space-y-3 shadow-2xl"
+          >
+            <div className="flex items-center justify-between pb-2 border-b border-slate-100">
+              <div>
+                <h3 className="text-sm font-black text-[#10213F]">All Menu & Tools</h3>
+                <p className="text-[11px] text-slate-500">
+                  Logged in as <strong className="text-[#10213F]">{user?.name || user?.email || 'Admin'}</strong>
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setIsMobileMoreOpen(false)}
+                className="p-1.5 rounded-lg bg-slate-100 text-slate-600"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="grid grid-cols-3 gap-2.5 text-center">
+              <button
+                type="button"
+                onClick={() => { setIsMobileMoreOpen(false); navigateToSection('products'); }}
+                className="p-3 rounded-xl bg-blue-50 border border-blue-100 flex flex-col items-center gap-1.5 text-xs font-bold text-[#10213F]"
+              >
+                <Package className="w-5 h-5 text-[#2161E8]" />
+                <span>Products</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => { setIsMobileMoreOpen(false); navigateToSection('promotions'); }}
+                className="p-3 rounded-xl bg-amber-50 border border-amber-100 flex flex-col items-center gap-1.5 text-xs font-bold text-[#10213F]"
+              >
+                <Tag className="w-5 h-5 text-amber-600" />
+                <span>Offers</span>
+              </button>
+              {canAccessSettings && (
+                <button
+                  type="button"
+                  onClick={() => { setIsMobileMoreOpen(false); navigateToSection('settings'); }}
+                  className="p-3 rounded-xl bg-slate-100 border border-slate-200 flex flex-col items-center gap-1.5 text-xs font-bold text-[#10213F]"
+                >
+                  <Settings className="w-5 h-5 text-slate-700" />
+                  <span>Settings</span>
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => { setIsMobileMoreOpen(false); setIsSyncModalOpen(true); }}
+                className="p-3 rounded-xl bg-emerald-50 border border-emerald-100 flex flex-col items-center gap-1.5 text-xs font-bold text-[#10213F]"
+              >
+                <Sparkles className="w-5 h-5 text-emerald-600" />
+                <span>Live Sync</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => { setIsMobileMoreOpen(false); setIsCashRegisterOpen(true); }}
+                className="p-3 rounded-xl bg-indigo-50 border border-indigo-100 flex flex-col items-center gap-1.5 text-xs font-bold text-[#10213F]"
+              >
+                <Calculator className="w-5 h-5 text-indigo-600" />
+                <span>Register</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => { setIsMobileMoreOpen(false); openClosingModal(); }}
+                className="p-3 rounded-xl bg-rose-50 border border-rose-100 flex flex-col items-center gap-1.5 text-xs font-bold text-rose-700"
+              >
+                <LogOut className="w-5 h-5 text-rose-600" />
+                <span>Logout</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Modals rendered on-demand inside Suspense */}
       <Suspense fallback={null}>

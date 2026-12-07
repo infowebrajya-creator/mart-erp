@@ -59,11 +59,12 @@ export const MobileBillingView: React.FC<MobileBillingViewProps> = ({
     setBillDiscountAmount, setBillDiscountPct,
     promoCode, promoBanners, promoNudges, setPromoCode,
     addItemByProduct, updateItemQty, updateItemFreeQty, updateItemRate, updateItemRemark,
-    updateItemSchemeDiscount, removeItem, clearBill, saveCurrentAsDraft
+    updateItemSchemeDiscount, removeItem, clearBill, saveCurrentAsDraft,
+    carts, activeCartId, isReturnMode, switchCart, addNewCart, closeCart
   } = useBillingStore();
 
   const { products, updateProduct } = useProductStore();
-  const { customers, loadCustomers, findOrCreateCustomer } = useCustomerStore();
+  const { customers, loadCustomers, findOrCreateCustomer, settleDueWithWallet } = useCustomerStore();
   const { billingSettings } = useSettingsStore();
   const { promotions } = usePromotionStore();
 
@@ -376,6 +377,70 @@ export const MobileBillingView: React.FC<MobileBillingViewProps> = ({
         </div>
       </div>
 
+      {/* 1B. MOBILE MULTI-CART & RETURN CART STRIP */}
+      <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-2">
+        {carts.filter((c) => !c.isReturn).map((cart) => {
+          const isActive = cart.id === activeCartId;
+          const count = isActive ? items.length : cart.items.length;
+          return (
+            <button
+              key={cart.id}
+              type="button"
+              onClick={() => switchCart(cart.id)}
+              className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-[11px] font-bold border shrink-0 transition-colors ${
+                isActive
+                  ? 'bg-[#2161E8] text-white border-[#1D4ED8]'
+                  : 'bg-white text-[#15294D] border-[#D8E1EC]'
+              }`}
+            >
+              <span>{cart.label}</span>
+              {count > 0 && (
+                <span className={`px-1.5 py-0.2 rounded-full text-[10px] font-mono ${
+                  isActive ? 'bg-white text-[#2161E8]' : 'bg-[#EFF6FF] text-[#2161E8]'
+                }`}>
+                  {count}
+                </span>
+              )}
+              {carts.filter((c) => !c.isReturn).length > 1 && (
+                <X
+                  className="w-3 h-3 opacity-75"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    closeCart(cart.id);
+                  }}
+                />
+              )}
+            </button>
+          );
+        })}
+        <button
+          type="button"
+          onClick={() => addNewCart()}
+          className="inline-flex items-center gap-1 px-2 py-1.5 rounded-lg text-[11px] font-bold bg-white text-[#2161E8] border border-dashed border-[#93C5FD] shrink-0"
+        >
+          <Plus className="w-3 h-3" />
+          <span>Cart</span>
+        </button>
+
+        {carts.filter((c) => Boolean(c.isReturn)).map((cart) => {
+          const isActive = cart.id === activeCartId;
+          return (
+            <button
+              key={cart.id}
+              type="button"
+              onClick={() => switchCart(cart.id)}
+              className={`ml-auto inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[11px] font-bold border shrink-0 ${
+                isActive
+                  ? 'bg-[#DC2626] text-white border-[#B91C1C]'
+                  : 'bg-[#FEE2E2] text-[#B91C1C] border-[#FCA5A5]'
+              }`}
+            >
+              <span>{isReturnMode ? 'Return Active' : 'Return Cart'}</span>
+            </button>
+          );
+        })}
+      </div>
+
       {/* 2. CUSTOMER & REMARK QUICK CARD */}
       <div 
         onClick={() => setIsCustomerDrawerOpen(!isCustomerDrawerOpen)}
@@ -425,6 +490,32 @@ export const MobileBillingView: React.FC<MobileBillingViewProps> = ({
             onClick={(e) => e.stopPropagation()} 
             className="mt-3 pt-3 border-t border-[#D8E1EC] space-y-2.5 animate-in fade-in duration-100"
           >
+            {selectedKhataCustomer && (selectedKhataCustomer.creditBalance > 0 || (selectedKhataCustomer.walletBalance || 0) > 0) && (
+              <div className="p-2 bg-[#F8FAFC] border border-[#D8E1EC] rounded-lg flex flex-wrap items-center justify-between gap-2 text-[11px]">
+                <div className="flex items-center gap-2">
+                  <span className="font-mono font-black text-[#DC2626]">
+                    Due: ₹{(selectedKhataCustomer.creditBalance || 0).toFixed(2)}
+                  </span>
+                  <span className="font-mono font-black text-[#15803D]">
+                    Wallet: ₹{(selectedKhataCustomer.walletBalance || 0).toFixed(2)}
+                  </span>
+                </div>
+                {selectedKhataCustomer.creditBalance > 0 && (selectedKhataCustomer.walletBalance || 0) > 0 && (
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      const settled = await settleDueWithWallet(selectedKhataCustomer.id);
+                      if (settled > 0) {
+                        onToast('success', 'Due Settled', `Adjusted ₹${settled.toFixed(2)} from Wallet against Due.`);
+                      }
+                    }}
+                    className="px-2 py-1 bg-[#2563EB] text-white rounded font-bold text-[10px]"
+                  >
+                    Adjust Wallet → Due
+                  </button>
+                )}
+              </div>
+            )}
             <div className="relative">
               <label className="block text-[11px] font-bold text-[#64748B] mb-1">Customer Name</label>
               <input
@@ -796,14 +887,69 @@ export const MobileBillingView: React.FC<MobileBillingViewProps> = ({
       ) : (
         /* Cart View (Default) */
         items.length === 0 ? (
-          <div className="bg-white border border-[#D8E1EC] rounded-2xl p-8 text-center text-[#64748B] shadow-xs my-2">
-            <div className="w-16 h-16 rounded-2xl bg-white border border-[#D8E1EC] p-2 mx-auto mb-3 flex items-center justify-center shadow-xs">
-              <img src="/logo.png" alt="WebRajya Invoice" className="w-full h-full object-contain" />
+          <div className="space-y-3 my-1">
+            {/* Beginner-Friendly 3 Quick Actions */}
+            <div className="bg-white border border-[#D8E1EC] rounded-2xl p-3.5 shadow-xs space-y-2.5">
+              <div className="text-xs font-black text-[#10213F] uppercase tracking-wider">
+                Start Billing — Tap Any Option
+              </div>
+              <div className="grid grid-cols-3 gap-2 text-center">
+                <button
+                  type="button"
+                  onClick={() => setIsCameraScannerOpen(true)}
+                  className="p-3 rounded-xl bg-emerald-50 border border-emerald-200 flex flex-col items-center gap-1.5 active:scale-95 transition-transform"
+                >
+                  <Camera className="w-5 h-5 text-emerald-700" />
+                  <span className="text-[11px] font-extrabold text-emerald-900 leading-tight">Scan Barcode</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setViewMode('grid')}
+                  className="p-3 rounded-xl bg-blue-50 border border-blue-200 flex flex-col items-center gap-1.5 active:scale-95 transition-transform"
+                >
+                  <LayoutGrid className="w-5 h-5 text-[#2161E8]" />
+                  <span className="text-[11px] font-extrabold text-[#10213F] leading-tight">Browse Items</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setIsQuickPriceOpen(true)}
+                  className="p-3 rounded-xl bg-amber-50 border border-amber-200 flex flex-col items-center gap-1.5 active:scale-95 transition-transform"
+                >
+                  <Plus className="w-5 h-5 text-amber-700" />
+                  <span className="text-[11px] font-extrabold text-amber-900 leading-tight">Custom Item ₹</span>
+                </button>
+              </div>
             </div>
-            <div className="text-sm font-black text-[#172B4D]">Cart is Empty</div>
-            <div className="text-xs text-[#64748B] mt-1 max-w-xs mx-auto">
-              Use search above, tap <span className="font-bold text-[#D97706]">+ Custom ₹</span>, tap fast movers, or switch to <span className="font-bold text-[#2563EB]">⚡ Touch Grid</span>.
-            </div>
+
+            {/* Quick Tap Popular Items */}
+            {fastMoverProducts.length > 0 && (
+              <div className="space-y-1.5">
+                <div className="text-[11px] font-bold text-[#64748B] uppercase tracking-wider px-1">
+                  Quick Tap Products
+                </div>
+                <div className="grid grid-cols-2 gap-2">
+                  {fastMoverProducts.slice(0, 6).map((prod) => (
+                    <button
+                      key={prod.id}
+                      type="button"
+                      onClick={() => handleQuickTapProduct(prod)}
+                      className="p-2.5 bg-white border border-[#D8E1EC] rounded-xl text-left flex flex-col justify-between gap-1.5 active:scale-95 transition-transform shadow-2xs"
+                    >
+                      <div className="text-xs font-bold text-[#172B4D] line-clamp-2 leading-snug">{prod.name}</div>
+                      <div className="flex items-center justify-between pt-1 border-t border-slate-100">
+                        <div>
+                          <div className="text-xs font-black text-[#15803D] font-mono">₹{prod.saleRate.toFixed(0)}</div>
+                          {prod.mrp > 0 && (
+                            <div className="text-[10px] font-black text-[#0F172A] font-mono">MRP ₹{prod.mrp}</div>
+                          )}
+                        </div>
+                        <span className="px-2 py-0.5 bg-[#2161E8] text-white rounded-md text-[10px] font-bold">+ Add</span>
+                      </div>
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
           </div>
         ) : (
         <div className="space-y-2.5">
@@ -1048,9 +1194,8 @@ export const MobileBillingView: React.FC<MobileBillingViewProps> = ({
           </div>
         </div>
 
-        {/* Right: Actions Cluster (Square Action Buttons + Settle Bill) */}
+        {/* Right: Clear Labeled Actions Cluster */}
         <div className="flex items-center gap-1.5 shrink-0">
-          {/* Button 1: Save (No Print) */}
           <button
             type="button"
             disabled={items.length === 0 || isSubmitting}
@@ -1058,14 +1203,13 @@ export const MobileBillingView: React.FC<MobileBillingViewProps> = ({
               triggerHaptic(20);
               onFastSaveBill?.({ shouldPrint: false });
             }}
-            className="w-9 h-9 sm:w-10 sm:h-10 bg-emerald-50 hover:bg-emerald-100 disabled:opacity-40 text-emerald-700 border border-emerald-300 rounded-lg flex items-center justify-center transition-all cursor-pointer active:scale-95 shadow-2xs"
+            className="px-2.5 py-2 bg-emerald-50 hover:bg-emerald-100 disabled:opacity-40 text-emerald-800 border border-emerald-300 rounded-lg flex items-center gap-1 text-[11px] font-bold transition-all cursor-pointer active:scale-95"
             title="Save Bill (No Print)"
-            aria-label="Save Bill No Print"
           >
-            <Save className="w-4 h-4 text-emerald-700" />
+            <Save className="w-3.5 h-3.5 text-emerald-700" />
+            <span>Save</span>
           </button>
 
-          {/* Button 2: Save & Print */}
           <button
             type="button"
             disabled={items.length === 0 || isSubmitting}
@@ -1073,49 +1217,29 @@ export const MobileBillingView: React.FC<MobileBillingViewProps> = ({
               triggerHaptic(20);
               onFastSaveBill?.({ shouldPrint: true });
             }}
-            className="w-9 h-9 sm:w-10 sm:h-10 bg-amber-50 hover:bg-amber-100 disabled:opacity-40 text-amber-700 border border-amber-300 rounded-lg flex items-center justify-center transition-all cursor-pointer active:scale-95 shadow-2xs"
+            className="px-2.5 py-2 bg-amber-50 hover:bg-amber-100 disabled:opacity-40 text-amber-800 border border-amber-300 rounded-lg flex items-center gap-1 text-[11px] font-bold transition-all cursor-pointer active:scale-95"
             title="Save & Print Bill"
-            aria-label="Save and Print Bill"
           >
-            <Printer className="w-4 h-4 text-amber-700" />
+            <Printer className="w-3.5 h-3.5 text-amber-700" />
+            <span>Print</span>
           </button>
 
-          {/* Button 3: WhatsApp Share (Enabled ONLY when customer mobile has >= 10 digits) */}
-          <button
-            type="button"
-            disabled={items.length === 0 || !hasValidMobile || isSubmitting}
-            onClick={() => {
-              triggerHaptic(20);
-              onFastSaveBill?.({ shouldPrint: false, shareWhatsApp: true });
-            }}
-            className={`w-9 h-9 sm:w-10 sm:h-10 rounded-lg flex items-center justify-center transition-all shadow-2xs relative ${
-              hasValidMobile && items.length > 0
-                ? 'bg-[#25D366]/15 hover:bg-[#25D366]/25 text-[#128C7E] border border-[#25D366]/50 cursor-pointer active:scale-95'
-                : 'bg-gray-100 text-gray-300 border border-gray-200 cursor-not-allowed opacity-50'
-            }`}
-            title={
-              hasValidMobile
-                ? `Save & Send ${billingSettings?.whatsappFormat === 'pdf' ? 'PDF' : billingSettings?.whatsappFormat === 'image' ? 'Image' : 'Text'} Bill to ${customerMobile} on WhatsApp`
-                : 'Enter customer mobile number to enable WhatsApp bill share'
-            }
-            aria-label="Save and Share on WhatsApp"
-          >
-            <div className="relative flex items-center justify-center">
+          {hasValidMobile && (
+            <button
+              type="button"
+              disabled={items.length === 0 || isSubmitting}
+              onClick={() => {
+                triggerHaptic(20);
+                onFastSaveBill?.({ shouldPrint: false, shareWhatsApp: true });
+              }}
+              className="p-2 rounded-lg bg-[#25D366]/15 text-[#128C7E] border border-[#25D366]/50 cursor-pointer active:scale-95"
+              title={`Send on WhatsApp to ${customerMobile}`}
+            >
               <MessageSquare className="w-4 h-4" />
-              {billingSettings?.whatsappFormat === 'pdf' && (
-                <span className="absolute -top-2 -right-2 text-[7px] font-black bg-blue-600 text-white rounded px-0.5 leading-none py-0.5 shadow-2xs">
-                  PDF
-                </span>
-              )}
-              {billingSettings?.whatsappFormat === 'image' && (
-                <span className="absolute -top-2 -right-2 text-[7px] font-black bg-purple-600 text-white rounded px-0.5 leading-none py-0.5 shadow-2xs">
-                  IMG
-                </span>
-              )}
-            </div>
-          </button>
+            </button>
+          )}
 
-          {/* Settle Bill Button */}
+          {/* Primary Pay Button */}
           <button
             type="button"
             disabled={items.length === 0 || isSubmitting}
@@ -1123,9 +1247,9 @@ export const MobileBillingView: React.FC<MobileBillingViewProps> = ({
               triggerHaptic(30);
               onOpenQuickPay();
             }}
-            className="px-3.5 sm:px-4 py-2.5 bg-[#2563EB] hover:bg-[#1D4ED8] disabled:opacity-50 text-white rounded-xl text-xs font-black flex items-center gap-1.5 shadow-md active:scale-95 transition-all cursor-pointer"
+            className="px-3.5 py-2 bg-[#2563EB] hover:bg-[#1D4ED8] disabled:opacity-50 text-white rounded-xl text-xs font-black flex items-center gap-1 shadow-md active:scale-95 transition-all cursor-pointer"
           >
-            <span className="whitespace-nowrap">Settle Bill</span>
+            <span className="whitespace-nowrap">Pay</span>
             <ArrowRight className="w-3.5 h-3.5" />
           </button>
         </div>

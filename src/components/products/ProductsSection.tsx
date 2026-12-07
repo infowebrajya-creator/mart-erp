@@ -572,9 +572,8 @@ export const ProductsSection: React.FC<ProductsSectionProps> = ({
                         {prod.name}
                       </div>
                       <div className="text-[10px] text-[#64748B] font-mono mt-0.5 flex flex-wrap items-center gap-1.5">
-                        <span className="text-[#2563EB] font-bold">{prod.sku}</span>
-                        {prod.barcode && <span>• {prod.barcode}</span>}
-                        <span>• {prod.category}</span>
+                        {prod.barcode && <span className="text-[#2563EB] font-bold">{prod.barcode}</span>}
+                        <span>{prod.barcode ? '• ' : ''}{prod.category}</span>
                         <span>• {prod.gstRate}% GST</span>
                       </div>
                     </div>

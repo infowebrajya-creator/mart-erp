@@ -803,8 +803,26 @@ export const InventorySection: React.FC<InventorySectionProps> = ({ onToast }) =
                         )}
                       </div>
                       <div className="text-right shrink-0 flex flex-col items-end gap-1">
-                        <div className="text-xs font-mono font-black text-[#172B4D]">
-                          {p.stockQty} <span className="font-sans font-medium text-[10px] text-[#64748B]">{p.unit}</span>
+                        <div className="inline-flex items-center gap-1">
+                          <button
+                            type="button"
+                            disabled={savingRowId === p.id || p.stockQty <= 0}
+                            onClick={() => handleInlineStep(p, -1)}
+                            className="w-6 h-6 rounded bg-[#F1F5F9] text-[#0F172A] disabled:opacity-40 flex items-center justify-center font-bold"
+                          >
+                            -
+                          </button>
+                          <div className="text-xs font-mono font-black text-[#172B4D] min-w-[44px] text-center">
+                            {p.stockQty} <span className="font-sans font-medium text-[10px] text-[#64748B]">{p.unit}</span>
+                          </div>
+                          <button
+                            type="button"
+                            disabled={savingRowId === p.id}
+                            onClick={() => handleInlineStep(p, 1)}
+                            className="w-6 h-6 rounded bg-[#F1F5F9] text-[#0F172A] disabled:opacity-40 flex items-center justify-center font-bold"
+                          >
+                            +
+                          </button>
                         </div>
                         {isOut ? (
                           <span className="text-[9px] min-w-[36px] text-center px-1.5 py-0.5 rounded-full bg-red-100 text-red-700 font-bold border border-red-200">OUT</span>
@@ -814,6 +832,16 @@ export const InventorySection: React.FC<InventorySectionProps> = ({ onToast }) =
                           <span className="text-[9px] min-w-[36px] text-center px-1.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800 font-bold border border-emerald-200">OK</span>
                         )}
                         <div className="flex items-center gap-1 mt-0.5">
+                          <button
+                            type="button"
+                            onClick={() => setBatchTarget(p)}
+                            className="px-2 py-0.5 bg-[#F0FDF4] text-[#15803D] border border-[#86EFAC] rounded-md text-[9px] font-bold cursor-pointer active:scale-95"
+                          >
+                            MRP{(() => {
+                              const c = batches.filter((b) => b.productId === p.id && b.isActive !== false).length;
+                              return c > 0 ? ` (${c})` : '';
+                            })()}
+                          </button>
                           <button
                             type="button"
                             onClick={() => setBarcodeTarget(p)}
