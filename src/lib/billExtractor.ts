@@ -427,10 +427,21 @@ export async function extractBillWithGemini(
 ): Promise<ExtractedBill> {
   const prompt = BILL_EXTRACTION_PROMPT;
 
-  const CANDIDATE_MODELS = ['gemini-2.5-flash', 'gemini-2.0-flash', 'gemini-1.5-flash'];
+  const CANDIDATE_MODELS = [
+    'gemini-2.5-flash',
+    'gemini-2.5-flash-lite',
+    'gemini-flash-latest',
+    'gemini-2.0-flash',
+    'gemini-1.5-flash'
+  ];
+
+  // If hardcoded aliases return 404, dynamically discover available generateContent models for this key
+  let modelsToTry = [...CANDIDATE_MODELS];
+  let discoveredOnce = false;
   let lastError: any = null;
 
-  for (const model of CANDIDATE_MODELS) {
+  for (let i = 0; i < modelsToTry.length; i++) {
+    const model = modelsToTry[i];
     try {
       const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`;
 
@@ -461,6 +472,28 @@ export async function extractBillWithGemini(
 
       if (!response.ok) {
         if (response.status === 404) {
+          if (!discoveredOnce && i === modelsToTry.length - 1) {
+            discoveredOnce = true;
+            try {
+              const listRes = await fetch(`https://generativelanguage.googleapis.com/v1beta/models?key=${apiKey}`);
+              if (listRes.ok) {
+                const listJson = await listRes.json();
+                const dynamicModels: string[] = (listJson?.models || [])
+                  .filter((m: any) =>
+                    Array.isArray(m.supportedGenerationMethods) &&
+                    m.supportedGenerationMethods.includes('generateContent') &&
+                    /gemini/i.test(m.name || '')
+                  )
+                  .map((m: any) => String(m.name).replace(/^models\//, ''))
+                  .filter((name: string) => !modelsToTry.includes(name));
+                const prioritized = [
+                  ...dynamicModels.filter((n) => /flash/i.test(n)),
+                  ...dynamicModels.filter((n) => !/flash/i.test(n)),
+                ];
+                modelsToTry.push(...prioritized.slice(0, 4));
+              }
+            } catch {}
+          }
           continue;
         }
         const errorBody = await response.text();
