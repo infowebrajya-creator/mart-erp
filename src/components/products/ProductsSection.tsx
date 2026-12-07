@@ -262,10 +262,11 @@ export const ProductsSection: React.FC<ProductsSectionProps> = ({
       return;
     }
 
+    const effectiveSku = (formData.sku || '').trim() || `SKU-${Date.now().toString().slice(-6)}`;
     // Check duplicate SKU/Barcode against existing
-    const existingSku = products.find(p => p.sku.toLowerCase().trim() === formData.sku.toLowerCase().trim() && p.id !== editingProduct?.id);
+    const existingSku = products.find(p => p.sku.toLowerCase().trim() === effectiveSku.toLowerCase() && p.id !== editingProduct?.id);
     if (existingSku) {
-      setFormErrors({ sku: `SKU "${formData.sku}" is already assigned to "${existingSku.name}".` });
+      setFormErrors({ sku: `SKU "${effectiveSku}" is already assigned to "${existingSku.name}".` });
       return;
     }
 
@@ -283,6 +284,7 @@ export const ProductsSection: React.FC<ProductsSectionProps> = ({
 
     const dataToSave = {
       ...formData,
+      sku: effectiveSku,
       barcode: cleanBarcode
     };
 
@@ -316,9 +318,13 @@ export const ProductsSection: React.FC<ProductsSectionProps> = ({
   const handleStockAdjustSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!stockProduct) return;
-    await adjustStock(stockProduct.id, stockChangeQty, stockReason);
-    onToast('success', 'Stock Updated', `${stockProduct.name} stock adjusted by ${stockChangeQty > 0 ? '+' : ''}${stockChangeQty}`);
-    setIsStockModalOpen(false);
+    try {
+      await adjustStock(stockProduct.id, stockChangeQty, stockReason);
+      onToast('success', 'Stock Updated', `${stockProduct.name} stock adjusted by ${stockChangeQty > 0 ? '+' : ''}${stockChangeQty}`);
+      setIsStockModalOpen(false);
+    } catch (err: any) {
+      onToast('error', 'Stock Update Failed', err?.message || 'Could not update stock.');
+    }
   };
 
   const handleRunTestSuite = () => {
@@ -669,7 +675,6 @@ export const ProductsSection: React.FC<ProductsSectionProps> = ({
             <table className="w-full text-left border-collapse text-xs">
               <thead className="bg-[#F1F5F9] text-[#172B4D] font-bold uppercase sticky top-0 border-b border-[#D8E1EC] text-[11px]">
                 <tr>
-                  <th className="p-3">SKU</th>
                   <th className="p-3">Barcode</th>
                   <th className="p-3">Product Name</th>
                   <th className="p-3">Category</th>
@@ -685,7 +690,7 @@ export const ProductsSection: React.FC<ProductsSectionProps> = ({
               <tbody className="divide-y divide-[#E2E8F0]">
                 {filteredProducts.length === 0 ? (
                   <tr>
-                    <td colSpan={11} className="py-16 text-center text-[#64748B]">
+                    <td colSpan={10} className="py-16 text-center text-[#64748B]">
                       <Package className="w-10 h-10 mx-auto mb-2 text-[#94A3B8]" />
                       <div className="font-bold text-[#172B4D]">No products found matching criteria</div>
                       <button onClick={handleOpenAddModal} className="mt-2 text-xs text-[#2563EB] hover:underline font-bold cursor-pointer">+ Add New Product</button>
@@ -696,8 +701,7 @@ export const ProductsSection: React.FC<ProductsSectionProps> = ({
                     const isLowStock = prod.stockQty <= prod.minStockLevel;
                     return (
                       <tr key={prod.id} className={`hover:bg-[#F0F6FF] transition-colors ${!prod.isActive ? 'opacity-60 bg-[#F5F9FF]' : ''}`}>
-                        <td className="p-3 font-mono font-bold text-[#2563EB]">{prod.sku}</td>
-                        <td className="p-3 font-mono text-[#64748B]">{prod.barcode || '-'}</td>
+                        <td className="p-3 font-mono font-bold text-[#2563EB]">{prod.barcode || '-'}</td>
                         <td className="p-3 font-semibold text-[#172B4D]">
                           {prod.name}
                           <div className="text-[10px] text-[#64748B] font-mono mt-0.5 font-normal">{prod.packInfo || '1 Pcs'} • Tax: {prod.taxType.toUpperCase()}</div>
@@ -850,15 +854,14 @@ export const ProductsSection: React.FC<ProductsSectionProps> = ({
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4">
             <div>
               <label className="block text-xs font-bold text-[#172B4D] mb-1">
-                SKU / Item Code <span className="text-red-600 font-black">*</span>
+                Internal Code <span className="text-[#64748B] text-[11px] font-normal">(Auto if blank)</span>
               </label>
               <input
                 type="text"
-                required
                 value={formData.sku}
                 onChange={(e) => setFormData({ ...formData, sku: e.target.value })}
                 className="w-full px-3 py-2 bg-white border border-[#D8E1EC] rounded-lg text-xs font-mono text-[#2563EB] font-bold focus:outline-none focus:border-[#2563EB]"
-                placeholder="e.g. CLM-NB-172"
+                placeholder="Auto-generated"
               />
               {formErrors.sku && <p className="text-[11px] text-[#B91C1C] font-mono mt-0.5">{formErrors.sku}</p>}
             </div>
@@ -866,7 +869,7 @@ export const ProductsSection: React.FC<ProductsSectionProps> = ({
             <div>
               <div className="flex items-center justify-between mb-1">
                 <label className="block text-xs font-bold text-[#172B4D]">
-                  Company / Item Barcode <span className="text-[#64748B] text-[11px] font-normal">(Optional)</span>
+                  Item Barcode <span className="text-[#64748B] text-[11px] font-normal">(Auto 200... if blank)</span>
                 </label>
                 <span className="text-[10px] text-[#64748B] font-medium hidden sm:inline">
                   EAN / UPC / Box code
@@ -1036,12 +1039,15 @@ export const ProductsSection: React.FC<ProductsSectionProps> = ({
 
             <div>
               <label className="block text-xs font-bold text-[#172B4D] mb-1">
-                Initial Stock Qty <span className="text-[#64748B] text-[11px] font-normal">(Optional)</span>
+                {editingProduct ? 'Current Stock Qty' : 'Initial Stock Qty'}{' '}
+                <span className="text-[#64748B] text-[11px] font-normal">(Optional)</span>
               </label>
               <input
                 type="number"
+                step="any"
+                min="0"
                 value={formData.stockQty}
-                onChange={(e) => setFormData({ ...formData, stockQty: parseInt(e.target.value) || 0 })}
+                onChange={(e) => setFormData({ ...formData, stockQty: parseFloat(e.target.value) || 0 })}
                 className="w-full px-3 py-2 bg-white border border-[#D8E1EC] rounded-lg text-xs font-mono text-[#172B4D] focus:outline-none focus:border-[#2563EB]"
               />
             </div>

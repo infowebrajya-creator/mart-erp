@@ -2,6 +2,7 @@ import { create } from 'zustand';
 import type { Product, StockMovement, UnitType, GstRate, TaxType } from '../types';
 import { db } from '../lib/db';
 import { getSupabaseClient } from '../lib/supabase';
+import { generateInternalEan13Barcode } from '../utils/formatters';
 import { computeProductFieldDiff, recordInventoryAuditLog } from '../lib/inventoryAuditLog';
 import type { ValidatedImportRow, ImportMode, ImportSummaryResult } from '../lib/importProcessor';
 
@@ -201,13 +202,21 @@ export const useProductStore = create<ProductState>((set, get) => ({
                 .map(mapRemoteProduct)
                 .filter((p) => !isDemoStationeryProduct(p));
 
-              if (mappedDelta.length > 0) {
-                await db.products.bulkPut(mappedDelta).catch(() => {});
-                const mergedMap = new Map(localProducts.map((p) => [p.id, p]));
-                for (const p of mappedDelta) {
-                  mergedMap.set(p.id, p);
+              const localMap = new Map(localProducts.map((p) => [p.id, p]));
+              const safeDelta = mappedDelta.filter((remoteProd) => {
+                const localProd = localMap.get(remoteProd.id);
+                if (localProd && localProd.synced === false && localProd.updatedAt > remoteProd.updatedAt) {
+                  return false;
                 }
-                const mergedList = Array.from(mergedMap.values()).sort((a, b) =>
+                return true;
+              });
+
+              if (safeDelta.length > 0) {
+                await db.products.bulkPut(safeDelta).catch(() => {});
+                for (const p of safeDelta) {
+                  localMap.set(p.id, p);
+                }
+                const mergedList = Array.from(localMap.values()).sort((a, b) =>
                   a.name.localeCompare(b.name)
                 );
                 set({ products: mergedList, isLoading: false, error: null });
@@ -306,12 +315,15 @@ export const useProductStore = create<ProductState>((set, get) => ({
 
   addProduct: async (prodData) => {
     const now = new Date().toISOString();
-    const cleanBarcode = (prodData.barcode || '').trim().replace(/[\s\r\n\t>]+/g, '');
+    const rawBarcode = (prodData.barcode || '').trim().replace(/[\s\r\n\t>]+/g, '');
+    const cleanBarcode = rawBarcode || generateInternalEan13Barcode(get().products.map((p) => p.barcode));
+    const cleanSku = (prodData.sku || '').trim() || `SKU-${Date.now().toString().slice(-6)}`;
     const cleanAltBarcodes = (prodData.alternateBarcodes || [])
       .map(b => b.trim().replace(/[\s\r\n\t>]+/g, ''))
       .filter(Boolean);
     const newProduct: Product = {
       ...prodData,
+      sku: cleanSku,
       barcode: cleanBarcode,
       alternateBarcodes: cleanAltBarcodes,
       id: 'prod_' + Date.now() + '_' + Math.random().toString(36).substring(2, 6),
@@ -445,44 +457,85 @@ export const useProductStore = create<ProductState>((set, get) => ({
       products: state.products.map(p => p.id === id ? updated : p)
     }));
 
+    // Keep single-batch stock in sync when product stockQty is edited directly
+    if (updates.stockQty !== undefined) {
+      const prodBatches = await db.productBatches.where('productId').equals(id).toArray().catch(() => []);
+      const activeBatches = prodBatches.filter((b) => b.isActive !== false);
+      if (activeBatches.length === 1) {
+        await db.productBatches.update(activeBatches[0].id, {
+          stockQty: Number(updates.stockQty),
+          updatedAt: now,
+          synced: false
+        }).catch(() => {});
+      }
+    }
+
     const client = getSupabaseClient();
     if (client) {
       try {
-        const payload: Record<string, any> = {
+        const corePayload: Record<string, any> = {
           updated_at: now
         };
-        if (updates.name !== undefined) payload.name = updates.name;
-        if (updates.sku !== undefined) payload.sku = updates.sku;
-        if (updates.barcode !== undefined) payload.barcode = cleanBarcode || null;
-        if (updates.alternateBarcodes !== undefined) payload.alternate_barcodes = cleanAltBarcodes || [];
-        if (updates.category !== undefined) payload.category = updates.category;
-        if (updates.packInfo !== undefined) payload.pack_info = updates.packInfo;
-        if (updates.unit !== undefined) payload.unit = updates.unit;
-        if (updates.mrp !== undefined) payload.mrp = Number(updates.mrp);
-        if (updates.purchaseRate !== undefined) {
-          payload.purchase_rate = Number(updates.purchaseRate);
-          payload.purchase_price = Number(updates.purchaseRate);
-        }
-        if (updates.saleRate !== undefined) {
-          payload.sale_rate = Number(updates.saleRate);
-          payload.selling_rate = Number(updates.saleRate);
-        }
-        if (updates.hsnCode !== undefined) payload.hsn_code = updates.hsnCode;
-        if (updates.gstRate !== undefined) payload.gst_rate = Number(updates.gstRate);
-        if (updates.taxType !== undefined) payload.tax_type = updates.taxType;
-        if (updates.stockQty !== undefined) {
-          payload.stock_qty = Number(updates.stockQty);
-          payload.stock_quantity = Number(updates.stockQty);
-        }
-        if (updates.minStockLevel !== undefined) {
-          payload.min_stock_level = Number(updates.minStockLevel);
-          payload.low_stock_threshold = Number(updates.minStockLevel);
-        }
-        if (updates.isActive !== undefined) payload.is_active = updates.isActive;
+        if (updates.name !== undefined) corePayload.name = updates.name;
+        if (updates.sku !== undefined) corePayload.sku = updates.sku;
+        if (updates.barcode !== undefined) corePayload.barcode = cleanBarcode || null;
+        if (updates.category !== undefined) corePayload.category = updates.category;
+        if (updates.packInfo !== undefined) corePayload.pack_info = updates.packInfo;
+        if (updates.unit !== undefined) corePayload.unit = updates.unit;
+        if (updates.mrp !== undefined) corePayload.mrp = Number(updates.mrp);
+        if (updates.purchaseRate !== undefined) corePayload.purchase_rate = Number(updates.purchaseRate);
+        if (updates.saleRate !== undefined) corePayload.sale_rate = Number(updates.saleRate);
+        if (updates.hsnCode !== undefined) corePayload.hsn_code = updates.hsnCode;
+        if (updates.gstRate !== undefined) corePayload.gst_rate = Number(updates.gstRate);
+        if (updates.taxType !== undefined) corePayload.tax_type = updates.taxType;
+        if (updates.stockQty !== undefined) corePayload.stock_qty = Number(updates.stockQty);
+        if (updates.minStockLevel !== undefined) corePayload.min_stock_level = Number(updates.minStockLevel);
+        if (updates.isActive !== undefined) corePayload.is_active = updates.isActive;
 
-        const { error } = await client.from('products').update(payload).eq('id', id);
-        if (!error) {
+        const fullPayload: Record<string, any> = { ...corePayload };
+        if (updates.alternateBarcodes !== undefined) fullPayload.alternate_barcodes = cleanAltBarcodes || [];
+        if (updates.purchaseRate !== undefined) fullPayload.purchase_price = Number(updates.purchaseRate);
+        if (updates.saleRate !== undefined) fullPayload.selling_rate = Number(updates.saleRate);
+        if (updates.stockQty !== undefined) fullPayload.stock_quantity = Number(updates.stockQty);
+        if (updates.minStockLevel !== undefined) fullPayload.low_stock_threshold = Number(updates.minStockLevel);
+
+        let res = await client.from('products').update(fullPayload).eq('id', id).select('id');
+        if (res.error && (res.error.code === 'PGRST204' || res.error.message?.includes('column'))) {
+          res = await client.from('products').update(corePayload).eq('id', id).select('id');
+        }
+
+        // If product row wasn't in Supabase yet (0 rows updated), upsert the full record
+        if (!res.error && (!res.data || res.data.length === 0)) {
+          const upsertPayload = {
+            id: updated.id,
+            sku: updated.sku,
+            barcode: updated.barcode || null,
+            name: updated.name,
+            category: updated.category,
+            pack_info: updated.packInfo || '1*1',
+            unit: updated.unit || 'Pcs',
+            mrp: Number(updated.mrp) || 0,
+            purchase_rate: Number(updated.purchaseRate) || 0,
+            sale_rate: Number(updated.saleRate) || 0,
+            hsn_code: updated.hsnCode || '4820',
+            gst_rate: Number(updated.gstRate) || 0,
+            tax_type: updated.taxType || 'inclusive',
+            stock_qty: Number(updated.stockQty) || 0,
+            min_stock_level: Number(updated.minStockLevel) || 5,
+            is_active: updated.isActive !== false,
+            created_at: updated.createdAt || now,
+            updated_at: now
+          };
+          res = await client.from('products').upsert(upsertPayload, { onConflict: 'id' }).select('id');
+        }
+
+        if (!res.error) {
           await db.products.update(id, { synced: true }).catch(() => {});
+          set((state) => ({
+            products: state.products.map(p => p.id === id ? { ...p, synced: true } : p)
+          }));
+        } else {
+          console.warn('[updateProduct] Supabase update warning:', res.error.message);
         }
       } catch (err) {
         console.warn('[updateProduct] Supabase error:', err);
@@ -625,17 +678,60 @@ export const useProductStore = create<ProductState>((set, get) => ({
       products: state.products.map(p => p.id === productId ? { ...p, stockQty: newStock, updatedAt: now } : p)
     }));
 
+    // Keep single-batch stock in sync when adjusting product stock directly
+    const prodBatches = await db.productBatches.where('productId').equals(productId).toArray().catch(() => []);
+    const activeBatches = prodBatches.filter((b) => b.isActive !== false);
+    if (activeBatches.length === 1) {
+      await db.productBatches.update(activeBatches[0].id, {
+        stockQty: newStock,
+        updatedAt: now,
+        synced: false
+      }).catch(() => {});
+    }
+
     const client = getSupabaseClient();
     if (client) {
       try {
-        const { error: prodErr } = await client.from('products').update({
+        let res = await client.from('products').update({
           stock_qty: newStock,
           stock_quantity: newStock,
           updated_at: now
-        }).eq('id', productId);
+        }).eq('id', productId).select('id');
 
-        if (!prodErr) {
+        if (res.error && (res.error.code === 'PGRST204' || res.error.message?.includes('column'))) {
+          res = await client.from('products').update({
+            stock_qty: newStock,
+            updated_at: now
+          }).eq('id', productId).select('id');
+        }
+
+        if (!res.error && (!res.data || res.data.length === 0)) {
+          res = await client.from('products').upsert({
+            id: product.id,
+            sku: product.sku,
+            barcode: product.barcode || null,
+            name: product.name,
+            category: product.category,
+            pack_info: product.packInfo || '1*1',
+            unit: product.unit || 'Pcs',
+            mrp: Number(product.mrp) || 0,
+            purchase_rate: Number(product.purchaseRate) || 0,
+            sale_rate: Number(product.saleRate) || 0,
+            hsn_code: product.hsnCode || '4820',
+            gst_rate: Number(product.gstRate) || 0,
+            tax_type: product.taxType || 'inclusive',
+            stock_qty: newStock,
+            min_stock_level: Number(product.minStockLevel) || 5,
+            is_active: product.isActive !== false,
+            created_at: product.createdAt || now,
+            updated_at: now
+          }, { onConflict: 'id' }).select('id');
+        }
+
+        if (!res.error) {
           await db.products.update(productId, { synced: true }).catch(() => {});
+        } else {
+          console.warn('[adjustStock] Supabase update warning:', res.error.message);
         }
 
         await client.from('stock_movements').insert({
