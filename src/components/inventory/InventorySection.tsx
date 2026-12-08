@@ -746,7 +746,7 @@ export const InventorySection: React.FC<InventorySectionProps> = ({ onToast }) =
                                 title={`Manage MRP batches for ${p.name}`}
                               >
                                 <Layers className="w-3 h-3" />
-                                <span>MRP</span>
+                                <span>Batch</span>
                                 {(() => {
                                   const bCount = batches.filter((b) => b.productId === p.id && b.isActive !== false).length;
                                   return bCount > 0 ? (
@@ -832,7 +832,7 @@ export const InventorySection: React.FC<InventorySectionProps> = ({ onToast }) =
                             onClick={() => setBatchTarget(p)}
                             className="px-2 py-0.5 bg-[#F0FDF4] text-[#15803D] border border-[#86EFAC] rounded-md text-[9px] font-bold cursor-pointer active:scale-95"
                           >
-                            MRP{(() => {
+                            Batch{(() => {
                               const c = batches.filter((b) => b.productId === p.id && b.isActive !== false).length;
                               return c > 0 ? ` (${c})` : '';
                             })()}

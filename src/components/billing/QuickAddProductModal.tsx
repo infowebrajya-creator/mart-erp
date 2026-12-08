@@ -1,7 +1,7 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { PackagePlus, Barcode, IndianRupee } from 'lucide-react';
 import { Modal } from '../common/Modal';
-import { useProductStore } from '../../store/useProductStore';
+import { useProductStore, MART_CATEGORIES } from '../../store/useProductStore';
 import type { GstRate, Product } from '../../types';
 
 interface QuickAddProductModalProps {
@@ -25,9 +25,21 @@ export const QuickAddProductModal: React.FC<QuickAddProductModalProps> = ({
   onProductCreated,
   onToast
 }) => {
-  const { addProduct } = useProductStore();
+  const { products, customCategories, addCustomCategory, addProduct } = useProductStore();
+
+  const allCategories = useMemo(() => {
+    const merged = new Set<string>([
+      ...MART_CATEGORIES.filter((c) => c !== 'All Categories'),
+      ...customCategories,
+      ...products.map((p) => p.category).filter(Boolean)
+    ]);
+    return Array.from(merged);
+  }, [customCategories, products]);
 
   const [name, setName] = useState('');
+  const [category, setCategory] = useState('General Merchandise');
+  const [isAddingCategory, setIsAddingCategory] = useState(false);
+  const [newCategoryInput, setNewCategoryInput] = useState('');
   const [barcode, setBarcode] = useState('');
   const [sku, setSku] = useState('');
   const [saleRate, setSaleRate] = useState('');
@@ -48,6 +60,9 @@ export const QuickAddProductModal: React.FC<QuickAddProductModalProps> = ({
       setBarcode('');
     }
     setSku('');
+    setCategory('General Merchandise');
+    setIsAddingCategory(false);
+    setNewCategoryInput('');
     setSaleRate('');
     setMrp('');
     setPurchaseRate('');
@@ -83,7 +98,7 @@ export const QuickAddProductModal: React.FC<QuickAddProductModalProps> = ({
         sku: cleanSku,
         barcode: cleanBarcode,
         name: cleanName,
-        category: 'General Merchandise',
+        category: category || 'General Merchandise',
         packInfo: '1*1',
         unit: 'Pcs',
         mrp: parsedMrp,
@@ -127,6 +142,61 @@ export const QuickAddProductModal: React.FC<QuickAddProductModalProps> = ({
             placeholder="e.g. Amul Butter 100g"
             className="w-full h-10 px-3 bg-white border border-[#CBD5E1] rounded-lg text-sm font-semibold focus:border-[#2563EB] focus:outline-none"
           />
+        </div>
+
+        <div>
+          <div className="flex items-center justify-between mb-1">
+            <label className="block text-xs font-bold uppercase text-[#475569]">
+              Category *
+            </label>
+            <button
+              type="button"
+              onClick={() => {
+                setIsAddingCategory((prev) => !prev);
+                setNewCategoryInput('');
+              }}
+              className="text-[11px] font-bold text-[#2563EB] hover:underline cursor-pointer"
+            >
+              {isAddingCategory ? 'Cancel' : '+ New Category'}
+            </button>
+          </div>
+          {isAddingCategory ? (
+            <div className="flex items-center gap-1.5">
+              <input
+                type="text"
+                value={newCategoryInput}
+                onChange={(e) => setNewCategoryInput(e.target.value)}
+                placeholder="Enter new category name..."
+                autoFocus
+                className="flex-1 h-10 px-3 bg-white border border-[#2563EB] rounded-lg text-sm font-semibold focus:outline-none"
+              />
+              <button
+                type="button"
+                onClick={() => {
+                  const created = addCustomCategory(newCategoryInput);
+                  if (created) {
+                    setCategory(created);
+                    onToast('success', 'Category Created', `"${created}" added to categories.`);
+                  }
+                  setIsAddingCategory(false);
+                  setNewCategoryInput('');
+                }}
+                className="h-10 px-3.5 bg-[#2563EB] text-white rounded-lg text-xs font-bold cursor-pointer"
+              >
+                Add
+              </button>
+            </div>
+          ) : (
+            <select
+              value={category}
+              onChange={(e) => setCategory(e.target.value)}
+              className="w-full h-10 px-3 bg-white border border-[#CBD5E1] rounded-lg text-sm font-semibold text-[#172B4D] focus:border-[#2563EB] focus:outline-none"
+            >
+              {allCategories.map((cat) => (
+                <option key={cat} value={cat}>{cat}</option>
+              ))}
+            </select>
+          )}
         </div>
 
         <div className="grid grid-cols-2 gap-3">

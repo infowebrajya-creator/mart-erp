@@ -1,9 +1,10 @@
 import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { 
   Search, Plus, Package, Edit, Trash2, Download, Upload, 
-  AlertTriangle, Eye, Power, ShieldCheck, Camera, Tag, Scan 
+  AlertTriangle, Eye, Power, ShieldCheck, Camera, Tag, Scan, Layers
 } from 'lucide-react';
 import { useProductStore, STATIONERY_CATEGORIES } from '../../store/useProductStore';
+import { useBatchStore } from '../../store/useBatchStore';
 import { useSettingsStore } from '../../store/useSettingsStore';
 import { Modal } from '../common/Modal';
 import { Badge } from '../common/Badge';
@@ -11,6 +12,7 @@ import { ProductDetailModal } from './ProductDetailModal';
 import { BulkImportModal } from './BulkImportModal';
 import { BarcodeGeneratorModal } from './BarcodeGeneratorModal';
 import { PurchaseBillScannerModal } from '../inventory/PurchaseBillScannerModal';
+import { ProductBatchesModal } from '../inventory/ProductBatchesModal';
 import { CameraScannerModal } from '../common/CameraScannerModal';
 import { playBeep, playError } from '../../utils/audio';
 import { matchesProductFreeText, scoreProductSearchMatch } from '../../utils/formatters';
@@ -48,6 +50,8 @@ export const ProductsSection: React.FC<ProductsSectionProps> = ({
   const [newCategoryInput, setNewCategoryInput] = useState('');
 
   const { shopProfile, loadSettings } = useSettingsStore();
+  const { batches, loadBatches } = useBatchStore();
+  const [batchTargetProduct, setBatchTargetProduct] = useState<Product | null>(null);
 
   // Modals state
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -640,6 +644,15 @@ export const ProductsSection: React.FC<ProductsSectionProps> = ({
                   <div className="flex items-center justify-end gap-1.5 pt-1 border-t border-dashed border-gray-100">
                     <button
                       type="button"
+                      onClick={() => setBatchTargetProduct(prod)}
+                      className="px-2 py-1 bg-[#F0FDF4] hover:bg-[#DCFCE7] text-[#15803D] border border-[#86EFAC] rounded-lg text-xs font-bold flex items-center gap-1 transition-colors"
+                      title="Add / Edit MRP Batches"
+                    >
+                      <Layers className="w-3.5 h-3.5" />
+                      <span>Batch</span>
+                    </button>
+                    <button
+                      type="button"
                       onClick={() => { setBarcodeTargetProduct(prod); setIsBarcodeModalOpen(true); }}
                       className="px-2 py-1 bg-[#EFF6FF] hover:bg-[#DBEAFE] text-[#1D4ED8] rounded-lg text-xs font-semibold flex items-center gap-1 transition-colors"
                       title="Print Barcode Labels"
@@ -749,6 +762,14 @@ export const ProductsSection: React.FC<ProductsSectionProps> = ({
                         </td>
                         <td className="p-3 text-center">
                           <div className="flex items-center justify-center gap-1">
+                            <button
+                              type="button"
+                              onClick={() => setBatchTargetProduct(prod)}
+                              className="p-1 text-[#15803D] hover:bg-[#DCFCE7] rounded transition-colors cursor-pointer"
+                              title="Add / Edit MRP Batches"
+                            >
+                              <Layers className="w-4 h-4" />
+                            </button>
                             <button
                               onClick={() => { setBarcodeTargetProduct(prod); setIsBarcodeModalOpen(true); }}
                               className="p-1 text-[#64748B] hover:text-[#2563EB] rounded hover:bg-[#DBEAFE] transition-colors cursor-pointer"
@@ -1116,20 +1137,40 @@ export const ProductsSection: React.FC<ProductsSectionProps> = ({
             </div>
           </div>
 
-          <div className="flex justify-end gap-2 pt-4 border-t border-[#D8E1EC]">
-            <button
-              type="button"
-              onClick={() => { setIsModalOpen(false); onCloseExternalModal?.(); }}
-              className="px-4 py-2 bg-white hover:bg-[#F5F9FF] text-[#172B4D] border border-[#D8E1EC] rounded-lg text-xs font-semibold cursor-pointer"
-            >
-              Cancel
-            </button>
-            <button
-              type="submit"
-              className="px-5 py-2 bg-[#2563EB] hover:bg-[#1D4ED8] text-white rounded-lg text-xs font-bold shadow-xs cursor-pointer"
-            >
-              {editingProduct ? 'Save Changes' : 'Create Product'}
-            </button>
+          <div className="flex flex-wrap items-center justify-between gap-2 pt-4 border-t border-[#D8E1EC]">
+            <div>
+              {editingProduct && (
+                <button
+                  type="button"
+                  onClick={() => setBatchTargetProduct(editingProduct)}
+                  className="px-3 py-2 bg-[#F0FDF4] hover:bg-[#DCFCE7] text-[#15803D] border border-[#86EFAC] rounded-lg text-xs font-extrabold inline-flex items-center gap-1.5 cursor-pointer"
+                >
+                  <Layers className="w-3.5 h-3.5" />
+                  <span>
+                    Add / Edit Batch
+                    {(() => {
+                      const c = batches.filter((b) => b.productId === editingProduct.id && b.isActive !== false).length;
+                      return c > 0 ? ` (${c})` : '';
+                    })()}
+                  </span>
+                </button>
+              )}
+            </div>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => { setIsModalOpen(false); onCloseExternalModal?.(); }}
+                className="px-4 py-2 bg-white hover:bg-[#F5F9FF] text-[#172B4D] border border-[#D8E1EC] rounded-lg text-xs font-semibold cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                className="px-5 py-2 bg-[#2563EB] hover:bg-[#1D4ED8] text-white rounded-lg text-xs font-bold shadow-xs cursor-pointer"
+              >
+                {editingProduct ? 'Save Changes' : 'Create Product'}
+              </button>
+            </div>
           </div>
         </form>
       </Modal>
@@ -1210,6 +1251,16 @@ export const ProductsSection: React.FC<ProductsSectionProps> = ({
         isOpen={isBarcodeScannerOpen}
         onClose={() => setIsBarcodeScannerOpen(false)}
         onScan={handleBarcodeScanned}
+      />
+
+      {/* Product Multi-MRP Batches Modal */}
+      <ProductBatchesModal
+        product={batchTargetProduct}
+        onClose={() => {
+          setBatchTargetProduct(null);
+          void loadBatches(true);
+        }}
+        onToast={onToast}
       />
     </div>
   );
