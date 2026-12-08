@@ -23,6 +23,7 @@ import { ProductBarcodeModal } from './ProductBarcodeModal';
 import { QuickRestockModal } from './QuickRestockModal';
 import { InventoryChangeLogModal } from './InventoryChangeLogModal';
 import { ProductBatchesModal } from './ProductBatchesModal';
+import { PurchasesModal } from './PurchasesModal';
 import { useSettingsStore } from '../../store/useSettingsStore';
 
 interface InventorySectionProps {
@@ -47,6 +48,7 @@ export const InventorySection: React.FC<InventorySectionProps> = ({ onToast }) =
   const [batchTarget, setBatchTarget] = useState<Product | null>(null);
   const [isStockTakeOpen, setIsStockTakeOpen] = useState(false);
   const [isChangeLogOpen, setIsChangeLogOpen] = useState(false);
+  const [isPurchasesOpen, setIsPurchasesOpen] = useState(false);
   const [inventoryTab, setInventoryTab] = useState<'stock' | 'valuation'>('stock');
   const [isAuditing, setIsAuditing] = useState(false);
   const [inlineEditingId, setInlineEditingId] = useState<string | null>(null);
@@ -318,6 +320,19 @@ export const InventorySection: React.FC<InventorySectionProps> = ({ onToast }) =
 
         <div ref={menuContainerRef} className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
           {/* 1. Ordering Alert */}
+          <button
+            type="button"
+            onClick={() => {
+              setOpenMenu(null);
+              setIsPurchasesOpen(true);
+            }}
+            className="flex-1 sm:flex-initial px-3 py-2 sm:py-1.5 bg-[#0F172A] hover:bg-[#1E293B] text-white rounded-lg text-xs font-bold flex items-center justify-center gap-1.5 shadow-2xs cursor-pointer active:scale-95 transition-all"
+            title="Select Supplier, Create Purchase Memo or Upload/Scan Invoice"
+          >
+            <FileText className="w-3.5 h-3.5 text-[#E5AD45]" />
+            <span>Purchases</span>
+          </button>
+
           <button
             type="button"
             onClick={() => {
@@ -1089,6 +1104,18 @@ export const InventorySection: React.FC<InventorySectionProps> = ({ onToast }) =
       <InventoryChangeLogModal
         isOpen={isChangeLogOpen}
         onClose={() => setIsChangeLogOpen(false)}
+        onToast={onToast}
+      />
+
+      <PurchasesModal
+        isOpen={isPurchasesOpen}
+        onClose={() => {
+          setIsPurchasesOpen(false);
+          loadProducts(true);
+          loadBatches(true);
+          loadMovements();
+        }}
+        onOpenScanBill={() => setIsScannerOpen(true)}
         onToast={onToast}
       />
     </div>

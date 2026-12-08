@@ -32,22 +32,26 @@ export const ProductsSection: React.FC<ProductsSectionProps> = ({
   onCloseExternalModal 
 }) => {
   const { 
-    products, customCategories, isLoading, searchQuery, selectedCategory, statusFilter,
-    setSearchQuery, setSelectedCategory, setStatusFilter, addCustomCategory, loadProducts, addProduct, updateProduct, 
+    products, customCategories, hiddenCategories, isLoading, searchQuery, selectedCategory, statusFilter,
+    setSearchQuery, setSelectedCategory, setStatusFilter, addCustomCategory, deleteCategory, loadProducts, addProduct, updateProduct, 
     toggleProductActiveStatus, deleteProduct, adjustStock, seedDefaultProducts, commitBatchImport 
   } = useProductStore();
 
+  const hiddenSet = useMemo(() => new Set(hiddenCategories.map((h) => h.toLowerCase())), [hiddenCategories]);
+
   const allCategories = useMemo(() => {
     const merged = new Set<string>([
-      ...STATIONERY_CATEGORIES.filter((c) => c !== 'All Categories'),
-      ...customCategories,
-      ...products.map((p) => p.category).filter(Boolean)
+      ...STATIONERY_CATEGORIES.filter((c) => c !== 'All Categories' && !hiddenSet.has(c.toLowerCase())),
+      ...customCategories.filter((c) => !hiddenSet.has(c.toLowerCase())),
+      ...products.map((p) => p.category).filter((c) => c && !hiddenSet.has(c.toLowerCase()))
     ]);
     return ['All Categories', ...Array.from(merged)];
-  }, [customCategories, products]);
+  }, [customCategories, hiddenSet, products]);
 
   const [isAddingCategory, setIsAddingCategory] = useState(false);
   const [newCategoryInput, setNewCategoryInput] = useState('');
+  const [isManageCategoriesOpen, setIsManageCategoriesOpen] = useState(false);
+  const [manageCatInput, setManageCatInput] = useState('');
 
   const { shopProfile, loadSettings } = useSettingsStore();
   const { batches, loadBatches } = useBatchStore();
@@ -299,8 +303,15 @@ export const ProductsSection: React.FC<ProductsSectionProps> = ({
       }
     }
 
+    let resolvedCategory = formData.category;
+    if (isAddingCategory && newCategoryInput.trim()) {
+      const createdCat = addCustomCategory(newCategoryInput.trim());
+      if (createdCat) resolvedCategory = createdCat;
+    }
+
     const dataToSave = {
       ...formData,
+      category: resolvedCategory,
       sku: effectiveSku,
       barcode: cleanBarcode
     };
@@ -313,6 +324,8 @@ export const ProductsSection: React.FC<ProductsSectionProps> = ({
         await addProduct(dataToSave);
         onToast('success', 'Product Created', `${formData.name} added to catalog.`);
       }
+      setIsAddingCategory(false);
+      setNewCategoryInput('');
       setIsModalOpen(false);
       onCloseExternalModal?.();
     } catch (err: any) {
@@ -456,6 +469,15 @@ export const ProductsSection: React.FC<ProductsSectionProps> = ({
             title="Generate and print barcode stickers & price labels"
           >
             <Tag className="w-4 h-4 text-[#2563EB]" /> Labels
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setIsManageCategoriesOpen(true)}
+            className="px-2.5 py-1.5 bg-[#F8FAFC] hover:bg-[#EFF6FF] text-[#172B4D] border border-[#D8E1EC] rounded-lg text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer"
+            title="Create or delete product categories"
+          >
+            <Layers className="w-4 h-4 text-[#2563EB]" /> Categories
           </button>
 
           <button
@@ -1262,6 +1284,75 @@ export const ProductsSection: React.FC<ProductsSectionProps> = ({
         }}
         onToast={onToast}
       />
+
+      {/* Manage Categories Modal (Create & Delete Categories) */}
+      <Modal
+        isOpen={isManageCategoriesOpen}
+        onClose={() => setIsManageCategoriesOpen(false)}
+        title="Manage Product Categories"
+        subtitle="Create new categories or delete unused categories"
+        maxWidth="md"
+      >
+        <div className="space-y-4 text-xs font-sans">
+          <div className="flex items-center gap-2">
+            <input
+              type="text"
+              value={manageCatInput}
+              onChange={(e) => setManageCatInput(e.target.value)}
+              placeholder="New category name (e.g. Masala & Spices)"
+              className="flex-1 px-3 py-2 bg-white border border-[#D8E1EC] rounded-lg text-xs text-[#172B4D] focus:outline-none focus:border-[#2563EB]"
+            />
+            <button
+              type="button"
+              onClick={() => {
+                const created = addCustomCategory(manageCatInput);
+                if (created) {
+                  onToast('success', 'Category Added', `"${created}" is now available.`);
+                  setManageCatInput('');
+                }
+              }}
+              className="px-4 py-2 bg-[#2563EB] hover:bg-[#1D4ED8] text-white rounded-lg text-xs font-bold cursor-pointer"
+            >
+              + Add
+            </button>
+          </div>
+
+          <div className="max-h-72 overflow-y-auto divide-y divide-[#E2E8F0] border border-[#D8E1EC] rounded-xl">
+            {allCategories
+              .filter((c) => c !== 'All Categories')
+              .map((cat) => {
+                const count = products.filter((p) => p.category === cat).length;
+                const isProtected = cat === 'Uncategorized';
+                return (
+                  <div key={cat} className="px-3 py-2 flex items-center justify-between bg-white hover:bg-[#F8FAFC]">
+                    <div>
+                      <div className="font-bold text-[#172B4D]">{cat}</div>
+                      <div className="text-[10px] text-[#64748B] font-mono">{count} product(s)</div>
+                    </div>
+                    {!isProtected && (
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          const msg = count > 0
+                            ? `Delete "${cat}"? Its ${count} product(s) will be moved to "Uncategorized".`
+                            : `Delete category "${cat}"?`;
+                          if (!confirm(msg)) return;
+                          await deleteCategory(cat);
+                          if (selectedCategory === cat) setSelectedCategory('All Categories');
+                          onToast('info', 'Category Deleted', `"${cat}" removed.`);
+                        }}
+                        className="p-1.5 text-[#E11D48] hover:bg-[#FFF1F2] rounded-lg cursor-pointer"
+                        title={`Delete ${cat}`}
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    )}
+                  </div>
+                );
+              })}
+          </div>
+        </div>
+      </Modal>
     </div>
   );
 };

@@ -92,13 +92,18 @@ export const QuickAddProductModal: React.FC<QuickAddProductModalProps> = ({
 
     setIsSaving(true);
     try {
+      let resolvedCategory = category || 'General Merchandise';
+      if (isAddingCategory && newCategoryInput.trim()) {
+        const createdCat = addCustomCategory(newCategoryInput.trim());
+        if (createdCat) resolvedCategory = createdCat;
+      }
       const cleanBarcode = barcode.trim().replace(/[\s\r\n\t>]+/g, '');
       const cleanSku = sku.trim() || cleanBarcode || `SKU-${Date.now().toString(36).toUpperCase().slice(-6)}`;
       const created = await addProduct({
         sku: cleanSku,
         barcode: cleanBarcode,
         name: cleanName,
-        category: category || 'General Merchandise',
+        category: resolvedCategory,
         packInfo: '1*1',
         unit: 'Pcs',
         mrp: parsedMrp,

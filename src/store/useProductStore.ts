@@ -9,6 +9,7 @@ import type { ValidatedImportRow, ImportMode, ImportSummaryResult } from '../lib
 interface ProductState {
   products: Product[];
   customCategories: string[];
+  hiddenCategories: string[];
   isLoading: boolean;
   error: string | null;
   searchQuery: string;
@@ -20,6 +21,7 @@ interface ProductState {
   setSelectedCategory: (category: string) => void;
   setStatusFilter: (status: 'all' | 'active' | 'inactive') => void;
   addCustomCategory: (name: string) => string;
+  deleteCategory: (name: string) => Promise<void>;
   loadProducts: (force?: boolean) => Promise<void>;
   addProduct: (product: Omit<Product, 'id' | 'createdAt' | 'updatedAt'>) => Promise<Product>;
   updateProduct: (id: string, updates: Partial<Product>) => Promise<void>;
@@ -127,10 +129,11 @@ export const INITIAL_STATIONERY_PRODUCTS: Omit<Product, 'id' | 'createdAt' | 'up
 let productRealtimeSubscribed = false;
 
 const CUSTOM_CATEGORIES_KEY = 'webrajya_custom_categories';
+const HIDDEN_CATEGORIES_KEY = 'webrajya_hidden_categories';
 
-function loadSavedCustomCategories(): string[] {
+function loadSavedList(key: string): string[] {
   try {
-    const raw = localStorage.getItem(CUSTOM_CATEGORIES_KEY);
+    const raw = localStorage.getItem(key);
     if (!raw) return [];
     const parsed = JSON.parse(raw);
     return Array.isArray(parsed) ? parsed.filter((c): c is string => typeof c === 'string' && c.trim().length > 0) : [];
@@ -141,7 +144,8 @@ function loadSavedCustomCategories(): string[] {
 
 export const useProductStore = create<ProductState>((set, get) => ({
   products: [],
-  customCategories: typeof window !== 'undefined' ? loadSavedCustomCategories() : [],
+  customCategories: typeof window !== 'undefined' ? loadSavedList(CUSTOM_CATEGORIES_KEY) : [],
+  hiddenCategories: typeof window !== 'undefined' ? loadSavedList(HIDDEN_CATEGORIES_KEY) : [],
   isLoading: false,
   error: null,
   searchQuery: '',
@@ -155,6 +159,12 @@ export const useProductStore = create<ProductState>((set, get) => ({
     const clean = name.trim();
     if (!clean) return '';
     const current = get().customCategories;
+    const hidden = get().hiddenCategories;
+    if (hidden.some((h) => h.toLowerCase() === clean.toLowerCase())) {
+      const nextHidden = hidden.filter((h) => h.toLowerCase() !== clean.toLowerCase());
+      try { localStorage.setItem(HIDDEN_CATEGORIES_KEY, JSON.stringify(nextHidden)); } catch {}
+      set({ hiddenCategories: nextHidden });
+    }
     const exists = [...MART_CATEGORIES, ...current].find(
       (c) => c.toLowerCase() === clean.toLowerCase()
     );
@@ -165,6 +175,23 @@ export const useProductStore = create<ProductState>((set, get) => ({
     } catch {}
     set({ customCategories: next });
     return clean;
+  },
+  deleteCategory: async (name) => {
+    const clean = name.trim();
+    if (!clean || clean === 'All Categories' || clean === 'Uncategorized') return;
+    const nextCustom = get().customCategories.filter((c) => c.toLowerCase() !== clean.toLowerCase());
+    const nextHidden = Array.from(new Set([...get().hiddenCategories, clean]));
+    try {
+      localStorage.setItem(CUSTOM_CATEGORIES_KEY, JSON.stringify(nextCustom));
+      localStorage.setItem(HIDDEN_CATEGORIES_KEY, JSON.stringify(nextHidden));
+    } catch {}
+    set({ customCategories: nextCustom, hiddenCategories: nextHidden });
+
+    // Reassign any products in the deleted category to 'Uncategorized'
+    const affected = get().products.filter((p) => p.category.toLowerCase() === clean.toLowerCase());
+    for (const p of affected) {
+      await get().updateProduct(p.id, { category: 'Uncategorized' });
+    }
   },
 
   updateProductStockInMemory: (productId: string, newStock: number) => {

@@ -1,0 +1,422 @@
+import React, { useEffect, useMemo, useState } from 'react';
+import { X, Truck, Upload, Camera, Search, Plus, Trash2, Check, FileText } from 'lucide-react';
+import { usePurchaseStore } from '../../store/usePurchaseStore';
+import { useProductStore } from '../../store/useProductStore';
+import { formatCurrency, matchesProductFreeText, scoreProductSearchMatch } from '../../utils/formatters';
+import type { GstRate, Product, PurchaseInvoiceItem, UnitType } from '../../types';
+
+interface PurchasesModalProps {
+  isOpen: boolean;
+  onClose: () => void;
+  onOpenScanBill: () => void;
+  onToast: (type: 'success' | 'error' | 'info', title: string, desc?: string) => void;
+}
+
+export const PurchasesModal: React.FC<PurchasesModalProps> = ({
+  isOpen,
+  onClose,
+  onOpenScanBill,
+  onToast
+}) => {
+  const { suppliers, loadSuppliers, purchaseInvoices, loadPurchases, inwardPurchaseInvoice } = usePurchaseStore();
+  const { products } = useProductStore();
+
+  const [supplierName, setSupplierName] = useState('');
+  const [supplierMobile, setSupplierMobile] = useState('');
+  const [supplierGstin, setSupplierGstin] = useState('');
+  const [showSupplierList, setShowSupplierList] = useState(false);
+  const [invoiceNumber, setInvoiceNumber] = useState(() => `PUR-${Date.now().toString().slice(-5)}`);
+  const [invoiceDate, setInvoiceDate] = useState(() => new Date().toLocaleDateString('en-CA'));
+
+  const [productQuery, setProductQuery] = useState('');
+  const [lines, setLines] = useState<PurchaseInvoiceItem[]>([]);
+  const [isSaving, setIsSaving] = useState(false);
+
+  useEffect(() => {
+    if (isOpen) {
+      void loadSuppliers();
+      void loadPurchases();
+    }
+  }, [isOpen, loadSuppliers, loadPurchases]);
+
+  const matchingSuppliers = useMemo(() => {
+    const q = supplierName.trim().toLowerCase();
+    if (!q) return suppliers.slice(0, 8);
+    return suppliers
+      .filter((s) => s.name.toLowerCase().includes(q) || (s.mobile || '').includes(q) || (s.gstin || '').toLowerCase().includes(q))
+      .slice(0, 8);
+  }, [suppliers, supplierName]);
+
+  const matchingProducts = useMemo(() => {
+    const q = productQuery.trim();
+    if (!q) return [];
+    return products
+      .filter((p) => matchesProductFreeText(p, q))
+      .sort((a, b) => scoreProductSearchMatch(a, q) - scoreProductSearchMatch(b, q))
+      .slice(0, 10);
+  }, [products, productQuery]);
+
+  if (!isOpen) return null;
+
+  const handleAddProductLine = (p: Product) => {
+    setLines((prev) => [
+      ...prev,
+      {
+        id: 'pi_' + Date.now() + '_' + Math.random().toString(36).substring(2, 6),
+        purchaseInvoiceId: '',
+        productId: p.id,
+        rawName: p.name,
+        matchedProductName: p.name,
+        isNewProduct: false,
+        qty: 1,
+        freeQty: 0,
+        unit: (p.unit || 'Pcs') as UnitType,
+        purchaseRate: p.purchaseRate || 0,
+        mrp: p.mrp || p.saleRate || 0,
+        saleRate: p.saleRate || p.mrp || 0,
+        gstRate: (p.gstRate || 0) as GstRate,
+        hsnCode: p.hsnCode || '',
+        totalAmount: p.purchaseRate || 0
+      }
+    ]);
+    setProductQuery('');
+  };
+
+  const updateLine = (idx: number, patch: Partial<PurchaseInvoiceItem>) => {
+    setLines((prev) =>
+      prev.map((row, i) => {
+        if (i !== idx) return row;
+        const next = { ...row, ...patch };
+        const sub = Number(next.qty || 0) * Number(next.purchaseRate || 0);
+        const gst = sub * (Number(next.gstRate || 0) / 100);
+        next.totalAmount = Math.round((sub + gst) * 100) / 100;
+        return next;
+      })
+    );
+  };
+
+  const grandTotal = lines.reduce((sum, l) => sum + Number(l.totalAmount || 0), 0);
+
+  const handleSavePurchase = async () => {
+    if (!supplierName.trim()) {
+      onToast('error', 'Supplier Required', 'Please select or enter a Supplier / Distributor name.');
+      return;
+    }
+    if (!invoiceNumber.trim()) {
+      onToast('error', 'Invoice Number Required', 'Please enter the purchase bill/invoice number.');
+      return;
+    }
+    if (lines.length === 0) {
+      onToast('error', 'No Items', 'Add at least one item or use Upload / Scan New Invoice.');
+      return;
+    }
+
+    setIsSaving(true);
+    try {
+      const res = await inwardPurchaseInvoice({
+        supplier: {
+          name: supplierName.trim(),
+          mobile: supplierMobile.trim() || undefined,
+          gstin: supplierGstin.trim() || undefined,
+          invoiceNumber: invoiceNumber.trim(),
+          invoiceDate
+        },
+        items: lines
+      });
+      onToast(
+        'success',
+        'Purchase Inwarded!',
+        `Added ${res.totalStockAdded} units across ${res.updatedCount + res.createdCount} item(s) & updated MRP batches.`
+      );
+      setLines([]);
+      setInvoiceNumber(`PUR-${Date.now().toString().slice(-5)}`);
+      onClose();
+    } catch (err: any) {
+      onToast('error', 'Purchase Save Failed', err?.message || 'Could not save purchase invoice.');
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-xs p-2 sm:p-4">
+      <div className="bg-white rounded-2xl border border-[#D8E1EC] shadow-2xl w-full max-w-5xl max-h-[92vh] flex flex-col overflow-hidden">
+        {/* Header */}
+        <div className="px-5 py-3.5 bg-[#10213F] text-white flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2.5">
+            <div className="w-8 h-8 rounded-lg bg-white/10 flex items-center justify-center text-[#E5AD45]">
+              <Truck className="w-4 h-4" />
+            </div>
+            <div>
+              <h3 className="text-sm font-black">Purchases & Supplier Inwarding</h3>
+              <p className="text-[11px] text-blue-200">Select Supplier, enter items manually or upload/scan invoice</p>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => {
+                onClose();
+                onOpenScanBill();
+              }}
+              className="px-3.5 py-1.5 bg-[#15803D] hover:bg-[#166534] text-white rounded-lg text-xs font-extrabold flex items-center gap-1.5 shadow-xs cursor-pointer"
+            >
+              <Camera className="w-3.5 h-3.5" />
+              <Upload className="w-3.5 h-3.5" />
+              <span>Upload / Scan New Invoice</span>
+            </button>
+            <button
+              type="button"
+              onClick={onClose}
+              className="p-1.5 rounded-lg text-white/75 hover:text-white hover:bg-white/10 cursor-pointer"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          </div>
+        </div>
+
+        {/* Body */}
+        <div className="p-4 overflow-y-auto space-y-4 flex-1">
+          {/* Supplier & Invoice Bar */}
+          <div className="grid grid-cols-1 sm:grid-cols-12 gap-2.5 bg-[#F8FAFC] border border-[#E2E8F0] rounded-xl p-3">
+            <div className="sm:col-span-4 relative">
+              <label className="block text-[10px] font-bold uppercase text-[#64748B] mb-1">
+                Supplier / Distributor Name *
+              </label>
+              <input
+                type="text"
+                value={supplierName}
+                onFocus={() => setShowSupplierList(true)}
+                onBlur={() => setTimeout(() => setShowSupplierList(false), 180)}
+                onChange={(e) => {
+                  setSupplierName(e.target.value);
+                  setShowSupplierList(true);
+                }}
+                placeholder="Search or type supplier name..."
+                className="w-full px-3 py-1.5 bg-white border border-[#D8E1EC] rounded-lg text-xs font-bold text-[#0F172A] focus:outline-none focus:border-[#2563EB]"
+              />
+              {showSupplierList && matchingSuppliers.length > 0 && (
+                <div className="absolute left-0 right-0 top-full mt-1 bg-white border border-[#D8E1EC] rounded-xl shadow-xl z-30 max-h-48 overflow-y-auto divide-y divide-slate-100">
+                  {matchingSuppliers.map((s) => (
+                    <button
+                      key={s.id}
+                      type="button"
+                      onMouseDown={() => {
+                        setSupplierName(s.name);
+                        setSupplierMobile(s.mobile || '');
+                        setSupplierGstin(s.gstin || '');
+                        setShowSupplierList(false);
+                      }}
+                      className="w-full px-3 py-2 text-left hover:bg-[#EFF6FF] flex items-center justify-between text-xs cursor-pointer"
+                    >
+                      <span className="font-bold text-[#0F172A]">{s.name}</span>
+                      <span className="text-[10px] text-[#64748B] font-mono">{s.mobile || s.gstin || ''}</span>
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            <div className="sm:col-span-3">
+              <label className="block text-[10px] font-bold uppercase text-[#64748B] mb-1">Supplier Mobile</label>
+              <input
+                type="text"
+                value={supplierMobile}
+                onChange={(e) => setSupplierMobile(e.target.value)}
+                placeholder="Optional"
+                className="w-full px-3 py-1.5 bg-white border border-[#D8E1EC] rounded-lg text-xs font-mono text-[#0F172A] focus:outline-none focus:border-[#2563EB]"
+              />
+            </div>
+
+            <div className="sm:col-span-3">
+              <label className="block text-[10px] font-bold uppercase text-[#64748B] mb-1">Bill / Invoice No *</label>
+              <input
+                type="text"
+                value={invoiceNumber}
+                onChange={(e) => setInvoiceNumber(e.target.value)}
+                className="w-full px-3 py-1.5 bg-white border border-[#D8E1EC] rounded-lg text-xs font-mono font-bold text-[#0F172A] focus:outline-none focus:border-[#2563EB]"
+              />
+            </div>
+
+            <div className="sm:col-span-2">
+              <label className="block text-[10px] font-bold uppercase text-[#64748B] mb-1">Bill Date</label>
+              <input
+                type="date"
+                value={invoiceDate}
+                onChange={(e) => setInvoiceDate(e.target.value)}
+                className="w-full px-2.5 py-1.5 bg-white border border-[#D8E1EC] rounded-lg text-xs text-[#0F172A] focus:outline-none focus:border-[#2563EB]"
+              />
+            </div>
+          </div>
+
+          {/* Product Search Bar */}
+          <div className="relative">
+            <div className="flex items-center bg-white border-2 border-[#BFDBFE] rounded-xl px-3 py-1.5 focus-within:border-[#2563EB]">
+              <Search className="w-4 h-4 text-[#2563EB] mr-2 shrink-0" />
+              <input
+                type="text"
+                value={productQuery}
+                onChange={(e) => setProductQuery(e.target.value)}
+                placeholder="Search product by name or barcode to add to Purchase Memo..."
+                className="w-full text-xs font-semibold text-[#0F172A] focus:outline-none"
+              />
+            </div>
+            {matchingProducts.length > 0 && (
+              <div className="absolute left-0 right-0 top-full mt-1 bg-white border border-[#D8E1EC] rounded-xl shadow-xl z-30 max-h-60 overflow-y-auto divide-y divide-slate-100">
+                {matchingProducts.map((p) => (
+                  <button
+                    key={p.id}
+                    type="button"
+                    onClick={() => handleAddProductLine(p)}
+                    className="w-full px-3 py-2 text-left hover:bg-[#EFF6FF] flex items-center justify-between text-xs cursor-pointer"
+                  >
+                    <div>
+                      <div className="font-bold text-[#0F172A]">{p.name}</div>
+                      <div className="text-[10px] text-[#64748B] font-mono">
+                        MRP: ₹{p.mrp} • PP: ₹{p.purchaseRate} • Stock: {p.stockQty} {p.unit}
+                      </div>
+                    </div>
+                    <span className="px-2.5 py-1 bg-[#2563EB] text-white rounded-md text-[10px] font-bold flex items-center gap-1">
+                      <Plus className="w-3 h-3" /> Add
+                    </span>
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+
+          {/* Purchase Items Table */}
+          <div className="border border-[#E2E8F0] rounded-xl overflow-x-auto">
+            <table className="w-full text-left border-collapse text-xs">
+              <thead>
+                <tr className="bg-[#F1F5F9] border-b border-[#E2E8F0] text-[10px] font-bold uppercase text-[#475569]">
+                  <th className="p-2.5">Product Name</th>
+                  <th className="p-2.5 text-right">Qty</th>
+                  <th className="p-2.5 text-right">Free</th>
+                  <th className="p-2.5 text-right">Pur. Rate (PP)</th>
+                  <th className="p-2.5 text-right">MRP</th>
+                  <th className="p-2.5 text-right">Sale Rate (SP)</th>
+                  <th className="p-2.5 text-right">GST %</th>
+                  <th className="p-2.5 text-right">Total</th>
+                  <th className="p-2.5 text-center">Del</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[#F1F5F9]">
+                {lines.length === 0 ? (
+                  <tr>
+                    <td colSpan={9} className="py-10 text-center text-[#64748B] text-xs">
+                      <FileText className="w-8 h-8 mx-auto mb-1.5 text-[#94A3B8]" />
+                      Search products above to create a Purchase Memo, or click <strong>Upload / Scan New Invoice</strong>.
+                    </td>
+                  </tr>
+                ) : (
+                  lines.map((row, idx) => (
+                    <tr key={row.id} className="hover:bg-[#F8FAFC]">
+                      <td className="p-2 font-bold text-[#0F172A] max-w-[200px] truncate">{row.matchedProductName || row.rawName}</td>
+                      <td className="p-2 text-right">
+                        <input
+                          type="number"
+                          min="0"
+                          step="any"
+                          value={row.qty}
+                          onChange={(e) => updateLine(idx, { qty: parseFloat(e.target.value) || 0 })}
+                          className="w-16 px-1.5 py-1 border border-[#D8E1EC] rounded text-right font-mono font-bold"
+                        />
+                      </td>
+                      <td className="p-2 text-right">
+                        <input
+                          type="number"
+                          min="0"
+                          step="any"
+                          value={row.freeQty || 0}
+                          onChange={(e) => updateLine(idx, { freeQty: parseFloat(e.target.value) || 0 })}
+                          className="w-14 px-1.5 py-1 border border-[#D8E1EC] rounded text-right font-mono"
+                        />
+                      </td>
+                      <td className="p-2 text-right">
+                        <input
+                          type="number"
+                          min="0"
+                          step="0.01"
+                          value={row.purchaseRate}
+                          onChange={(e) => updateLine(idx, { purchaseRate: parseFloat(e.target.value) || 0 })}
+                          className="w-20 px-1.5 py-1 border border-[#D8E1EC] rounded text-right font-mono font-bold"
+                        />
+                      </td>
+                      <td className="p-2 text-right">
+                        <input
+                          type="number"
+                          min="0"
+                          step="0.01"
+                          value={row.mrp}
+                          onChange={(e) => updateLine(idx, { mrp: parseFloat(e.target.value) || 0 })}
+                          className="w-20 px-1.5 py-1 border border-[#D8E1EC] rounded text-right font-mono font-black"
+                        />
+                      </td>
+                      <td className="p-2 text-right">
+                        <input
+                          type="number"
+                          min="0"
+                          step="0.01"
+                          value={row.saleRate || 0}
+                          onChange={(e) => updateLine(idx, { saleRate: parseFloat(e.target.value) || 0 })}
+                          className="w-20 px-1.5 py-1 border border-[#D8E1EC] rounded text-right font-mono font-bold text-[#2563EB]"
+                        />
+                      </td>
+                      <td className="p-2 text-right font-mono">{row.gstRate}%</td>
+                      <td className="p-2 text-right font-mono font-black text-[#15803D]">{formatCurrency(row.totalAmount)}</td>
+                      <td className="p-2 text-center">
+                        <button
+                          type="button"
+                          onClick={() => setLines((prev) => prev.filter((_, i) => i !== idx))}
+                          className="p-1 text-[#E11D48] hover:bg-[#FFF1F2] rounded cursor-pointer"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      </td>
+                    </tr>
+                  ))
+                )}
+              </tbody>
+            </table>
+          </div>
+
+          {/* Recent Purchase Summary */}
+          {purchaseInvoices.length > 0 && (
+            <div className="text-[11px] text-[#64748B]">
+              Recent Purchase Bills: <strong className="text-[#0F172A]">{purchaseInvoices.length}</strong> recorded
+              {purchaseInvoices[0] && ` • Latest: #${purchaseInvoices[0].invoiceNumber} (${purchaseInvoices[0].supplierName})`}
+            </div>
+          )}
+        </div>
+
+        {/* Footer */}
+        <div className="px-5 py-3 bg-[#F8FAFC] border-t border-[#E2E8F0] flex items-center justify-between">
+          <div className="text-xs font-bold text-[#475569]">
+            Items: <strong className="font-mono text-[#0F172A]">{lines.length}</strong> • Grand Total:{' '}
+            <strong className="font-mono text-base text-[#15803D]">{formatCurrency(grandTotal)}</strong>
+          </div>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={onClose}
+              className="px-4 py-2 bg-white border border-[#D8E1EC] rounded-lg text-xs font-bold text-[#475569] cursor-pointer"
+            >
+              Close
+            </button>
+            <button
+              type="button"
+              disabled={isSaving || lines.length === 0}
+              onClick={handleSavePurchase}
+              className="px-4 py-2 bg-[#2563EB] hover:bg-[#1D4ED8] disabled:opacity-50 text-white rounded-lg text-xs font-black flex items-center gap-1.5 cursor-pointer"
+            >
+              <Check className="w-4 h-4" />
+              <span>{isSaving ? 'Saving...' : 'Save Purchase & Inward Stock'}</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+};
