@@ -158,6 +158,34 @@ export async function resolveNextCloudInvoiceNumber(
   return calculateNextInvoiceNumber(combined, prefix);
 }
 
+async function fetchAllRemoteInvoices(client: any, gtCreatedAt?: string): Promise<any[]> {
+  const PAGE_SIZE = 1000;
+  const allRows: any[] = [];
+  let offset = 0;
+
+  while (true) {
+    let query = client
+      .from('invoices')
+      .select('*, invoice_items(*)')
+      .order('created_at', { ascending: gtCreatedAt ? true : false })
+      .range(offset, offset + PAGE_SIZE - 1);
+
+    if (gtCreatedAt) {
+      query = query.gt('created_at', gtCreatedAt);
+    }
+
+    const { data, error } = await query;
+    if (error) throw error;
+    if (!data || data.length === 0) break;
+
+    allRows.push(...data);
+    if (data.length < PAGE_SIZE) break;
+    offset += PAGE_SIZE;
+  }
+
+  return allRows;
+}
+
 export function mapRemoteInvoiceToLocal(remoteInv: any): Invoice {
   let paymentMode: PaymentMode = 'cash';
   let invoiceType: any = 'gst';
@@ -387,14 +415,9 @@ export const useSalesStore = create<SalesState>((set, get) => ({
           const overlapIso = new Date(
             Math.max(0, new Date(lastSyncCursor).getTime() - 5 * 60 * 1000)
           ).toISOString();
-          const { data: deltaInvoices, error: deltaErr } = await client
-            .from('invoices')
-            .select('*, invoice_items(*)')
-            .gt('created_at', overlapIso)
-            .order('created_at', { ascending: true })
-            .limit(500);
+          const deltaInvoices = await fetchAllRemoteInvoices(client, overlapIso).catch(() => null);
 
-          if (!deltaErr && deltaInvoices) {
+          if (deltaInvoices) {
             if (deltaInvoices.length > 0) {
               const mappedDelta = deltaInvoices.map(mapRemoteInvoiceToLocal);
               await db.invoices.bulkPut(mappedDelta).catch(() => {});
@@ -404,8 +427,7 @@ export const useSalesStore = create<SalesState>((set, get) => ({
                 mergedMap.set(inv.id, inv);
               }
               const mergedList = Array.from(mergedMap.values())
-                .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
-                .slice(0, 500);
+                .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
 
               set({ invoices: mergedList, isLoading: false, error: null });
 
@@ -421,11 +443,13 @@ export const useSalesStore = create<SalesState>((set, get) => ({
           }
         }
 
-        const { data: remoteInvoices, error: fetchErr } = await client
-          .from('invoices')
-          .select('*, invoice_items(*)')
-          .order('created_at', { ascending: false })
-          .limit(500);
+        let remoteInvoices: any[] | null = null;
+        let fetchErr: any = null;
+        try {
+          remoteInvoices = await fetchAllRemoteInvoices(client);
+        } catch (err) {
+          fetchErr = err;
+        }
 
         if (!fetchErr && remoteInvoices) {
           const mapped = remoteInvoices.map(mapRemoteInvoiceToLocal);
@@ -1252,23 +1276,15 @@ export const useSalesStore = create<SalesState>((set, get) => ({
         }
       }
 
-      // 2. Pull remote invoices down from Supabase
-      const { data: remoteInvoices, error: fetchErr } = await client
-        .from('invoices')
-        .select('*, invoice_items(*)')
-        .order('created_at', { ascending: false })
-        .limit(500);
-
-      if (fetchErr) {
-        return { success: false, message: fetchErr.message };
-      }
+      // 2. Pull ALL remote invoices down from Supabase (paginated, no 500-bill cap)
+      const remoteInvoices = await fetchAllRemoteInvoices(client);
 
       if (remoteInvoices && remoteInvoices.length > 0) {
         const mapped = remoteInvoices.map(mapRemoteInvoiceToLocal);
         await db.invoices.bulkPut(mapped);
       }
 
-      await get().loadInvoices();
+      await get().loadInvoices(false, true);
       return {
         success: true,
         message: `Cloud sync complete! Pushed ${pushCount} local invoices, downloaded ${remoteInvoices?.length || 0} cloud invoices.`
