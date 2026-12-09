@@ -471,8 +471,10 @@ export async function extractBillWithGemini(
       });
 
       if (!response.ok) {
-        if (response.status === 404) {
-          if (!discoveredOnce && i === modelsToTry.length - 1) {
+        if (response.status === 404 || response.status === 503 || response.status === 429 || response.status === 500) {
+          const errText = await response.text().catch(() => '');
+          lastError = new Error(`Gemini API Error (${response.status}): ${errText || response.statusText}`);
+          if (response.status === 404 && !discoveredOnce && i === modelsToTry.length - 1) {
             discoveredOnce = true;
             try {
               const listRes = await fetch(`https://generativelanguage.googleapis.com/v1beta/models?key=${apiKey}`);
@@ -493,6 +495,9 @@ export async function extractBillWithGemini(
                 modelsToTry.push(...prioritized.slice(0, 4));
               }
             } catch {}
+          }
+          if (response.status === 503 || response.status === 429) {
+            await new Promise((r) => setTimeout(r, 400));
           }
           continue;
         }

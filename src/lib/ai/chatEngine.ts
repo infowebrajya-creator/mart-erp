@@ -139,7 +139,9 @@ export async function sendQueryToGeminiCopilot(params: {
       });
 
       if (!response.ok) {
-        if (response.status === 404) {
+        if (response.status === 404 || response.status === 503 || response.status === 429 || response.status === 500) {
+          const errText = await response.text().catch(() => '');
+          lastError = new Error(`Gemini API Error (${response.status}): ${errText || response.statusText}`);
           continue;
         }
         const errorBody = await response.text();
