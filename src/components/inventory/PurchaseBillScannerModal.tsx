@@ -102,6 +102,20 @@ export const PurchaseBillScannerModal: React.FC<PurchaseBillScannerModalProps> =
   const [openaiKeyInput, setOpenaiKeyInput] = useState(openaiApiKey || '');
   const [uploadError, setUploadError] = useState<string | null>(null);
 
+  useEffect(() => {
+    if (geminiApiKey) setKeyInput(geminiApiKey);
+  }, [geminiApiKey]);
+
+  useEffect(() => {
+    if (openaiApiKey) setOpenaiKeyInput(openaiApiKey);
+  }, [openaiApiKey]);
+
+  useEffect(() => {
+    if (isOpen) {
+      void useSettingsStore.getState().loadSettings();
+    }
+  }, [isOpen]);
+
   // Camera stream refs
   const videoRef = useRef<HTMLVideoElement>(null);
   const streamRef = useRef<MediaStream | null>(null);
@@ -525,20 +539,20 @@ export const PurchaseBillScannerModal: React.FC<PurchaseBillScannerModalProps> =
     <div className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4 bg-black/75 backdrop-blur-xs font-sans text-[#172B4D] animate-in fade-in duration-200">
       <div className={`bg-white rounded-2xl w-full ${step === 'REVIEW' && capturedImage ? 'max-w-6xl' : 'max-w-4xl'} max-h-[92vh] flex flex-col shadow-2xl overflow-hidden border border-[#D8E1EC] transition-all`}>
         {/* Header Bar */}
-        <div className="p-3 sm:p-4 bg-[#F5F9FF] border-b border-[#D8E1EC] flex items-center justify-between shrink-0">
-          <div className="flex items-center gap-2.5">
-            <div className="p-2 bg-[#2563EB] text-white rounded-xl shadow-xs">
+        <div className="p-3 sm:p-4 bg-[#F5F9FF] border-b border-[#D8E1EC] flex items-center justify-between gap-2 shrink-0">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <div className="p-2 bg-[#2563EB] text-white rounded-xl shadow-xs shrink-0">
               <Camera className="w-5 h-5" />
             </div>
-            <div>
-              <h2 className="text-sm sm:text-base font-extrabold text-[#172B4D] flex items-center gap-1.5">
-                AI Purchase Bill Scanner
-                <span className="text-[10px] bg-[#DBEAFE] text-[#1E40AF] px-2 py-0.5 rounded-full font-bold">
+            <div className="min-w-0">
+              <h2 className="text-sm sm:text-base font-extrabold text-[#172B4D] flex items-center gap-1.5 flex-wrap">
+                <span className="truncate">AI Purchase Bill Scanner</span>
+                <span className="text-[10px] bg-[#DBEAFE] text-[#1E40AF] px-2 py-0.5 rounded-full font-bold whitespace-nowrap">
                   Vision AI
                 </span>
               </h2>
-              <p className="text-[11px] text-[#64748B]">
-                {step === 'CAPTURE' && 'Scan supplier invoice photo to automatically extract and inward stock'}
+              <p className="text-[11px] text-[#64748B] truncate">
+                {step === 'CAPTURE' && 'Scan supplier invoice photo to extract & inward stock'}
                 {step === 'PROCESSING' && 'Analyzing bill structure, reading line items & matching catalog'}
                 {step === 'DECLINED' && 'Image quality check failed — please retake or upload a clearer photo'}
                 {step === 'REVIEW' && 'Review extracted supplier bill & verify catalog stock updates'}
@@ -547,7 +561,7 @@ export const PurchaseBillScannerModal: React.FC<PurchaseBillScannerModalProps> =
             </div>
           </div>
 
-          <div className="flex items-center gap-1.5">
+          <div className="flex items-center gap-1.5 shrink-0">
             {step === 'CAPTURE' && (
               <button
                 type="button"
@@ -575,24 +589,24 @@ export const PurchaseBillScannerModal: React.FC<PurchaseBillScannerModalProps> =
               <div className="font-bold text-[#92400E] flex items-center gap-1.5">
                 <Key className="w-3.5 h-3.5" /> AI Vision API Configuration
               </div>
-              <div className="inline-flex bg-white border border-[#F59E0B]/40 rounded-lg p-0.5 gap-0.5">
+              <div className="flex flex-wrap bg-white border border-[#F59E0B]/40 rounded-lg p-0.5 gap-1 w-full sm:w-auto">
                 <button
                   type="button"
                   onClick={() => setAiProvider('gemini')}
-                  className={`px-2.5 py-1 rounded-md text-[11px] font-extrabold cursor-pointer ${
+                  className={`flex-1 sm:flex-initial px-2.5 py-1 rounded-md text-[11px] font-extrabold cursor-pointer text-center whitespace-nowrap ${
                     aiProvider === 'gemini' ? 'bg-[#2563EB] text-white' : 'text-[#78350F]'
                   }`}
                 >
-                  Gemini API (Photo & PDF)
+                  Gemini (Photo & PDF)
                 </button>
                 <button
                   type="button"
                   onClick={() => setAiProvider('openai')}
-                  className={`px-2.5 py-1 rounded-md text-[11px] font-extrabold cursor-pointer ${
+                  className={`flex-1 sm:flex-initial px-2.5 py-1 rounded-md text-[11px] font-extrabold cursor-pointer text-center whitespace-nowrap ${
                     aiProvider === 'openai' ? 'bg-[#10A37F] text-white' : 'text-[#78350F]'
                   }`}
                 >
-                  ChatGPT / OpenAI API (Photo)
+                  ChatGPT / OpenAI
                 </button>
               </div>
             </div>
