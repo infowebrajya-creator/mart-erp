@@ -106,20 +106,21 @@ export function MultiDeviceSyncModal({ isOpen, onClose, onNavigateToSettings }: 
         aria-modal="true"
       >
         {/* Header */}
-        <div className="bg-[#123B70] text-white px-5 py-4 flex items-center justify-between">
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-white/10 border border-white/20 flex items-center justify-center">
-              <Radio className="w-5 h-5 text-emerald-400 animate-pulse" />
+        <div className="bg-[#123B70] text-white px-4 sm:px-5 py-3.5 sm:py-4 flex items-center justify-between gap-2 shrink-0">
+          <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
+            <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-white/10 border border-white/20 flex items-center justify-center shrink-0">
+              <Radio className="w-4 h-4 sm:w-5 sm:h-5 text-emerald-400" />
             </div>
-            <div>
-              <div className="flex items-center gap-2">
-                <h3 className="font-bold text-base text-white">Multi-Device Live Sync</h3>
-                <span className={`text-[10px] font-mono font-bold px-2 py-0.5 rounded-full uppercase tracking-wider ${getStatusColor()}`}>
-                  {status === 'connected' ? '🟢 Online' : status === 'reconnecting' ? '🟡 Reconnecting' : '🔴 Offline'}
+            <div className="min-w-0">
+              <div className="flex items-center gap-2 flex-wrap">
+                <h3 className="font-bold text-sm sm:text-base text-white truncate">Multi-Device Live Sync</h3>
+                <span className={`inline-flex items-center gap-1.5 text-[10px] font-bold px-2 py-0.5 rounded-full uppercase tracking-wide whitespace-nowrap shrink-0 ${getStatusColor()}`}>
+                  <span className="w-1.5 h-1.5 rounded-full bg-white/90" />
+                  {status === 'connected' ? 'Online' : status === 'reconnecting' ? 'Reconnecting' : 'Offline'}
                 </span>
               </div>
-              <p className="text-xs text-blue-200 mt-0.5">
-                Supabase Realtime WebSockets (<span className="font-mono">store-realtime-channel</span>)
+              <p className="text-[11px] sm:text-xs text-blue-200 mt-0.5 truncate">
+                Supabase Realtime (<span className="font-mono">store-realtime-channel</span>)
               </p>
             </div>
           </div>
@@ -365,7 +366,7 @@ export function MultiDeviceSyncModal({ isOpen, onClose, onNavigateToSettings }: 
         </div>
 
         {/* Footer */}
-        <div className="bg-slate-50 border-t border-slate-200 px-5 py-3 flex items-center justify-between gap-2">
+        <div className="bg-slate-50 border-t border-slate-200 px-4 sm:px-5 py-3 flex flex-col-reverse sm:flex-row sm:items-center sm:justify-between gap-2.5 shrink-0">
           {onNavigateToSettings ? (
             <button
               type="button"
@@ -373,29 +374,29 @@ export function MultiDeviceSyncModal({ isOpen, onClose, onNavigateToSettings }: 
                 onClose();
                 onNavigateToSettings();
               }}
-              className="text-xs font-bold text-blue-600 hover:text-blue-800 flex items-center gap-1 cursor-pointer"
+              className="text-xs font-bold text-blue-600 hover:text-blue-800 flex items-center justify-center sm:justify-start gap-1 cursor-pointer py-1 whitespace-nowrap"
             >
               <span>Cloud Sync Settings</span>
-              <ArrowRight className="w-3.5 h-3.5" />
+              <ArrowRight className="w-3.5 h-3.5 shrink-0" />
             </button>
           ) : (
-            <span />
+            <span className="hidden sm:inline" />
           )}
 
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 w-full sm:w-auto">
             <button
               type="button"
               onClick={handleManualSync}
               disabled={isSyncingManual}
-              className="px-3.5 py-1.5 rounded-lg bg-[#2563EB] hover:bg-blue-700 text-white text-xs font-bold flex items-center gap-1.5 transition-all cursor-pointer shadow-xs active:scale-95 disabled:opacity-50"
+              className="flex-1 sm:flex-initial justify-center px-3.5 py-2 sm:py-1.5 rounded-lg bg-[#2563EB] hover:bg-blue-700 text-white text-xs font-bold flex items-center gap-1.5 transition-all cursor-pointer shadow-xs active:scale-95 disabled:opacity-50 whitespace-nowrap"
             >
-              <RefreshCw className={`w-3.5 h-3.5 ${isSyncingManual ? 'animate-spin' : ''}`} />
+              <RefreshCw className={`w-3.5 h-3.5 shrink-0 ${isSyncingManual ? 'animate-spin' : ''}`} />
               <span>{isSyncingManual ? 'Syncing...' : 'Force Sync Now'}</span>
             </button>
             <button
               type="button"
               onClick={onClose}
-              className="px-3 py-1.5 rounded-lg border border-slate-300 hover:bg-slate-100 text-slate-700 text-xs font-bold transition-all cursor-pointer"
+              className="px-3.5 py-2 sm:py-1.5 rounded-lg border border-slate-300 hover:bg-slate-100 text-slate-700 text-xs font-bold transition-all cursor-pointer whitespace-nowrap shrink-0"
             >
               Close
             </button>

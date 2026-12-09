@@ -232,7 +232,7 @@ export const QuickAddProductModal: React.FC<QuickAddProductModalProps> = ({
           </div>
         </div>
 
-        <div className="grid grid-cols-3 gap-3">
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
           <div>
             <label className="block text-xs font-bold uppercase text-[#475569] mb-1 flex items-center gap-1">
               <IndianRupee className="w-3 h-3 text-[#15803D]" />

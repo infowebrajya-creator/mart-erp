@@ -569,24 +569,26 @@ export const InventorySection: React.FC<InventorySectionProps> = ({ onToast }) =
               <button
                 type="button"
                 onClick={() => setInventoryTab('stock')}
-                className={`px-3 py-1 rounded font-black transition-all cursor-pointer ${
+                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded font-black transition-all cursor-pointer whitespace-nowrap ${
                   inventoryTab === 'stock'
                     ? 'bg-[#2563EB] text-white shadow-xs'
                     : 'text-[#64748B] hover:text-[#172B4D]'
                 }`}
               >
-                📦 Stock Balances
+                <Boxes className="w-3.5 h-3.5 shrink-0" />
+                <span>Stock Balances</span>
               </button>
               <button
                 type="button"
                 onClick={() => setInventoryTab('valuation')}
-                className={`px-3 py-1 rounded font-black transition-all cursor-pointer ${
+                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded font-black transition-all cursor-pointer whitespace-nowrap ${
                   inventoryTab === 'valuation'
                     ? 'bg-[#2563EB] text-white shadow-xs'
                     : 'text-[#64748B] hover:text-[#172B4D]'
                 }`}
               >
-                💰 Valuation Report
+                <IndianRupee className="w-3.5 h-3.5 shrink-0" />
+                <span>Valuation Report</span>
               </button>
             </div>
 
@@ -877,22 +879,22 @@ export const InventorySection: React.FC<InventorySectionProps> = ({ onToast }) =
             /* Valuation Report View */
             <div className="flex-1 overflow-y-auto max-h-[500px] p-3 space-y-3">
               {/* Valuation Summary Header */}
-              <div className="grid grid-cols-3 gap-2">
-                <div className="p-2.5 bg-blue-50 border border-blue-200 rounded-xl text-center">
-                  <div className="text-[10px] font-bold text-blue-600 uppercase">Purchase Cost</div>
-                  <div className="text-sm sm:text-base font-black text-blue-900 font-mono mt-0.5">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                <div className="p-3 bg-blue-50 border border-blue-200 rounded-xl flex sm:block items-center justify-between text-left sm:text-center min-w-0">
+                  <div className="text-[11px] sm:text-[10px] font-bold text-blue-600 uppercase">Purchase Cost</div>
+                  <div className="text-base sm:text-lg font-black text-blue-900 tabular-nums sm:mt-0.5 truncate">
                     {formatCurrency(totalCostValuation)}
                   </div>
                 </div>
-                <div className="p-2.5 bg-emerald-50 border border-emerald-200 rounded-xl text-center">
-                  <div className="text-[10px] font-bold text-emerald-600 uppercase">Retail MRP</div>
-                  <div className="text-sm sm:text-base font-black text-emerald-900 font-mono mt-0.5">
+                <div className="p-3 bg-emerald-50 border border-emerald-200 rounded-xl flex sm:block items-center justify-between text-left sm:text-center min-w-0">
+                  <div className="text-[11px] sm:text-[10px] font-bold text-emerald-600 uppercase">Retail MRP</div>
+                  <div className="text-base sm:text-lg font-black text-emerald-900 tabular-nums sm:mt-0.5 truncate">
                     {formatCurrency(totalMrpValuation)}
                   </div>
                 </div>
-                <div className="p-2.5 bg-violet-50 border border-violet-200 rounded-xl text-center">
-                  <div className="text-[10px] font-bold text-violet-600 uppercase">Potential Profit</div>
-                  <div className="text-sm sm:text-base font-black text-violet-900 font-mono mt-0.5">
+                <div className="p-3 bg-violet-50 border border-violet-200 rounded-xl flex sm:block items-center justify-between text-left sm:text-center min-w-0">
+                  <div className="text-[11px] sm:text-[10px] font-bold text-violet-600 uppercase">Potential Profit</div>
+                  <div className="text-base sm:text-lg font-black text-violet-900 tabular-nums sm:mt-0.5 truncate">
                     {formatCurrency(Math.max(0, totalMrpValuation - totalCostValuation))}
                   </div>
                 </div>

@@ -1386,18 +1386,18 @@ export const PurchaseBillScannerModal: React.FC<PurchaseBillScannerModalProps> =
                 </p>
               </div>
 
-              <div className="grid grid-cols-3 gap-3 max-w-md mx-auto text-xs font-mono pt-2">
-                <div className="p-3 bg-[#F8FAFC] border border-[#D8E1EC] rounded-xl">
-                  <div className="text-lg font-black text-[#2563EB]">+{inwardResult.totalStockAdded}</div>
-                  <div className="text-[10px] text-[#64748B] uppercase font-bold mt-0.5">Units Added</div>
+              <div className="grid grid-cols-3 gap-2 sm:gap-3 max-w-md mx-auto text-xs tabular-nums pt-2">
+                <div className="p-2.5 sm:p-3 bg-[#F8FAFC] border border-[#D8E1EC] rounded-xl min-w-0">
+                  <div className="text-base sm:text-lg font-black text-[#2563EB] truncate">+{inwardResult.totalStockAdded}</div>
+                  <div className="text-[10px] text-[#64748B] uppercase font-bold mt-0.5 truncate">Units Added</div>
                 </div>
-                <div className="p-3 bg-[#F8FAFC] border border-[#D8E1EC] rounded-xl">
-                  <div className="text-lg font-black text-[#15803D]">{inwardResult.updatedCount}</div>
-                  <div className="text-[10px] text-[#64748B] uppercase font-bold mt-0.5">SKUs Updated</div>
+                <div className="p-2.5 sm:p-3 bg-[#F8FAFC] border border-[#D8E1EC] rounded-xl min-w-0">
+                  <div className="text-base sm:text-lg font-black text-[#15803D] truncate">{inwardResult.updatedCount}</div>
+                  <div className="text-[10px] text-[#64748B] uppercase font-bold mt-0.5 truncate">SKUs Updated</div>
                 </div>
-                <div className="p-3 bg-[#F8FAFC] border border-[#D8E1EC] rounded-xl">
-                  <div className="text-lg font-black text-[#7E22CE]">{inwardResult.createdCount}</div>
-                  <div className="text-[10px] text-[#64748B] uppercase font-bold mt-0.5">New Products</div>
+                <div className="p-2.5 sm:p-3 bg-[#F8FAFC] border border-[#D8E1EC] rounded-xl min-w-0">
+                  <div className="text-base sm:text-lg font-black text-[#7E22CE] truncate">{inwardResult.createdCount}</div>
+                  <div className="text-[10px] text-[#64748B] uppercase font-bold mt-0.5 truncate">New Products</div>
                 </div>
               </div>
 

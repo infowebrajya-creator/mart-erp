@@ -83,17 +83,17 @@ export const StockTakeModal: React.FC<StockTakeModalProps> = ({ isOpen, onClose,
 
         {/* Summary Stats */}
         <div className="grid grid-cols-3 gap-2 text-center">
-          <div className="p-2.5 bg-blue-50 border border-blue-200 rounded-xl">
-            <div className="text-lg font-black text-blue-800 font-mono">{activeProducts.length}</div>
-            <div className="text-[11px] font-bold text-blue-600">Total Items</div>
+          <div className="p-2.5 bg-blue-50 border border-blue-200 rounded-xl min-w-0">
+            <div className="text-base sm:text-lg font-black text-blue-800 tabular-nums truncate">{activeProducts.length}</div>
+            <div className="text-[11px] font-bold text-blue-600 truncate">Total Items</div>
           </div>
-          <div className="p-2.5 bg-emerald-50 border border-emerald-200 rounded-xl">
-            <div className="text-lg font-black text-emerald-800 font-mono">{enteredRows.length}</div>
-            <div className="text-[11px] font-bold text-emerald-600">Counted</div>
+          <div className="p-2.5 bg-emerald-50 border border-emerald-200 rounded-xl min-w-0">
+            <div className="text-base sm:text-lg font-black text-emerald-800 tabular-nums truncate">{enteredRows.length}</div>
+            <div className="text-[11px] font-bold text-emerald-600 truncate">Counted</div>
           </div>
-          <div className={`p-2.5 ${varianceRows.length > 0 ? 'bg-amber-50 border-amber-300' : 'bg-gray-50 border-gray-200'} border rounded-xl`}>
-            <div className={`text-lg font-black ${varianceRows.length > 0 ? 'text-amber-800' : 'text-gray-500'} font-mono`}>{varianceRows.length}</div>
-            <div className={`text-[11px] font-bold ${varianceRows.length > 0 ? 'text-amber-600' : 'text-gray-500'}`}>Variances</div>
+          <div className={`p-2.5 ${varianceRows.length > 0 ? 'bg-amber-50 border-amber-300' : 'bg-gray-50 border-gray-200'} border rounded-xl min-w-0`}>
+            <div className={`text-base sm:text-lg font-black ${varianceRows.length > 0 ? 'text-amber-800' : 'text-gray-500'} tabular-nums truncate`}>{varianceRows.length}</div>
+            <div className={`text-[11px] font-bold ${varianceRows.length > 0 ? 'text-amber-600' : 'text-gray-500'} truncate`}>Variances</div>
           </div>
         </div>
 

@@ -76,21 +76,21 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
         </div>
 
         {/* Financial & Pricing Summary Grid */}
-        <div className="grid grid-cols-3 gap-3 font-mono">
-          <div className="p-3.5 bg-white border border-[#D8E1EC] rounded-xl text-center shadow-xs">
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 sm:gap-3 tabular-nums">
+          <div className="p-3 sm:p-3.5 bg-white border border-[#D8E1EC] rounded-xl text-center shadow-xs min-w-0">
             <span className="text-[10px] text-[#64748B] uppercase font-sans font-bold">MRP</span>
-            <div className="text-lg font-bold text-[#64748B] line-through mt-0.5">₹{product.mrp.toFixed(2)}</div>
+            <div className="text-base sm:text-lg font-bold text-[#64748B] line-through mt-0.5 truncate">₹{product.mrp.toFixed(2)}</div>
           </div>
 
-          <div className="p-3.5 bg-white border border-[#D8E1EC] rounded-xl text-center shadow-xs">
+          <div className="p-3 sm:p-3.5 bg-white border border-[#D8E1EC] rounded-xl text-center shadow-xs min-w-0">
             <span className="text-[10px] text-[#64748B] uppercase font-sans font-bold">Purchase Cost</span>
-            <div className="text-lg font-bold text-[#172B4D] mt-0.5">₹{product.purchaseRate.toFixed(2)}</div>
+            <div className="text-base sm:text-lg font-bold text-[#172B4D] mt-0.5 truncate">₹{product.purchaseRate.toFixed(2)}</div>
           </div>
 
-          <div className="p-3.5 bg-[#DBEAFE] border border-[#BFDBFE] rounded-xl text-center shadow-xs">
+          <div className="p-3 sm:p-3.5 bg-[#DBEAFE] border border-[#BFDBFE] rounded-xl text-center shadow-xs min-w-0">
             <span className="text-[10px] text-[#123B70] uppercase font-sans font-bold">Selling Rate</span>
-            <div className="text-xl font-extrabold text-[#123B70] mt-0.5">₹{product.saleRate.toFixed(2)}</div>
-            <div className="text-[10px] text-[#15803D] font-bold mt-1">Margin: +₹{marginAmount.toFixed(2)} ({marginPct}%)</div>
+            <div className="text-lg sm:text-xl font-extrabold text-[#123B70] mt-0.5 truncate">₹{product.saleRate.toFixed(2)}</div>
+            <div className="text-[10px] text-[#15803D] font-bold mt-1 truncate">Margin: +₹{marginAmount.toFixed(2)} ({marginPct}%)</div>
           </div>
         </div>
 

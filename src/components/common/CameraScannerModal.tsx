@@ -39,10 +39,10 @@ export const CameraScannerModal: React.FC<CameraScannerModalProps> = ({
     setErrorMessage(null);
     setHasCameraPermission(null);
 
-    // Verify browser mediaDevices support (requires HTTPS or localhost on iOS Safari)
+    // Verify browser mediaDevices support (requires HTTPS or localhost on mobile browsers)
     if (typeof navigator === 'undefined' || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
       setErrorMessage(
-        'Live camera access requires HTTPS or localhost on iPhone/iOS Safari. You can use "Snap Photo with iOS Camera" below to scan immediately.'
+        'Live camera access requires HTTPS or localhost. You can use "Take Photo with Camera" below to scan immediately.'
       );
       setHasCameraPermission(false);
       return;
@@ -107,10 +107,10 @@ export const CameraScannerModal: React.FC<CameraScannerModalProps> = ({
       setHasCameraPermission(false);
       if (err.name === 'NotAllowedError' || err.name === 'PermissionDeniedError') {
         setErrorMessage(
-          'Camera access was denied. Please allow camera permissions in Safari / Chrome settings, or tap "Snap Photo with iOS Camera" below.'
+          'Camera access was denied. Allow camera permissions in your browser settings, or tap "Take Photo with Camera" below.'
         );
       } else {
-        setErrorMessage('Could not start video stream. You can snap a photo of the barcode instead.');
+        setErrorMessage('Could not start video stream. You can take a photo of the barcode instead.');
       }
     }
   };
@@ -455,101 +455,111 @@ export const CameraScannerModal: React.FC<CameraScannerModalProps> = ({
     animationFrameRef.current = requestAnimationFrame(detectFrame);
   };
 
-  // PATH 3: iPhone Native Camera Photo Capture Fallback with Dual Orientation
+  // PATH 3: Universal Mobile Native Camera Photo Capture Fallback (Low-Memory Safe for Android & iOS)
   const handlePhotoCapture = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
+    e.target.value = '';
     if (!file) return;
 
     setIsProcessingPhoto(true);
     setErrorMessage(null);
 
-    const fileReader = new FileReader();
-    fileReader.onload = async (event) => {
-      const dataUrl = event.target?.result as string;
-      if (!dataUrl) {
-        setIsProcessingPhoto(false);
-        return;
-      }
+    const objectUrl = URL.createObjectURL(file);
+    const img = new Image();
 
-      const img = new Image();
-      img.onload = async () => {
+    const cleanup = () => {
+      URL.revokeObjectURL(objectUrl);
+    };
+
+    img.onload = async () => {
+      const workCanvas = document.createElement('canvas');
+      try {
+        // Downscale high-res mobile photos (12MP-50MP) to max 1280px to prevent Android low-memory crashes
+        const MAX_DIM = 1280;
+        const scale = Math.min(1, MAX_DIM / Math.max(img.naturalWidth || img.width, img.naturalHeight || img.height));
+        const targetW = Math.max(1, Math.round((img.naturalWidth || img.width) * scale));
+        const targetH = Math.max(1, Math.round((img.naturalHeight || img.height) * scale));
+
+        workCanvas.width = targetW;
+        workCanvas.height = targetH;
+        const ctx = workCanvas.getContext('2d');
+        if (!ctx) {
+          throw new Error('Canvas 2D context unavailable');
+        }
+        ctx.drawImage(img, 0, 0, targetW, targetH);
+
+        const hints = new Map<DecodeHintType, any>();
+        hints.set(DecodeHintType.POSSIBLE_FORMATS, [
+          BarcodeFormat.EAN_13,
+          BarcodeFormat.EAN_8,
+          BarcodeFormat.CODE_128,
+          BarcodeFormat.CODE_39,
+          BarcodeFormat.UPC_A,
+          BarcodeFormat.UPC_E,
+          BarcodeFormat.ITF
+        ]);
+        hints.set(DecodeHintType.TRY_HARDER, true);
+
+        const staticReader = new BrowserMultiFormatReader(hints);
+        let result: any = null;
+
+        // 1. Try standard downscaled orientation
         try {
-          const hints = new Map<DecodeHintType, any>();
-          hints.set(DecodeHintType.POSSIBLE_FORMATS, [
-            BarcodeFormat.EAN_13,
-            BarcodeFormat.EAN_8,
-            BarcodeFormat.CODE_128,
-            BarcodeFormat.CODE_39,
-            BarcodeFormat.UPC_A,
-            BarcodeFormat.UPC_E,
-            BarcodeFormat.ITF
-          ]);
-          hints.set(DecodeHintType.TRY_HARDER, true);
-
-          const staticReader = new BrowserMultiFormatReader(hints);
-          let result: any = null;
-
-          // 1. Try standard orientation
+          result = staticReader.decode(workCanvas as any);
+        } catch {
+          // 2. Try rotated 90° (portrait photo of barcode)
+          workCanvas.width = targetH;
+          workCanvas.height = targetW;
+          ctx.save();
+          ctx.translate(targetH / 2, targetW / 2);
+          ctx.rotate((90 * Math.PI) / 180);
+          ctx.drawImage(img, -targetW / 2, -targetH / 2, targetW, targetH);
+          ctx.restore();
           try {
-            result = await staticReader.decodeFromImageElement(img);
-          } catch (err) {
-            // 2. Try rotated 90° (in case photo of tube/book was snapped in portrait)
-            const rotImgCanvas = document.createElement('canvas');
-            rotImgCanvas.width = img.height;
-            rotImgCanvas.height = img.width;
-            const rotCtx = rotImgCanvas.getContext('2d');
-            if (rotCtx) {
-              rotCtx.translate(img.height / 2, img.width / 2);
-              rotCtx.rotate((90 * Math.PI) / 180);
-              rotCtx.drawImage(img, -img.width / 2, -img.height / 2);
-              try {
-                result = staticReader.decode(rotImgCanvas as any);
-              } catch (err2) {
-                // Not found
-              }
-            }
-
-            // 3. Try mirrored horizontally (in case photo was snapped with front camera)
-            if (!result) {
-              const mirrorImgCanvas = document.createElement('canvas');
-              mirrorImgCanvas.width = img.width;
-              mirrorImgCanvas.height = img.height;
-              const mirrorCtx = mirrorImgCanvas.getContext('2d');
-              if (mirrorCtx) {
-                mirrorCtx.translate(img.width, 0);
-                mirrorCtx.scale(-1, 1);
-                mirrorCtx.drawImage(img, 0, 0);
-                try {
-                  result = staticReader.decode(mirrorImgCanvas as any);
-                } catch (err3) {
-                  // Not found
-                }
-              }
+            result = staticReader.decode(workCanvas as any);
+          } catch {
+            // 3. Try mirrored horizontally (front camera)
+            workCanvas.width = targetW;
+            workCanvas.height = targetH;
+            ctx.save();
+            ctx.translate(targetW, 0);
+            ctx.scale(-1, 1);
+            ctx.drawImage(img, 0, 0, targetW, targetH);
+            ctx.restore();
+            try {
+              result = staticReader.decode(workCanvas as any);
+            } catch {
+              // Not found
             }
           }
-
-          if (result && result.getText()) {
-            handleSuccessfulBarcode(
-              result.getText().trim(),
-              result.getBarcodeFormat() ? BarcodeFormat[result.getBarcodeFormat()] : 'EAN-13'
-            );
-            return;
-          }
-        } catch (err) {
-          console.warn('[ZXing Image Decode] Barcode not identified in photo:', err);
         }
 
-        setErrorMessage('Could not detect a barcode. Please ensure only the barcode bars and number are clearly visible.');
-        setIsProcessingPhoto(false);
-      };
-      img.onerror = () => {
-        setIsProcessingPhoto(false);
-        setErrorMessage('Failed to read photo.');
-      };
-      img.src = dataUrl;
+        if (result && result.getText()) {
+          handleSuccessfulBarcode(
+            result.getText().trim(),
+            result.getBarcodeFormat() ? BarcodeFormat[result.getBarcodeFormat()] : 'EAN-13'
+          );
+          return;
+        }
+      } catch (err) {
+        console.warn('[ZXing Image Decode] Barcode not identified in photo:', err);
+      } finally {
+        workCanvas.width = 0;
+        workCanvas.height = 0;
+        cleanup();
+      }
+
+      setErrorMessage('Could not detect a barcode. Please ensure only the barcode bars and number are clearly visible.');
+      setIsProcessingPhoto(false);
     };
-    fileReader.readAsDataURL(file);
-    e.target.value = '';
+
+    img.onerror = () => {
+      cleanup();
+      setIsProcessingPhoto(false);
+      setErrorMessage('Failed to read photo.');
+    };
+
+    img.src = objectUrl;
   };
 
   if (!isOpen) return null;
@@ -558,8 +568,7 @@ export const CameraScannerModal: React.FC<CameraScannerModalProps> = ({
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 backdrop-blur-sm p-3 animate-in fade-in duration-150">
       <div className="relative w-full max-w-sm bg-[#123B70] text-white rounded-3xl overflow-hidden shadow-2xl flex flex-col border border-white/20">
         
-        {/* Hidden iOS Native Camera Shutter Input */}
-        {/* Hidden iOS Native Camera Shutter Input */}
+        {/* Hidden Mobile Native Camera Shutter Input */}
         <input
           ref={fileInputRef}
           type="file"
@@ -571,25 +580,25 @@ export const CameraScannerModal: React.FC<CameraScannerModalProps> = ({
         />
 
         {/* Header */}
-        <div className="flex items-center justify-between px-4 py-3 border-b border-white/15 bg-[#0D2D56]">
-          <div className="flex items-center gap-2">
-            <div className="w-8 h-8 rounded-xl bg-white/10 flex items-center justify-center">
+        <div className="flex items-center justify-between gap-2 px-4 py-3 border-b border-white/15 bg-[#0D2D56]">
+          <div className="flex items-center gap-2 min-w-0">
+            <div className="w-8 h-8 rounded-xl bg-white/10 flex items-center justify-center shrink-0">
               <Camera className="w-4 h-4 text-emerald-400" />
             </div>
-            <div>
-              <div className="flex items-center gap-1.5">
-                <h3 className="text-sm font-extrabold text-white">Scan Barcode</h3>
-                <span className="text-[9px] font-mono font-bold px-1.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">
-                  {facingMode === 'user' ? 'Front (Mirror)' : 'Rear Camera'}
+            <div className="min-w-0">
+              <div className="flex items-center gap-1.5 flex-wrap">
+                <h3 className="text-sm font-extrabold text-white whitespace-nowrap">Scan Barcode</h3>
+                <span className="text-[9px] font-bold px-1.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 whitespace-nowrap">
+                  {facingMode === 'user' ? 'Front' : 'Rear'}
                 </span>
               </div>
-              <p className="text-[10px] text-blue-200">
-                {facingMode === 'user' ? 'Mirrored selfie preview • Hold barcode to front camera' : 'Point camera at product barcode'}
+              <p className="text-[10px] text-blue-200 truncate">
+                {facingMode === 'user' ? 'Mirrored front camera' : 'Point camera at barcode'}
               </p>
             </div>
           </div>
 
-          <div className="flex items-center gap-1.5">
+          <div className="flex items-center gap-1.5 shrink-0">
             <button
               type="button"
               onClick={() => setIsContinuous((prev) => !prev)}
@@ -709,7 +718,7 @@ export const CameraScannerModal: React.FC<CameraScannerModalProps> = ({
                   className="w-full py-2.5 px-4 bg-emerald-600 hover:bg-emerald-700 active:scale-95 text-white rounded-xl text-xs font-black shadow-md flex items-center justify-center gap-2 cursor-pointer transition-all"
                 >
                   <Camera className="w-4 h-4" />
-                  <span>Snap Photo with iOS Camera</span>
+                  <span>Take Photo with Camera</span>
                 </button>
 
                 <button
@@ -746,12 +755,12 @@ export const CameraScannerModal: React.FC<CameraScannerModalProps> = ({
               <span>{isTorchOn ? 'Flash ON' : 'Flash'}</span>
             </button>
           ) : (
-            <div className="text-[10px] text-emerald-400 font-mono font-bold flex items-center gap-1">
-              <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-ping"></span> Live Scanner
+            <div className="text-[10px] text-emerald-400 font-bold flex items-center gap-1.5 whitespace-nowrap">
+              <span className="w-1.5 h-1.5 rounded-full bg-emerald-400"></span> Live Scanner
             </div>
           )}
 
-          {/* Primary High-Resolution iOS Camera Shutter Button */}
+          {/* Primary Native Camera Shutter Button */}
           <button
             type="button"
             onClick={() => fileInputRef.current?.click()}
