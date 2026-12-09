@@ -1,5 +1,5 @@
-// WebRajya Invoice - PWA Service Worker (v2.0.0 - New Logo & Multiplatform)
-const CACHE_NAME = 'webrajya-pos-v2';
+// WebRajya Invoice - PWA Service Worker (v3.0.0 - Network-First App Bundles)
+const CACHE_NAME = 'webrajya-pos-v3';
 const STATIC_ASSETS = [
   '/',
   '/index.html',
@@ -64,7 +64,24 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // For other requests: try cache first, fall back to network, then update cache
+  // Network-first for JS/CSS assets so installed PWAs always get latest fixes immediately when online
+  const isAppBundle = request.url.includes('/assets/') || request.url.endsWith('.js') || request.url.endsWith('.css');
+  if (isAppBundle) {
+    event.respondWith(
+      fetch(request)
+        .then((networkResponse) => {
+          if (networkResponse && networkResponse.status === 200) {
+            const copy = networkResponse.clone();
+            caches.open(CACHE_NAME).then((cache) => cache.put(request, copy));
+          }
+          return networkResponse;
+        })
+        .catch(() => caches.match(request))
+    );
+    return;
+  }
+
+  // For static images/icons: try cache first, fall back to network, then update cache
   event.respondWith(
     caches.match(request).then((cachedResponse) => {
       if (cachedResponse) {

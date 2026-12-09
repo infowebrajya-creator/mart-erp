@@ -27,6 +27,8 @@ export const CameraScannerModal: React.FC<CameraScannerModalProps> = ({
   const [facingMode, setFacingMode] = useState<'environment' | 'user'>('environment');
   const [hasTorch, setHasTorch] = useState<boolean>(false);
   const [isTorchOn, setIsTorchOn] = useState<boolean>(false);
+  const [zoomRange, setZoomRange] = useState<{ min: number; max: number; step: number } | null>(null);
+  const [zoomLevel, setZoomLevel] = useState<number>(1);
   const [activeEngine, setActiveEngine] = useState<'native' | 'zxing'>('zxing');
   const [isProcessingPhoto, setIsProcessingPhoto] = useState<boolean>(false);
   const [successResult, setSuccessResult] = useState<{ code: string; format: string } | null>(null);
@@ -56,18 +58,55 @@ export const CameraScannerModal: React.FC<CameraScannerModalProps> = ({
         const constraints: MediaStreamConstraints = {
           video: {
             facingMode: { ideal: facingMode },
-            width: { ideal: 1280, min: 640 },
-            height: { ideal: 720, min: 480 }
+            width: { ideal: 1920, min: 640 },
+            height: { ideal: 1080, min: 480 }
           },
           audio: false
         };
         stream = await navigator.mediaDevices.getUserMedia(constraints);
       } catch (e) {
-        // Fallback for older iOS / iPadOS WebKit releases
-        stream = await navigator.mediaDevices.getUserMedia({
-          video: { facingMode: facingMode },
-          audio: false
-        });
+        // Universal fallback (handles laptops/Macs without a rear 'environment' camera or older WebKit)
+        try {
+          stream = await navigator.mediaDevices.getUserMedia({
+            video: { facingMode: facingMode },
+            audio: false
+          });
+        } catch {
+          stream = await navigator.mediaDevices.getUserMedia({
+            video: true,
+            audio: false
+          });
+        }
+      }
+
+      // If on rear camera with multiple back lenses (Android), prefer the main lens over ultra-wide/macro
+      if (facingMode === 'environment' && navigator.mediaDevices?.enumerateDevices) {
+        try {
+          const devices = await navigator.mediaDevices.enumerateDevices();
+          const videoInputs = devices.filter((d) => d.kind === 'videoinput');
+          const currentTrack = stream.getVideoTracks()[0];
+          const currentDeviceId = currentTrack?.getSettings?.().deviceId;
+          const mainRear = videoInputs.find((d) => {
+            const label = (d.label || '').toLowerCase();
+            const isRear = label.includes('back') || label.includes('rear') || label.includes('environment');
+            const isSecondary = label.includes('ultra') || label.includes('wide') || label.includes('macro') || label.includes('tele') || label.includes('depth');
+            return isRear && !isSecondary;
+          });
+          if (mainRear && mainRear.deviceId && mainRear.deviceId !== currentDeviceId) {
+            const betterStream = await navigator.mediaDevices.getUserMedia({
+              video: {
+                deviceId: { exact: mainRear.deviceId },
+                width: { ideal: 1920, min: 640 },
+                height: { ideal: 1080, min: 480 }
+              },
+              audio: false
+            });
+            stream.getTracks().forEach((t) => t.stop());
+            stream = betterStream;
+          }
+        } catch {
+          // Keep initial stream if enumerateDevices or switch fails
+        }
       }
 
       streamRef.current = stream;
@@ -93,12 +132,29 @@ export const CameraScannerModal: React.FC<CameraScannerModalProps> = ({
 
       setHasCameraPermission(true);
 
-      // Check torch capability
+      // Check torch, continuous autofocus & zoom capabilities
       const videoTrack = stream.getVideoTracks()[0];
       if (videoTrack) {
         const capabilities: any = videoTrack.getCapabilities ? videoTrack.getCapabilities() : {};
         if (capabilities.torch) {
           setHasTorch(true);
+        }
+        if (capabilities.focusMode && Array.isArray(capabilities.focusMode) && capabilities.focusMode.includes('continuous')) {
+          try {
+            await videoTrack.applyConstraints({ advanced: [{ focusMode: 'continuous' } as any] });
+          } catch {
+            // Ignore if device rejects focusMode constraint
+          }
+        }
+        if (capabilities.zoom && typeof capabilities.zoom.max === 'number' && capabilities.zoom.max > 1) {
+          setZoomRange({
+            min: capabilities.zoom.min || 1,
+            max: Math.min(capabilities.zoom.max, 4),
+            step: capabilities.zoom.step || 0.1
+          });
+          setZoomLevel(capabilities.zoom.min || 1);
+        } else {
+          setZoomRange(null);
         }
       }
 
@@ -107,8 +163,11 @@ export const CameraScannerModal: React.FC<CameraScannerModalProps> = ({
       console.warn('Camera stream error:', err);
       setHasCameraPermission(false);
       if (err.name === 'NotAllowedError' || err.name === 'PermissionDeniedError') {
+        const isStandalone = typeof window !== 'undefined' && window.matchMedia?.('(display-mode: standalone)').matches;
         setErrorMessage(
-          'Camera access was denied. Allow camera permissions in your browser settings, or tap "Take Photo with Camera" below.'
+          isStandalone
+            ? 'Camera is blocked in Chrome. Open Google Chrome → WebRajya → Lock (ⓘ) → Permissions → Camera → Allow (and check Android Settings → Chrome → Permissions).'
+            : 'Camera access was denied. Allow camera permissions in your browser settings, or tap "Take Photo with Camera" below.'
         );
       } else {
         setErrorMessage('Could not start video stream. You can take a photo of the barcode instead.');
@@ -292,14 +351,40 @@ export const CameraScannerModal: React.FC<CameraScannerModalProps> = ({
         return;
       }
 
-      // Throttle scanning to ~12-15 fps to prevent CPU/battery strain
-      if (timestamp - lastScanTime < 65) {
+      // Throttle scanning to ~11 fps (90ms) to keep phone cool and responsive
+      if (timestamp - lastScanTime < 90) {
         animationFrameRef.current = requestAnimationFrame(detectFrame);
         return;
       }
       lastScanTime = timestamp;
 
       const video = videoRef.current;
+
+      // FAST PATH: Hardware-accelerated BarcodeDetector directly on <video> (zero canvas copies)
+      if (nativeDetector) {
+        try {
+          const barcodes = await nativeDetector.detect(video);
+          if (barcodes && barcodes.length > 0) {
+            const match = barcodes.find((b: any) => b.rawValue && b.rawValue.trim());
+            if (match) {
+              if (!isContinuousRef.current) {
+                isHandled = true;
+              }
+              handleSuccessfulBarcode(
+                match.rawValue.trim(),
+                match.format ? match.format.toUpperCase().replace('_', '-') : 'EAN-13'
+              );
+              if (isContinuousRef.current) {
+                animationFrameRef.current = requestAnimationFrame(detectFrame);
+              }
+              return;
+            }
+          }
+        } catch {
+          // Fall through to canvas/ZXing
+        }
+      }
+
       const vw = video.videoWidth || 640;
       const vh = video.videoHeight || 480;
 
@@ -314,10 +399,8 @@ export const CameraScannerModal: React.FC<CameraScannerModalProps> = ({
       const cropCtx = cropCanvas.getContext('2d', { willReadFrequently: true });
 
       if (cropCtx) {
-        // Draw only the barcode area inside the viewfinder (ignores background text, MRP, batch numbers)
         cropCtx.drawImage(video, cx, cy, cw, ch, 0, 0, cw, ch);
 
-        // Prepare 90° rotated canvas for vertical barcodes (e.g. face wash tubes, cosmetics, books)
         rotCanvas.width = ch;
         rotCanvas.height = cw;
         const rotCtx = rotCanvas.getContext('2d', { willReadFrequently: true });
@@ -327,7 +410,6 @@ export const CameraScannerModal: React.FC<CameraScannerModalProps> = ({
           rotCtx.drawImage(cropCanvas, -cw / 2, -ch / 2);
         }
 
-        // Prepare mirrored canvases for front camera scanning
         let mirrorCtx: CanvasRenderingContext2D | null = null;
         let rotMirrorCtx: CanvasRenderingContext2D | null = null;
         if (facingMode === 'user') {
@@ -353,42 +435,8 @@ export const CameraScannerModal: React.FC<CameraScannerModalProps> = ({
         let detectedText: string | null = null;
         let detectedFormatName: string = 'EAN-13';
 
-        // PASS 1: Native BarcodeDetector
-        if (nativeDetector) {
-          try {
-            // Check horizontal crop
-            let barcodes = await nativeDetector.detect(cropCanvas);
-            // Check mirrored horizontal if front camera
-            if ((!barcodes || barcodes.length === 0) && mirrorCtx) {
-              barcodes = await nativeDetector.detect(mirrorCanvas);
-            }
-            // Check vertical 90° rotated crop if not found horizontally
-            if ((!barcodes || barcodes.length === 0) && rotCtx) {
-              barcodes = await nativeDetector.detect(rotCanvas);
-            }
-            // Check vertical mirrored crop
-            if ((!barcodes || barcodes.length === 0) && rotMirrorCtx) {
-              barcodes = await nativeDetector.detect(rotMirrorCanvas);
-            }
-            // Fallback: full frame if item is slightly off-center
-            if (!barcodes || barcodes.length === 0) {
-              barcodes = await nativeDetector.detect(video);
-            }
-
-            if (barcodes && barcodes.length > 0) {
-              const match = barcodes.find((b: any) => b.rawValue && b.rawValue.trim());
-              if (match) {
-                detectedText = match.rawValue.trim();
-                detectedFormatName = match.format ? match.format.toUpperCase().replace('_', '-') : 'EAN-13';
-              }
-            }
-          } catch (e) {
-            // Frame skip
-          }
-        }
-
-        // PASS 2: Universal ZXing Reader
-        if (!detectedText && zxingReader) {
+        // UNIVERSAL FALLBACK: ZXing Reader (iOS Safari & non-BarcodeDetector browsers)
+        if (zxingReader) {
           try {
             const res = zxingReader.decode(cropCanvas as any);
             if (res && res.getText()) {
@@ -784,6 +832,34 @@ export const CameraScannerModal: React.FC<CameraScannerModalProps> = ({
         {errorMessage && hasCameraPermission && (
           <div className="bg-amber-500/20 border-t border-amber-500/30 px-3 py-1.5 text-[11px] text-amber-200 text-center font-medium">
             {errorMessage}
+          </div>
+        )}
+
+        {/* Zoom Slider when camera supports hardware/optical zoom */}
+        {hasCameraPermission && zoomRange && (
+          <div className="flex items-center gap-2.5 px-4 py-1.5 bg-[#09203E] border-t border-white/10 text-[11px]">
+            <span className="font-bold text-blue-200 shrink-0">Zoom</span>
+            <input
+              type="range"
+              min={zoomRange.min}
+              max={zoomRange.max}
+              step={zoomRange.step}
+              value={zoomLevel}
+              onChange={async (e) => {
+                const nextZoom = Number(e.target.value);
+                setZoomLevel(nextZoom);
+                const track = streamRef.current?.getVideoTracks()[0];
+                if (track) {
+                  try {
+                    await track.applyConstraints({ advanced: [{ zoom: nextZoom } as any] });
+                  } catch {
+                    // Ignore unsupported runtime zoom
+                  }
+                }
+              }}
+              className="flex-1 accent-emerald-400 cursor-pointer"
+            />
+            <span className="font-mono font-bold text-emerald-300 w-9 text-right">{zoomLevel.toFixed(1)}x</span>
           </div>
         )}
 
