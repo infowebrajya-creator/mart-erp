@@ -96,7 +96,7 @@ export const DEFAULT_SHOP_PROFILE: ShopProfile = {
   phone: '+91 98765 43210',
   email: 'contact@sukhyamart.com',
   gstin: '',
-  state: 'Madhya Pradesh (23)',
+  state: '',
   pincode: '480661',
   bankName: 'State Bank of India',
   accountNo: '',

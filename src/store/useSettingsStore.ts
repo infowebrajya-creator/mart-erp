@@ -110,7 +110,7 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
               phone: remoteData.phone || '',
               email: remoteData.email || '',
               gstin: remoteData.gstin || '',
-              state: remoteData.state_name || currentShop.state || 'Madhya Pradesh (23)',
+              state: remoteData.state_name !== undefined && remoteData.state_name !== null ? remoteData.state_name : (currentShop.state ?? ''),
               pincode: remoteData.pincode || '',
               bankName: remoteData.bank_name || '',
               accountNo: remoteData.account_no || '',
