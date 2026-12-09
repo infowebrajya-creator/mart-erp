@@ -465,19 +465,23 @@ export const PurchaseBillScannerModal: React.FC<PurchaseBillScannerModalProps> =
   const handleSaveApiKey = async () => {
     setGeminiApiKey(keyInput);
     setOpenaiApiKey(openaiKeyInput);
-    await saveBillingSettings({
-      ...billingSettings,
-      geminiApiKey: keyInput.trim(),
-      openaiApiKey: openaiKeyInput.trim(),
-      aiProvider,
-    });
-    setUploadError(null);
-    setIsConfiguringKey(false);
-    onToast(
-      'success',
-      'AI API Key Saved',
-      `Active provider: ${aiProvider === 'openai' ? 'ChatGPT (OpenAI)' : 'Google Gemini'}. Saved & synced to database.`
-    );
+    try {
+      await saveBillingSettings({
+        ...billingSettings,
+        geminiApiKey: keyInput.trim(),
+        openaiApiKey: openaiKeyInput.trim(),
+        aiProvider,
+      });
+      setUploadError(null);
+      setIsConfiguringKey(false);
+      onToast(
+        'success',
+        'AI API Key Saved',
+        `Active provider: ${aiProvider === 'openai' ? 'ChatGPT (OpenAI)' : 'Google Gemini'}. Saved directly to Supabase.`
+      );
+    } catch (err: any) {
+      onToast('error', 'Supabase Save Failed', err?.message || 'Could not save AI key to Supabase.');
+    }
   };
 
   const handleOpenChatGpt = async () => {

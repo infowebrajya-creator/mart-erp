@@ -62,9 +62,9 @@ export const usePurchaseStore = create<PurchaseState>((set, get) => ({
   purchaseInvoices: [],
   suppliers: [],
   isLoading: false,
-  geminiApiKey: readStorageStr(STORAGE_API_KEY, ENV_API_KEY),
-  openaiApiKey: readStorageStr(STORAGE_OPENAI_KEY, ENV_OPENAI_KEY),
-  aiProvider: (readStorageStr(STORAGE_AI_PROVIDER, 'gemini') as AiVisionProvider) === 'openai' ? 'openai' : 'gemini',
+  geminiApiKey: ENV_API_KEY,
+  openaiApiKey: ENV_OPENAI_KEY,
+  aiProvider: 'gemini' as AiVisionProvider,
 
   loadPurchases: async () => {
     try {
@@ -86,26 +86,18 @@ export const usePurchaseStore = create<PurchaseState>((set, get) => ({
 
   setGeminiApiKey: (key: string) => {
     const clean = key.trim();
-    try {
-      if (clean) localStorage.setItem(STORAGE_API_KEY, clean);
-      else localStorage.removeItem(STORAGE_API_KEY);
-    } catch {}
+    try { localStorage.removeItem(STORAGE_API_KEY); } catch {}
     set({ geminiApiKey: clean });
   },
 
   setOpenaiApiKey: (key: string) => {
     const clean = key.trim();
-    try {
-      if (clean) localStorage.setItem(STORAGE_OPENAI_KEY, clean);
-      else localStorage.removeItem(STORAGE_OPENAI_KEY);
-    } catch {}
+    try { localStorage.removeItem(STORAGE_OPENAI_KEY); } catch {}
     set({ openaiApiKey: clean });
   },
 
   setAiProvider: (aiProvider: AiVisionProvider) => {
-    try {
-      localStorage.setItem(STORAGE_AI_PROVIDER, aiProvider);
-    } catch {}
+    try { localStorage.removeItem(STORAGE_AI_PROVIDER); } catch {}
     set({ aiProvider });
   },
 

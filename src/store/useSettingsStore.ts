@@ -131,7 +131,8 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
 
           if (remoteData?.billing_settings && Object.keys(remoteData.billing_settings).length > 0) {
             const remoteBilling: BillingSettings = { ...DEFAULT_BILLING_SETTINGS, ...remoteData.billing_settings };
-            await db.keyValueSettings.put({ key: 'billingSettings', value: remoteBilling });
+            const { geminiApiKey: _g, openaiApiKey: _o, ...localOnlyBilling } = remoteBilling;
+            await db.keyValueSettings.put({ key: 'billingSettings', value: localOnlyBilling });
             set({ billingSettings: remoteBilling });
             applyRuntimeSettingsFromBilling(remoteBilling);
           }
@@ -211,7 +212,9 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
         window.dispatchEvent(new CustomEvent('webrajya_billing_settings_updated', { detail: billingSettings }));
       } catch (_) {}
     }
-    await db.keyValueSettings.put({ key: 'billingSettings', value: billingSettings });
+    // Strip API keys before writing local browser IndexedDB; keys live in Supabase only
+    const { geminiApiKey: _g, openaiApiKey: _o, ...localOnlyBilling } = billingSettings;
+    await db.keyValueSettings.put({ key: 'billingSettings', value: localOnlyBilling });
     set({ billingSettings });
     useBillingStore.setState((prev) => ({
       restrictZeroStockBilling: billingSettings.restrictZeroStockBilling === true,
@@ -220,18 +223,23 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
     }));
 
     const client = getSupabaseClient();
-    if (client) {
-      try {
-        const payload = { billing_settings: billingSettings, updated_at: new Date().toISOString() };
-        const { data: existing } = await client.from('store_settings').select('id').limit(1).maybeSingle();
-        if (existing?.id) {
-          await client.from('store_settings').update(payload).eq('id', existing.id);
-        } else {
-          await client.from('store_settings').insert(payload);
-        }
-      } catch (e) {
-        console.warn('[useSettingsStore] Cloud billing_settings sync note:', e);
+    const hasAiKeys = Boolean(billingSettings.geminiApiKey?.trim() || billingSettings.openaiApiKey?.trim());
+    if (!client) {
+      if (hasAiKeys) {
+        throw new Error('Supabase is not connected. Cannot save AI API keys directly to Supabase.');
       }
+      return;
+    }
+
+    const payload = { billing_settings: billingSettings, updated_at: new Date().toISOString() };
+    const { data: existing, error: selErr } = await client.from('store_settings').select('id').limit(1).maybeSingle();
+    if (selErr) throw selErr;
+    if (existing?.id) {
+      const { error: updErr } = await client.from('store_settings').update(payload).eq('id', existing.id);
+      if (updErr) throw updErr;
+    } else {
+      const { error: insErr } = await client.from('store_settings').insert(payload);
+      if (insErr) throw insErr;
     }
   },
 

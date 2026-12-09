@@ -197,8 +197,12 @@ export const SettingsSection: React.FC<SettingsSectionProps> = ({ onToast }) => 
       aiProvider,
     };
     setBillingForm(updated);
-    await saveBillingSettings(updated);
-    onToast('success', 'AI Configuration Saved', 'AI keys & provider saved and synced to database.');
+    try {
+      await saveBillingSettings(updated);
+      onToast('success', 'AI Configuration Saved', 'Saved directly to Supabase database and synced to all devices.');
+    } catch (err: any) {
+      onToast('error', 'Supabase Save Failed', err?.message || 'Could not save AI keys to Supabase.');
+    }
   };
 
   const { hasNativePrompt, isInstalled, isStandalone, isIos, promptInstall } = usePwaInstall();
@@ -2980,7 +2984,7 @@ export const SettingsSection: React.FC<SettingsSectionProps> = ({ onToast }) => 
                   </button>
                 </div>
                 <p className="text-[11px] text-[#64748B] mt-1.5">
-                  Your key is stored securely in your browser&apos;s local storage and used directly for AI requests.
+                  Your key is saved directly in your Supabase cloud database and synced across all devices.
                 </p>
               </div>
 
