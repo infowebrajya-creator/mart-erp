@@ -92,8 +92,12 @@ export const SalesSection: React.FC<SalesSectionProps> = ({ onToast, onNavigateT
   };
 
   useEffect(() => {
-    loadInvoices();
-    loadProducts();
+    if (invoices.length === 0) {
+      loadInvoices();
+    }
+    if (products.length === 0) {
+      loadProducts();
+    }
   }, []);
 
   const todayStr = new Date().toLocaleDateString('en-CA');

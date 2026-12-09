@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef, Suspense, lazy } from 'react';
+import React, { useState, useEffect, useRef, useMemo, Component, Suspense, lazy } from 'react';
 import { 
   ShoppingBag, ShoppingCart, Package, Boxes, Users, Receipt, Settings, Store, 
   Headphones, LogOut, FileSpreadsheet, Download, Smartphone, Monitor,
@@ -37,6 +37,43 @@ const CustomersSection = lazy(() => import('./components/customers/CustomersSect
 const SalesSection = lazy(() => import('./components/sales/SalesSection').then(m => ({ default: m.SalesSection })));
 const PromotionsSection = lazy(() => import('./components/promotions/PromotionsSection').then(m => ({ default: m.PromotionsSection })));
 const SettingsSection = lazy(() => import('./components/settings/SettingsSection').then(m => ({ default: m.SettingsSection })));
+
+class WorkspaceErrorBoundary extends Component<
+  { children: React.ReactNode; onReset: () => void },
+  { hasError: boolean; errorMsg: string }
+> {
+  constructor(props: { children: React.ReactNode; onReset: () => void }) {
+    super(props);
+    this.state = { hasError: false, errorMsg: '' };
+  }
+  static getDerivedStateFromError(error: Error) {
+    return { hasError: true, errorMsg: error?.message || 'Unexpected rendering error' };
+  }
+  componentDidCatch(error: Error, info: React.ErrorInfo) {
+    console.error('[WorkspaceErrorBoundary]', error, info);
+  }
+  render() {
+    if (this.state.hasError) {
+      return (
+        <div className="max-w-md mx-auto mt-12 p-6 bg-white border border-rose-200 rounded-2xl text-center shadow-sm space-y-3">
+          <h3 className="text-base font-black text-rose-900">Something went wrong in this tab</h3>
+          <p className="text-xs text-slate-600">{this.state.errorMsg}</p>
+          <button
+            type="button"
+            onClick={() => {
+              this.setState({ hasError: false, errorMsg: '' });
+              this.props.onReset();
+            }}
+            className="px-4 py-2 rounded-lg text-xs font-extrabold text-white bg-[#2563EB] hover:bg-[#1D4ED8] cursor-pointer"
+          >
+            Back to Billing
+          </button>
+        </div>
+      );
+    }
+    return this.props.children;
+  }
+}
 const SupportModal = lazy(() => import('./components/common/SupportModal').then(m => ({ default: m.SupportModal })));
 const ShareReportsModal = lazy(() => import('./components/caReports/ShareReportsModal').then(m => ({ default: m.ShareReportsModal })));
 const PwaInstallModal = lazy(() => import('./components/common/PwaInstallModal').then(m => ({ default: m.PwaInstallModal })));
@@ -99,7 +136,29 @@ export function App() {
   const loadInvoices = useSalesStore((state) => state.loadInvoices);
   const cartItemsCount = useBillingStore((state) => state.items.length);
   const products = useProductStore((state) => state.products);
-  const lowStockCount = products.filter(p => p.isActive !== false && p.stockQty <= p.minStockLevel && p.stockQty >= 0).length;
+  const lowStockCount = useMemo(
+    () => products.filter(p => p.isActive !== false && p.stockQty <= p.minStockLevel && p.stockQty >= 0).length,
+    [products]
+  );
+
+  // Preload lazy workspace tab chunks during idle time after login for instant tab switching
+  useEffect(() => {
+    if (!isAuthenticated) return;
+    const preloadTabs = () => {
+      void import('./components/products/ProductsSection');
+      void import('./components/inventory/InventorySection');
+      void import('./components/customers/CustomersSection');
+      void import('./components/sales/SalesSection');
+      void import('./components/settings/SettingsSection');
+    };
+    const w = window as any;
+    if (typeof w.requestIdleCallback === 'function') {
+      const id = w.requestIdleCallback(preloadTabs, { timeout: 2000 });
+      return () => w.cancelIdleCallback?.(id);
+    }
+    const t = setTimeout(preloadTabs, 1200);
+    return () => clearTimeout(t);
+  }, [isAuthenticated]);
   const toggleChatbot = useChatbotStore((state) => state.toggleOpen);
   const { status: realtimeStatus, connectedDevices, latencyMs } = useRealtimeStore();
 
@@ -821,21 +880,23 @@ export function App() {
       <div className="flex-1 flex flex-col min-h-0">
         {/* Main Workspace Area (#F3F6FC background) */}
         <main className="no-print flex-1 min-w-0 p-2 pb-28 md:px-4 md:py-3 md:pb-2 w-full mx-auto overflow-x-hidden">
-          <Suspense fallback={
-            <div className="flex items-center justify-center min-h-[350px] text-xs font-bold text-[#64748B]">
-              <div className="w-5 h-5 border-2 border-[#2563EB] border-t-transparent rounded-full animate-spin mr-2" />
-              Loading workspace...
-            </div>
-          }>
-            {activeSection === 'billing' && (
-              <BillingSection 
-                onToast={addToast} 
-                onOpenSyncModal={() => setIsSyncModalOpen(true)}
-                onOpenAddProductModal={() => {
-                  navigateToSection('products', () => setIsAddProductOpenFromApp(true));
-                }} 
-              />
-            )}
+          <WorkspaceErrorBoundary onReset={() => setActiveSection('billing')}>
+            <Suspense fallback={
+              <div className="flex items-center justify-center min-h-[350px] text-xs font-bold text-[#64748B]">
+                <div className="w-5 h-5 border-2 border-[#2563EB] border-t-transparent rounded-full animate-spin mr-2" />
+                Loading workspace...
+              </div>
+            }>
+              {/* Keep POS BillingSection mounted to eliminate re-mount lag when switching tabs */}
+              <div className={activeSection === 'billing' ? 'block' : 'hidden'}>
+                <BillingSection 
+                  onToast={addToast} 
+                  onOpenSyncModal={() => setIsSyncModalOpen(true)}
+                  onOpenAddProductModal={() => {
+                    navigateToSection('products', () => setIsAddProductOpenFromApp(true));
+                  }} 
+                />
+              </div>
             {isPinLockActive && PROTECTED_SECTIONS.includes(activeSection) && unlockedSection !== activeSection ? (
               <div className="max-w-md mx-auto mt-12 p-6 bg-white border border-[#D8E1EC] rounded-2xl text-center shadow-sm space-y-3">
                 <div className="w-12 h-12 rounded-2xl bg-[#DBEAFE] text-[#2563EB] flex items-center justify-center mx-auto">
@@ -884,7 +945,8 @@ export function App() {
                 ))}
               </>
             )}
-          </Suspense>
+            </Suspense>
+          </WorkspaceErrorBoundary>
         </main>
       </div>
 

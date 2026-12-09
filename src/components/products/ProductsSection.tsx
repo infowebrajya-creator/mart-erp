@@ -101,7 +101,9 @@ export const ProductsSection: React.FC<ProductsSectionProps> = ({
   const [formErrors, setFormErrors] = useState<Record<string, string>>({});
 
   useEffect(() => {
-    loadProducts(true);
+    if (products.length === 0) {
+      loadProducts();
+    }
     loadSettings();
   }, []);
 
@@ -379,10 +381,16 @@ export const ProductsSection: React.FC<ProductsSectionProps> = ({
   };
 
   const [currentPage, setCurrentPage] = useState(1);
+  const [debouncedSearch, setDebouncedSearch] = useState(searchQuery);
   const pageSize = 50;
 
+  useEffect(() => {
+    const t = setTimeout(() => setDebouncedSearch(searchQuery), 150);
+    return () => clearTimeout(t);
+  }, [searchQuery]);
+
   const filteredProducts = useMemo(() => {
-    const q = searchQuery.trim();
+    const q = debouncedSearch.trim();
     const list = products.filter((p) => {
       const matchesCategory = selectedCategory === 'All Categories' || p.category === selectedCategory;
       const matchesStatus = statusFilter === 'all' || (statusFilter === 'active' ? p.isActive : !p.isActive);
@@ -394,7 +402,7 @@ export const ProductsSection: React.FC<ProductsSectionProps> = ({
       return [...list].sort((a, b) => scoreProductSearchMatch(a, q) - scoreProductSearchMatch(b, q));
     }
     return list;
-  }, [products, selectedCategory, statusFilter, searchQuery]);
+  }, [products, selectedCategory, statusFilter, debouncedSearch]);
 
   const totalPages = Math.max(1, Math.ceil(filteredProducts.length / pageSize));
 

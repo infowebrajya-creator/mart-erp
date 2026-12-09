@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { 
   Boxes, AlertTriangle, TrendingUp, IndianRupee, 
   RefreshCw, PackageCheck, Camera, FileText, SlidersHorizontal, Trash2, ShieldCheck, Barcode,
@@ -55,7 +55,23 @@ export const InventorySection: React.FC<InventorySectionProps> = ({ onToast }) =
   const [inlineQtyInput, setInlineQtyInput] = useState('');
   const [savingRowId, setSavingRowId] = useState<string | null>(null);
   const [openMenu, setOpenMenu] = useState<'add' | 'audit' | null>(null);
+  const [debouncedSearch, setDebouncedSearch] = useState('');
+  const [currentPage, setCurrentPage] = useState(1);
+  const [pageSize, setPageSize] = useState(25);
+  const [valPage, setValPage] = useState(1);
   const menuContainerRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const t = setTimeout(() => {
+      setDebouncedSearch(searchQuery);
+      setCurrentPage(1);
+    }, 150);
+    return () => clearTimeout(t);
+  }, [searchQuery]);
+
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [stockFilter, categoryFilter, pageSize]);
 
   useEffect(() => {
     const handleClickOutside = (e: MouseEvent) => {
@@ -68,9 +84,9 @@ export const InventorySection: React.FC<InventorySectionProps> = ({ onToast }) =
   }, []);
 
   useEffect(() => {
-    loadProducts(true);
-    loadBatches(true);
-    loadInvoices();
+    if (products.length === 0) loadProducts();
+    if (batches.length === 0) loadBatches();
+    if (invoices.length === 0) loadInvoices();
     loadMovements();
     loadSettings();
 
@@ -235,28 +251,54 @@ export const InventorySection: React.FC<InventorySectionProps> = ({ onToast }) =
     }
   };
 
-  const lowStockItems = products.filter(p => p.stockQty > 0 && p.stockQty <= p.minStockLevel);
-  const outOfStockItems = products.filter(p => p.stockQty <= 0);
+  const lowStockItems = useMemo(
+    () => products.filter(p => p.stockQty > 0 && p.stockQty <= p.minStockLevel),
+    [products]
+  );
+  const outOfStockItems = useMemo(
+    () => products.filter(p => p.stockQty <= 0),
+    [products]
+  );
 
   // Dead Stock calculation: active stock > 0 with no sale in the last 30 days
-  const thirtyDaysAgoMs = Date.now() - 30 * 24 * 60 * 60 * 1000;
-  const lastSoldMap = new Map<string, number>();
-  for (const inv of invoices) {
-    if (inv.status === 'cancelled' || inv.invoiceType === 'quotation') continue;
-    const invTime = new Date(inv.createdAt || inv.date).getTime();
-    if (!Number.isFinite(invTime)) continue;
-    for (const item of inv.items || []) {
-      const prev = lastSoldMap.get(item.productId) || 0;
-      if (invTime > prev) lastSoldMap.set(item.productId, invTime);
+  const thirtyDaysAgoMs = useMemo(() => Date.now() - 30 * 24 * 60 * 60 * 1000, [invoices.length]);
+  const lastSoldMap = useMemo(() => {
+    const map = new Map<string, number>();
+    for (const inv of invoices) {
+      if (inv.status === 'cancelled' || inv.invoiceType === 'quotation') continue;
+      const invTime = new Date(inv.createdAt || inv.date).getTime();
+      if (!Number.isFinite(invTime)) continue;
+      for (const item of inv.items || []) {
+        const prev = map.get(item.productId) || 0;
+        if (invTime > prev) map.set(item.productId, invTime);
+      }
     }
-  }
-  const deadStockItems = products.filter(p => {
-    if (p.stockQty <= 0) return false;
-    const lastSold = lastSoldMap.get(p.id);
-    return !lastSold || lastSold < thirtyDaysAgoMs;
-  });
+    return map;
+  }, [invoices]);
 
-  const categories = Array.from(new Set(products.map(p => p.category).filter(Boolean))).sort();
+  const deadStockItems = useMemo(
+    () =>
+      products.filter(p => {
+        if (p.stockQty <= 0) return false;
+        const lastSold = lastSoldMap.get(p.id);
+        return !lastSold || lastSold < thirtyDaysAgoMs;
+      }),
+    [products, lastSoldMap, thirtyDaysAgoMs]
+  );
+
+  const categories = useMemo(
+    () => Array.from(new Set(products.map(p => p.category).filter(Boolean))).sort(),
+    [products]
+  );
+
+  const batchCountByProductId = useMemo(() => {
+    const map = new Map<string, number>();
+    for (const b of batches) {
+      if (b.isActive === false) continue;
+      map.set(b.productId, (map.get(b.productId) || 0) + 1);
+    }
+    return map;
+  }, [batches]);
 
   const handleInlineStep = async (product: Product, delta: number) => {
     if (savingRowId === product.id) return;
@@ -287,23 +329,53 @@ export const InventorySection: React.FC<InventorySectionProps> = ({ onToast }) =
     }
   };
 
-  const totalCostValuation = products.reduce((acc, p) => acc + (p.purchaseRate * p.stockQty), 0);
-  const totalMrpValuation = products.reduce((acc, p) => acc + (p.mrp * p.stockQty), 0);
+  const { totalCostValuation, totalMrpValuation } = useMemo(() => {
+    let cost = 0;
+    let mrp = 0;
+    for (const p of products) {
+      cost += p.purchaseRate * p.stockQty;
+      mrp += p.mrp * p.stockQty;
+    }
+    return { totalCostValuation: cost, totalMrpValuation: mrp };
+  }, [products]);
 
-  const filteredProducts = products.filter(p => {
-    if (stockFilter === 'low' && !(p.stockQty > 0 && p.stockQty <= p.minStockLevel)) return false;
-    if (stockFilter === 'out' && p.stockQty > 0) return false;
-    if (stockFilter === 'dead') {
-      if (p.stockQty <= 0) return false;
-      const lastSold = lastSoldMap.get(p.id);
-      if (lastSold && lastSold >= thirtyDaysAgoMs) return false;
-    }
-    if (categoryFilter !== 'ALL' && p.category !== categoryFilter) return false;
-    if (searchQuery.trim() && !matchesProductFreeText(p, searchQuery)) {
-      return false;
-    }
-    return true;
-  });
+  const filteredProducts = useMemo(() => {
+    return products.filter(p => {
+      if (stockFilter === 'low' && !(p.stockQty > 0 && p.stockQty <= p.minStockLevel)) return false;
+      if (stockFilter === 'out' && p.stockQty > 0) return false;
+      if (stockFilter === 'dead') {
+        if (p.stockQty <= 0) return false;
+        const lastSold = lastSoldMap.get(p.id);
+        if (lastSold && lastSold >= thirtyDaysAgoMs) return false;
+      }
+      if (categoryFilter !== 'ALL' && p.category !== categoryFilter) return false;
+      if (debouncedSearch.trim() && !matchesProductFreeText(p, debouncedSearch)) {
+        return false;
+      }
+      return true;
+    });
+  }, [products, stockFilter, categoryFilter, debouncedSearch, lastSoldMap, thirtyDaysAgoMs]);
+
+  const totalPages = Math.max(1, Math.ceil(filteredProducts.length / pageSize));
+  const safePage = Math.min(currentPage, totalPages);
+  const paginatedProducts = useMemo(() => {
+    const start = (safePage - 1) * pageSize;
+    return filteredProducts.slice(start, start + pageSize);
+  }, [filteredProducts, safePage, pageSize]);
+
+  const valuationProducts = useMemo(
+    () =>
+      products
+        .filter(p => p.stockQty > 0)
+        .sort((a, b) => b.purchaseRate * b.stockQty - a.purchaseRate * a.stockQty),
+    [products]
+  );
+  const valTotalPages = Math.max(1, Math.ceil(valuationProducts.length / pageSize));
+  const safeValPage = Math.min(valPage, valTotalPages);
+  const paginatedValuation = useMemo(() => {
+    const start = (safeValPage - 1) * pageSize;
+    return valuationProducts.slice(start, start + pageSize);
+  }, [valuationProducts, safeValPage, pageSize]);
 
   return (
     <div className="flex flex-col min-h-[calc(100vh-4rem)] gap-3 font-sans text-[#172B4D] pb-28 md:pb-4">
@@ -665,7 +737,7 @@ export const InventorySection: React.FC<InventorySectionProps> = ({ onToast }) =
                     </tr>
                   </thead>
                       <tbody className="divide-y divide-[#E2E8F0]">
-                    {filteredProducts.map((p) => {
+                    {paginatedProducts.map((p) => {
                       const isOut = p.stockQty <= 0;
                       const isLow = p.stockQty > 0 && p.stockQty <= p.minStockLevel;
                       const lastSoldTs = lastSoldMap.get(p.id);
@@ -765,7 +837,7 @@ export const InventorySection: React.FC<InventorySectionProps> = ({ onToast }) =
                                 <Layers className="w-3 h-3" />
                                 <span>Batch</span>
                                 {(() => {
-                                  const bCount = batches.filter((b) => b.productId === p.id && b.isActive !== false).length;
+                                  const bCount = batchCountByProductId.get(p.id) || 0;
                                   return bCount > 0 ? (
                                     <span className="px-1 rounded bg-[#15803D] text-white text-[9px] font-mono">{bCount}</span>
                                   ) : null;
@@ -798,7 +870,7 @@ export const InventorySection: React.FC<InventorySectionProps> = ({ onToast }) =
 
               {/* Mobile Card List View */}
               <div className="block md:hidden p-2.5 space-y-2 overflow-y-auto max-h-[calc(100vh-22rem)] min-h-[220px]">
-                {filteredProducts.map((p) => {
+                {paginatedProducts.map((p) => {
                   const isOut = p.stockQty <= 0;
                   const isLow = p.stockQty > 0 && p.stockQty <= p.minStockLevel;
                   return (
@@ -850,7 +922,7 @@ export const InventorySection: React.FC<InventorySectionProps> = ({ onToast }) =
                             className="px-2 py-0.5 bg-[#F0FDF4] text-[#15803D] border border-[#86EFAC] rounded-md text-[9px] font-bold cursor-pointer active:scale-95"
                           >
                             Batch{(() => {
-                              const c = batches.filter((b) => b.productId === p.id && b.isActive !== false).length;
+                              const c = batchCountByProductId.get(p.id) || 0;
                               return c > 0 ? ` (${c})` : '';
                             })()}
                           </button>
@@ -874,6 +946,42 @@ export const InventorySection: React.FC<InventorySectionProps> = ({ onToast }) =
                   );
                 })}
               </div>
+
+              {filteredProducts.length > 0 && (
+                <div className="px-3 py-2 bg-[#F8FAFC] border-t border-[#D8E1EC] flex flex-wrap items-center justify-between gap-2 text-xs">
+                  <span className="text-[#64748B]">
+                    Showing <strong className="text-[#172B4D]">{(safePage - 1) * pageSize + 1}</strong>–<strong className="text-[#172B4D]">{Math.min(safePage * pageSize, filteredProducts.length)}</strong> of <strong className="text-[#172B4D]">{filteredProducts.length}</strong>
+                  </span>
+                  <div className="flex items-center gap-1.5">
+                    <select
+                      value={pageSize}
+                      onChange={(e) => setPageSize(Number(e.target.value))}
+                      className="px-2 py-1 bg-white border border-[#D8E1EC] rounded-lg text-xs font-bold text-[#172B4D] cursor-pointer"
+                    >
+                      <option value={25}>25 / pg</option>
+                      <option value={50}>50 / pg</option>
+                      <option value={100}>100 / pg</option>
+                    </select>
+                    <button
+                      type="button"
+                      disabled={safePage <= 1}
+                      onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
+                      className="px-2.5 py-1 bg-white border border-[#D8E1EC] rounded-lg font-bold text-[#172B4D] disabled:opacity-40 cursor-pointer"
+                    >
+                      Prev
+                    </button>
+                    <span className="px-1.5 font-bold tabular-nums text-[#172B4D]">{safePage}/{totalPages}</span>
+                    <button
+                      type="button"
+                      disabled={safePage >= totalPages}
+                      onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
+                      className="px-2.5 py-1 bg-white border border-[#D8E1EC] rounded-lg font-bold text-[#172B4D] disabled:opacity-40 cursor-pointer"
+                    >
+                      Next
+                    </button>
+                  </div>
+                </div>
+              )}
             </>
           ) : (
             /* Valuation Report View */
@@ -915,10 +1023,7 @@ export const InventorySection: React.FC<InventorySectionProps> = ({ onToast }) =
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-[#E2E8F0]">
-                    {products
-                      .filter(p => p.stockQty > 0)
-                      .sort((a, b) => (b.purchaseRate * b.stockQty) - (a.purchaseRate * a.stockQty))
-                      .map((p) => {
+                    {paginatedValuation.map((p) => {
                         const cost = p.purchaseRate * p.stockQty;
                         const mrp = p.mrp * p.stockQty;
                         const profit = mrp - cost;
@@ -945,10 +1050,7 @@ export const InventorySection: React.FC<InventorySectionProps> = ({ onToast }) =
 
               {/* Mobile Valuation Cards */}
               <div className="block md:hidden space-y-2">
-                {products
-                  .filter(p => p.stockQty > 0)
-                  .sort((a, b) => (b.purchaseRate * b.stockQty) - (a.purchaseRate * a.stockQty))
-                  .map((p) => {
+                {paginatedValuation.map((p) => {
                     const cost = p.purchaseRate * p.stockQty;
                     const mrp = p.mrp * p.stockQty;
                     return (
@@ -963,6 +1065,33 @@ export const InventorySection: React.FC<InventorySectionProps> = ({ onToast }) =
                     );
                   })}
               </div>
+
+              {valuationProducts.length > pageSize && (
+                <div className="px-3 py-2 bg-[#F8FAFC] border border-[#D8E1EC] rounded-xl flex items-center justify-between gap-2 text-xs">
+                  <span className="text-[#64748B]">
+                    Showing <strong className="text-[#172B4D]">{(safeValPage - 1) * pageSize + 1}</strong>–<strong className="text-[#172B4D]">{Math.min(safeValPage * pageSize, valuationProducts.length)}</strong> of <strong className="text-[#172B4D]">{valuationProducts.length}</strong>
+                  </span>
+                  <div className="flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      disabled={safeValPage <= 1}
+                      onClick={() => setValPage((p) => Math.max(1, p - 1))}
+                      className="px-2.5 py-1 bg-white border border-[#D8E1EC] rounded-lg font-bold text-[#172B4D] disabled:opacity-40 cursor-pointer"
+                    >
+                      Prev
+                    </button>
+                    <span className="px-1.5 font-bold tabular-nums text-[#172B4D]">{safeValPage}/{valTotalPages}</span>
+                    <button
+                      type="button"
+                      disabled={safeValPage >= valTotalPages}
+                      onClick={() => setValPage((p) => Math.min(valTotalPages, p + 1))}
+                      className="px-2.5 py-1 bg-white border border-[#D8E1EC] rounded-lg font-bold text-[#172B4D] disabled:opacity-40 cursor-pointer"
+                    >
+                      Next
+                    </button>
+                  </div>
+                </div>
+              )}
             </div>
           )}
         </div>

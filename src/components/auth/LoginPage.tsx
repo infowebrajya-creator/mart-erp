@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { 
   KeyRound, User as UserIcon, Eye, EyeOff, LogIn, Globe, Package, 
   Receipt, ShoppingBag, ShieldCheck, Headphones, AlertCircle, ArrowRight, Sparkles, Download, Monitor, Camera
@@ -19,19 +19,100 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onOpenSupport }) => {
   const [showPassword, setShowPassword] = useState(false);
   const [rememberDevice, setRememberDevice] = useState(true);
   const [deviceName, setDeviceName] = useState(() => getDeviceLabel());
-  const [cameraPermStatus, setCameraPermStatus] = useState<'unknown' | 'granted' | 'denied'>('unknown');
+  const [cameraPermStatus, setCameraPermStatus] = useState<'unknown' | 'granted' | 'denied' | 'https_required'>('unknown');
+  const [showPermHelp, setShowPermHelp] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
   const [isLoading, setIsLoading] = useState(false);
 
+  const checkCameraPermission = useCallback(async () => {
+    if (typeof window !== 'undefined' && !window.isSecureContext) {
+      setCameraPermStatus('https_required');
+      return 'https_required' as const;
+    }
+    try {
+      if (navigator.permissions?.query) {
+        const res = await navigator.permissions.query({ name: 'camera' as PermissionName });
+        const nextStatus = res.state === 'granted' ? 'granted' : res.state === 'denied' ? 'denied' : 'unknown';
+        setCameraPermStatus(nextStatus);
+        if (nextStatus === 'granted') {
+          setShowPermHelp(false);
+        }
+        return nextStatus;
+      }
+    } catch {
+      // Safari / browsers without camera PermissionName support
+    }
+    return cameraPermStatus;
+  }, [cameraPermStatus]);
+
+  useEffect(() => {
+    let permResult: PermissionStatus | null = null;
+    let cancelled = false;
+
+    const initCheck = async () => {
+      if (typeof window !== 'undefined' && !window.isSecureContext) {
+        setCameraPermStatus('https_required');
+        return;
+      }
+      try {
+        if (navigator.permissions?.query) {
+          permResult = await navigator.permissions.query({ name: 'camera' as PermissionName });
+          if (cancelled) return;
+          const applyState = () => {
+            if (!permResult) return;
+            const next = permResult.state === 'granted' ? 'granted' : permResult.state === 'denied' ? 'denied' : 'unknown';
+            setCameraPermStatus(next);
+            if (next === 'granted') setShowPermHelp(false);
+          };
+          applyState();
+          permResult.onchange = applyState;
+        }
+      } catch {
+        // Ignore on unsupported browsers
+      }
+    };
+
+    void initCheck();
+
+    const handleFocusOrVisible = () => {
+      if (document.visibilityState === 'visible') {
+        void checkCameraPermission();
+      }
+    };
+    window.addEventListener('focus', handleFocusOrVisible);
+    document.addEventListener('visibilitychange', handleFocusOrVisible);
+
+    return () => {
+      cancelled = true;
+      if (permResult) permResult.onchange = null;
+      window.removeEventListener('focus', handleFocusOrVisible);
+      document.removeEventListener('visibilitychange', handleFocusOrVisible);
+    };
+  }, [checkCameraPermission]);
+
   const handleRequestDevicePermissions = async () => {
+    if (typeof window !== 'undefined' && !window.isSecureContext) {
+      setCameraPermStatus('https_required');
+      setShowPermHelp((prev) => !prev);
+      return;
+    }
+
+    const current = await checkCameraPermission();
+    if (current === 'denied') {
+      setShowPermHelp((prev) => !prev);
+      return;
+    }
+
     try {
       if (navigator.mediaDevices?.getUserMedia) {
         const stream = await navigator.mediaDevices.getUserMedia({ video: true });
         stream.getTracks().forEach((t) => t.stop());
         setCameraPermStatus('granted');
+        setShowPermHelp(false);
       }
     } catch {
       setCameraPermStatus('denied');
+      setShowPermHelp(true);
     }
     if (typeof Notification !== 'undefined' && Notification.permission === 'default') {
       Notification.requestPermission().catch(() => {});
@@ -201,25 +282,66 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onOpenSupport }) => {
                   />
                 </div>
               </div>
-              <div className="flex items-center justify-between text-[11px]">
+              <div className="flex items-center justify-between text-[11px] gap-2">
                 <span className="text-[#6B5E4C] font-medium flex items-center gap-1">
-                  <Camera className="w-3.5 h-3.5 text-[#D9683E]" />
-                  Camera & Alert Permissions
+                  <Camera className="w-3.5 h-3.5 text-[#D9683E] shrink-0" />
+                  <span>Camera & Alert Permissions</span>
                 </span>
                 <button
                   type="button"
                   onClick={handleRequestDevicePermissions}
-                  className={`px-2 py-0.5 rounded-md font-bold cursor-pointer transition-colors ${
+                  className={`px-2 py-0.5 rounded-md font-bold cursor-pointer transition-colors whitespace-nowrap shrink-0 ${
                     cameraPermStatus === 'granted'
                       ? 'bg-emerald-100 text-emerald-800 border border-emerald-200'
                       : cameraPermStatus === 'denied'
                       ? 'bg-red-100 text-red-800 border border-red-200'
+                      : cameraPermStatus === 'https_required'
+                      ? 'bg-amber-100 text-amber-800 border border-amber-200'
                       : 'bg-white hover:bg-[#F2E6D5] text-[#0F172A] border border-[#E5D7C3]'
                   }`}
                 >
-                  {cameraPermStatus === 'granted' ? '✓ Allowed' : cameraPermStatus === 'denied' ? 'Blocked' : 'Allow Permissions'}
+                  {cameraPermStatus === 'granted'
+                    ? '✓ Allowed'
+                    : cameraPermStatus === 'denied'
+                    ? 'Blocked (Fix)'
+                    : cameraPermStatus === 'https_required'
+                    ? 'HTTPS Required'
+                    : 'Allow Permissions'}
                 </button>
               </div>
+              {showPermHelp && (cameraPermStatus === 'denied' || cameraPermStatus === 'https_required') && (
+                <div className="mt-2 p-2.5 rounded-lg bg-white border border-[#E5D7C3] text-[11px] text-[#475569] space-y-1.5">
+                  {cameraPermStatus === 'https_required' ? (
+                    <p className="font-medium text-amber-800">
+                      Live camera requires an <strong>HTTPS</strong> URL (not <span className="font-mono">http://</span>). You can still sign in and use <strong>Take Photo with Camera</strong> to scan barcodes.
+                    </p>
+                  ) : (
+                    <>
+                      <p className="font-bold text-[#0F172A]">How to unblock camera:</p>
+                      <ol className="list-decimal list-inside space-y-0.5 text-[10.5px]">
+                        <li>Tap the <strong>Lock / Site Settings (ⓘ)</strong> icon in your browser address bar → <strong>Permissions</strong> → <strong>Camera → Allow</strong>.</li>
+                        <li>Also check <strong>Android Settings → Apps → Chrome → Permissions → Camera → Allow</strong>.</li>
+                      </ol>
+                    </>
+                  )}
+                  <div className="flex items-center justify-end gap-2 pt-0.5">
+                    <button
+                      type="button"
+                      onClick={() => setShowPermHelp(false)}
+                      className="px-2 py-1 rounded text-[10px] font-bold text-[#64748B] hover:bg-slate-100 cursor-pointer"
+                    >
+                      Hide
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => void checkCameraPermission()}
+                      className="px-2.5 py-1 rounded bg-[#0F172A] text-white text-[10px] font-bold cursor-pointer hover:bg-[#1E293B]"
+                    >
+                      Re-check
+                    </button>
+                  </div>
+                </div>
+              )}
             </div>
 
             {/* 1-Time Login / Remember Session */}

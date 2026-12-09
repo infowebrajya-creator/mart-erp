@@ -32,6 +32,7 @@ export const CameraScannerModal: React.FC<CameraScannerModalProps> = ({
   const [successResult, setSuccessResult] = useState<{ code: string; format: string } | null>(null);
   const [isContinuous, setIsContinuous] = useState<boolean>(continuous);
   const [scannedCount, setScannedCount] = useState<number>(0);
+  const [manualBarcode, setManualBarcode] = useState<string>('');
   const isContinuousRef = useRef<boolean>(continuous);
   isContinuousRef.current = isContinuous;
 
@@ -455,7 +456,7 @@ export const CameraScannerModal: React.FC<CameraScannerModalProps> = ({
     animationFrameRef.current = requestAnimationFrame(detectFrame);
   };
 
-  // PATH 3: Universal Mobile Native Camera Photo Capture Fallback (Low-Memory Safe for Android & iOS)
+  // PATH 3: Universal Mobile Native Camera Photo Capture Fallback (Native BarcodeDetector + Center-Crop + Low-Memory Safe)
   const handlePhotoCapture = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     e.target.value = '';
@@ -474,11 +475,14 @@ export const CameraScannerModal: React.FC<CameraScannerModalProps> = ({
     img.onload = async () => {
       const workCanvas = document.createElement('canvas');
       try {
-        // Downscale high-res mobile photos (12MP-50MP) to max 1280px to prevent Android low-memory crashes
-        const MAX_DIM = 1280;
-        const scale = Math.min(1, MAX_DIM / Math.max(img.naturalWidth || img.width, img.naturalHeight || img.height));
-        const targetW = Math.max(1, Math.round((img.naturalWidth || img.width) * scale));
-        const targetH = Math.max(1, Math.round((img.naturalHeight || img.height) * scale));
+        const natW = img.naturalWidth || img.width;
+        const natH = img.naturalHeight || img.height;
+
+        // Downscale high-res mobile photos (12MP-50MP) to max 1600px to keep barcode bars sharp without low-memory crash
+        const MAX_DIM = 1600;
+        const scale = Math.min(1, MAX_DIM / Math.max(natW, natH));
+        const targetW = Math.max(1, Math.round(natW * scale));
+        const targetH = Math.max(1, Math.round(natH * scale));
 
         workCanvas.width = targetW;
         workCanvas.height = targetH;
@@ -487,6 +491,26 @@ export const CameraScannerModal: React.FC<CameraScannerModalProps> = ({
           throw new Error('Canvas 2D context unavailable');
         }
         ctx.drawImage(img, 0, 0, targetW, targetH);
+
+        // 0. Try hardware-accelerated native BarcodeDetector first (Android Chrome)
+        if ('BarcodeDetector' in window) {
+          try {
+            const NativeDetector = (window as any).BarcodeDetector;
+            const detector = new NativeDetector({
+              formats: ['ean_13', 'ean_8', 'code_128', 'code_39', 'upc_a', 'upc_e', 'itf', 'qr_code'],
+            });
+            const detected = await detector.detect(workCanvas);
+            if (detected && detected.length > 0 && detected[0].rawValue) {
+              handleSuccessfulBarcode(
+                String(detected[0].rawValue).trim(),
+                String(detected[0].format || 'EAN-13').toUpperCase()
+              );
+              return;
+            }
+          } catch {
+            // Fall through to ZXing
+          }
+        }
 
         const hints = new Map<DecodeHintType, any>();
         hints.set(DecodeHintType.POSSIBLE_FORMATS, [
@@ -503,33 +527,48 @@ export const CameraScannerModal: React.FC<CameraScannerModalProps> = ({
         const staticReader = new BrowserMultiFormatReader(hints);
         let result: any = null;
 
-        // 1. Try standard downscaled orientation
+        // 1. Try full downscaled frame
         try {
           result = staticReader.decode(workCanvas as any);
         } catch {
-          // 2. Try rotated 90° (portrait photo of barcode)
-          workCanvas.width = targetH;
-          workCanvas.height = targetW;
-          ctx.save();
-          ctx.translate(targetH / 2, targetW / 2);
-          ctx.rotate((90 * Math.PI) / 180);
-          ctx.drawImage(img, -targetW / 2, -targetH / 2, targetW, targetH);
-          ctx.restore();
+          // 2. Try high-detail center 65% crop (zooms into barcode bars)
+          const cropW = Math.round(natW * 0.65);
+          const cropH = Math.round(natH * 0.65);
+          const cropX = Math.round((natW - cropW) / 2);
+          const cropY = Math.round((natH - cropH) / 2);
+          const cropScale = Math.min(1, 1400 / Math.max(cropW, cropH));
+          const outW = Math.max(1, Math.round(cropW * cropScale));
+          const outH = Math.max(1, Math.round(cropH * cropScale));
+          workCanvas.width = outW;
+          workCanvas.height = outH;
+          ctx.drawImage(img, cropX, cropY, cropW, cropH, 0, 0, outW, outH);
           try {
             result = staticReader.decode(workCanvas as any);
           } catch {
-            // 3. Try mirrored horizontally (front camera)
-            workCanvas.width = targetW;
-            workCanvas.height = targetH;
+            // 3. Try rotated 90° (portrait photo of barcode)
+            workCanvas.width = targetH;
+            workCanvas.height = targetW;
             ctx.save();
-            ctx.translate(targetW, 0);
-            ctx.scale(-1, 1);
-            ctx.drawImage(img, 0, 0, targetW, targetH);
+            ctx.translate(targetH / 2, targetW / 2);
+            ctx.rotate((90 * Math.PI) / 180);
+            ctx.drawImage(img, -targetW / 2, -targetH / 2, targetW, targetH);
             ctx.restore();
             try {
               result = staticReader.decode(workCanvas as any);
             } catch {
-              // Not found
+              // 4. Try mirrored horizontally (front camera)
+              workCanvas.width = targetW;
+              workCanvas.height = targetH;
+              ctx.save();
+              ctx.translate(targetW, 0);
+              ctx.scale(-1, 1);
+              ctx.drawImage(img, 0, 0, targetW, targetH);
+              ctx.restore();
+              try {
+                result = staticReader.decode(workCanvas as any);
+              } catch {
+                // Not found
+              }
             }
           }
         }
@@ -549,7 +588,7 @@ export const CameraScannerModal: React.FC<CameraScannerModalProps> = ({
         cleanup();
       }
 
-      setErrorMessage('Could not detect a barcode. Please ensure only the barcode bars and number are clearly visible.');
+      setErrorMessage('Could not detect a barcode. Hold the camera closer to the bars or enter the barcode digits below.');
       setIsProcessingPhoto(false);
     };
 
@@ -560,6 +599,14 @@ export const CameraScannerModal: React.FC<CameraScannerModalProps> = ({
     };
 
     img.src = objectUrl;
+  };
+
+  const handleManualBarcodeSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    const code = manualBarcode.trim();
+    if (!code) return;
+    setManualBarcode('');
+    handleSuccessfulBarcode(code, 'MANUAL');
   };
 
   if (!isOpen) return null;
@@ -786,6 +833,24 @@ export const CameraScannerModal: React.FC<CameraScannerModalProps> = ({
             <span>{facingMode === 'user' ? 'Front (Mirror)' : 'Flip'}</span>
           </button>
         </div>
+
+        {/* Manual / Bluetooth / USB Barcode Entry Fallback */}
+        <form onSubmit={handleManualBarcodeSubmit} className="flex items-center gap-2 px-4 py-2.5 bg-[#09203E] border-t border-white/10">
+          <input
+            type="text"
+            value={manualBarcode}
+            onChange={(e) => setManualBarcode(e.target.value)}
+            placeholder="Or type / scan barcode number..."
+            className="flex-1 min-w-0 px-3 py-1.5 rounded-lg bg-white/10 border border-white/20 text-xs font-mono text-white placeholder:text-blue-200/60 focus:outline-none focus:border-emerald-400"
+          />
+          <button
+            type="submit"
+            disabled={!manualBarcode.trim()}
+            className="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 disabled:opacity-40 text-white text-xs font-bold cursor-pointer shrink-0 transition-colors"
+          >
+            Add
+          </button>
+        </form>
       </div>
     </div>
   );

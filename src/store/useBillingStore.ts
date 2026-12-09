@@ -369,10 +369,18 @@ export const useBillingStore = create<BillingState>((set, get) => ({
     const billDiscChanged =
       evalRes.billDiscountAmount !== state.billDiscountAmount ||
       evalRes.billDiscountPct !== state.billDiscountPct;
+    const sameStringArray = (a: string[], b: string[]) =>
+      a.length === b.length && a.every((val, idx) => val === b[idx]);
+    const samePromos =
+      evalRes.appliedPromotions.length === state.appliedPromotions.length &&
+      evalRes.appliedPromotions.every((p, idx) => {
+        const cur = state.appliedPromotions[idx];
+        return cur && p.promotionId === cur.promotionId && p.discountGiven === cur.discountGiven && p.freeQtyGiven === cur.freeQtyGiven;
+      });
     const bannersChanged =
-      JSON.stringify(evalRes.bannerMessages) !== JSON.stringify(state.promoBanners) ||
-      JSON.stringify(evalRes.nudgeMessages) !== JSON.stringify(state.promoNudges) ||
-      JSON.stringify(evalRes.appliedPromotions) !== JSON.stringify(state.appliedPromotions);
+      !sameStringArray(evalRes.bannerMessages, state.promoBanners) ||
+      !sameStringArray(evalRes.nudgeMessages, state.promoNudges) ||
+      !samePromos;
 
     if (!itemsChanged && !billDiscChanged && !bannersChanged) return;
 
