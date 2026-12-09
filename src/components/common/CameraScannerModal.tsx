@@ -39,6 +39,7 @@ export const CameraScannerModal: React.FC<CameraScannerModalProps> = ({
   isContinuousRef.current = isContinuous;
 
   const startCamera = async () => {
+    stopCamera();
     setErrorMessage(null);
     setHasCameraPermission(null);
 
@@ -52,18 +53,44 @@ export const CameraScannerModal: React.FC<CameraScannerModalProps> = ({
     }
 
     try {
-      // iOS WebKit Resilient Video Constraints
+      // Check if device labels are already available to pick the main rear lens in a SINGLE getUserMedia call
+      let preferredRearDeviceId: string | undefined;
+      if (facingMode === 'environment' && navigator.mediaDevices?.enumerateDevices) {
+        try {
+          const devices = await navigator.mediaDevices.enumerateDevices();
+          const videoInputs = devices.filter((d) => d.kind === 'videoinput' && d.label);
+          const mainRear = videoInputs.find((d) => {
+            const label = d.label.toLowerCase();
+            const isRear = label.includes('back') || label.includes('rear') || label.includes('environment');
+            const isSecondary = label.includes('ultra') || label.includes('wide') || label.includes('macro') || label.includes('tele') || label.includes('depth');
+            return isRear && !isSecondary;
+          });
+          if (mainRear?.deviceId) {
+            preferredRearDeviceId = mainRear.deviceId;
+          }
+        } catch {
+          // Ignore enumerateDevices errors
+        }
+      }
+
+      // Single resilient getUserMedia call (never open two streams at once on Android)
       let stream: MediaStream;
       try {
-        const constraints: MediaStreamConstraints = {
-          video: {
-            facingMode: { ideal: facingMode },
-            width: { ideal: 1920, min: 640 },
-            height: { ideal: 1080, min: 480 }
-          },
+        const videoConstraints: MediaTrackConstraints = preferredRearDeviceId
+          ? {
+              deviceId: { exact: preferredRearDeviceId },
+              width: { ideal: 1920, min: 640 },
+              height: { ideal: 1080, min: 480 }
+            }
+          : {
+              facingMode: { ideal: facingMode },
+              width: { ideal: 1920, min: 640 },
+              height: { ideal: 1080, min: 480 }
+            };
+        stream = await navigator.mediaDevices.getUserMedia({
+          video: videoConstraints,
           audio: false
-        };
-        stream = await navigator.mediaDevices.getUserMedia(constraints);
+        });
       } catch (e) {
         // Universal fallback (handles laptops/Macs without a rear 'environment' camera or older WebKit)
         try {
@@ -76,36 +103,6 @@ export const CameraScannerModal: React.FC<CameraScannerModalProps> = ({
             video: true,
             audio: false
           });
-        }
-      }
-
-      // If on rear camera with multiple back lenses (Android), prefer the main lens over ultra-wide/macro
-      if (facingMode === 'environment' && navigator.mediaDevices?.enumerateDevices) {
-        try {
-          const devices = await navigator.mediaDevices.enumerateDevices();
-          const videoInputs = devices.filter((d) => d.kind === 'videoinput');
-          const currentTrack = stream.getVideoTracks()[0];
-          const currentDeviceId = currentTrack?.getSettings?.().deviceId;
-          const mainRear = videoInputs.find((d) => {
-            const label = (d.label || '').toLowerCase();
-            const isRear = label.includes('back') || label.includes('rear') || label.includes('environment');
-            const isSecondary = label.includes('ultra') || label.includes('wide') || label.includes('macro') || label.includes('tele') || label.includes('depth');
-            return isRear && !isSecondary;
-          });
-          if (mainRear && mainRear.deviceId && mainRear.deviceId !== currentDeviceId) {
-            const betterStream = await navigator.mediaDevices.getUserMedia({
-              video: {
-                deviceId: { exact: mainRear.deviceId },
-                width: { ideal: 1920, min: 640 },
-                height: { ideal: 1080, min: 480 }
-              },
-              audio: false
-            });
-            stream.getTracks().forEach((t) => t.stop());
-            stream = betterStream;
-          }
-        } catch {
-          // Keep initial stream if enumerateDevices or switch fails
         }
       }
 
@@ -170,7 +167,8 @@ export const CameraScannerModal: React.FC<CameraScannerModalProps> = ({
             : 'Camera access was denied. Allow camera permissions in your browser settings, or tap "Take Photo with Camera" below.'
         );
       } else {
-        setErrorMessage('Could not start video stream. You can take a photo of the barcode instead.');
+        const detail = err?.name ? ` (${err.name})` : '';
+        setErrorMessage(`Could not start video stream${detail}. Tap "Take Photo with Camera" below or check if another app is using the camera.`);
       }
     }
   };
