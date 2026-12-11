@@ -32,6 +32,12 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
+      - name: Run Linter (oxlint)
+        run: npm run lint
+
+      - name: Run Integrity & Feature Test Suite
+        run: npm test
+
       - name: Compile WebRajya App (Vite + TypeScript)
         run: npm run build
 

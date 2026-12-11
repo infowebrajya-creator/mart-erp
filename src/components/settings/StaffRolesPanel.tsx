@@ -1,7 +1,8 @@
 import React, { useEffect, useState } from 'react';
-import { UserPlus, Edit3, Trash2, Shield, CheckCircle2, XCircle, RefreshCw } from 'lucide-react';
+import { UserPlus, Edit3, Trash2, Shield, CheckCircle2, XCircle, RefreshCw, Calendar } from 'lucide-react';
 import { Modal } from '../common/Modal';
 import { useStaffStore, ROLE_PERMISSION_PRESETS } from '../../store/useStaffStore';
+import { EmployeeCalendarModal } from './EmployeeCalendarModal';
 import type { RolePermissions, StaffUser, UserRole } from '../../types';
 
 interface StaffRolesPanelProps {
@@ -38,6 +39,7 @@ export const StaffRolesPanel: React.FC<StaffRolesPanelProps> = ({ onToast }) => 
   const { staff, isLoading, error, loadStaff, addStaff, updateStaff, deleteStaff } = useStaffStore();
 
   const [isModalOpen, setIsModalOpen] = useState(false);
+  const [isCalendarOpen, setIsCalendarOpen] = useState(false);
   const [editingUser, setEditingUser] = useState<StaffUser | null>(null);
   const [name, setName] = useState('');
   const [pin, setPin] = useState('');
@@ -152,6 +154,14 @@ export const StaffRolesPanel: React.FC<StaffRolesPanelProps> = ({ onToast }) => 
           </p>
         </div>
         <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setIsCalendarOpen(true)}
+            className="px-3 py-2 rounded-lg text-xs font-extrabold bg-emerald-600 hover:bg-emerald-700 text-white flex items-center gap-1.5 shadow-xs cursor-pointer"
+          >
+            <Calendar className="w-3.5 h-3.5" />
+            Employee Calendar
+          </button>
           <button
             type="button"
             onClick={() => void loadStaff()}
@@ -367,6 +377,12 @@ export const StaffRolesPanel: React.FC<StaffRolesPanelProps> = ({ onToast }) => 
           </div>
         </form>
       </Modal>
+
+      <EmployeeCalendarModal
+        isOpen={isCalendarOpen}
+        onClose={() => setIsCalendarOpen(false)}
+        onToast={onToast}
+      />
     </div>
   );
 };

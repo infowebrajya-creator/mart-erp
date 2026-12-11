@@ -10,6 +10,7 @@ import { useBillingStore } from '../../store/useBillingStore';
 import { useAuthStore } from '../../store/useAuthStore';
 import { Modal } from '../common/Modal';
 import { Badge } from '../common/Badge';
+import { PinUnlockModal } from '../common/PinUnlockModal';
 import { Invoice, PaymentMode, InvoiceType, InvoiceStatus } from '../../types';
 import { formatCurrency, formatDate } from '../../utils/formatters';
 import { triggerA5Print } from '../../lib/print';
@@ -58,6 +59,7 @@ export const SalesSection: React.FC<SalesSectionProps> = ({ onToast, onNavigateT
   const [isExportModalOpen, setIsExportModalOpen] = useState(false);
   const [isShareReportsModalOpen, setIsShareReportsModalOpen] = useState(false);
   const [isCreditNoteModalOpen, setIsCreditNoteModalOpen] = useState(false);
+  const [pendingReversalInvoice, setPendingReversalInvoice] = useState<Invoice | null>(null);
   const [creditNoteTargetInvoice, setCreditNoteTargetInvoice] = useState<Invoice | null>(null);
   const [isPreviewModalOpen, setIsPreviewModalOpen] = useState(false);
   const [previewInvoice, setPreviewInvoice] = useState<Invoice | null>(null);
@@ -267,6 +269,19 @@ export const SalesSection: React.FC<SalesSectionProps> = ({ onToast, onNavigateT
   };
 
   const handleOpenReversal = (inv: Invoice) => {
+    const canCancel = currentUser?.role === 'admin' || Boolean(currentUser?.permissions?.canCancelInvoice);
+    const hasAdminPin = Boolean(billingSettings?.adminPinHash);
+
+    if (!canCancel && !hasAdminPin) {
+      onToast('error', 'Permission Denied', 'Only Admin or authorized staff can cancel/reverse invoices.');
+      return;
+    }
+
+    if (currentUser?.role !== 'admin' && hasAdminPin) {
+      setPendingReversalInvoice(inv);
+      return;
+    }
+
     setSelectedInvoice(inv);
     setReversalReason('');
     setIsReversalModalOpen(true);
@@ -1218,6 +1233,24 @@ export const SalesSection: React.FC<SalesSectionProps> = ({ onToast, onNavigateT
         invoice={previewInvoice}
         shopProfile={shopProfile}
         printSettings={printSettings}
+      />
+
+      {/* Manager / Admin PIN Override for Invoice Reversal */}
+      <PinUnlockModal
+        isOpen={pendingReversalInvoice !== null}
+        title="Admin PIN Override Required"
+        subtitle="Enter Admin PIN to authorize invoice cancellation & stock reversal"
+        expectedPinHash={billingSettings?.adminPinHash || ''}
+        onClose={() => setPendingReversalInvoice(null)}
+        onSuccess={() => {
+          const target = pendingReversalInvoice;
+          setPendingReversalInvoice(null);
+          if (target) {
+            setSelectedInvoice(target);
+            setReversalReason('');
+            setIsReversalModalOpen(true);
+          }
+        }}
       />
     </div>
   );

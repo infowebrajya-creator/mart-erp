@@ -126,9 +126,10 @@ export const Thermal80mmInvoice: React.FC<Thermal80mmInvoiceProps> = ({
       <table style={{ width: '100%', borderCollapse: 'collapse', margin: '2px 0' }}>
         <thead>
           <tr style={{ borderBottom: '1px dashed #000', fontSize: '10px', fontWeight: 800 }}>
-            <th style={{ width: '50%', textAlign: 'left', paddingBottom: '2px' }}>Item</th>
-            <th style={{ width: '14%', textAlign: 'right', paddingBottom: '2px' }}>Qty</th>
-            <th style={{ width: '16%', textAlign: 'right', paddingBottom: '2px' }}>Rate</th>
+            <th style={{ width: '40%', textAlign: 'left', paddingBottom: '2px' }}>Item</th>
+            <th style={{ width: '10%', textAlign: 'right', paddingBottom: '2px' }}>Qty</th>
+            <th style={{ width: '15%', textAlign: 'right', paddingBottom: '2px' }}>MRP</th>
+            <th style={{ width: '15%', textAlign: 'right', paddingBottom: '2px' }}>Rate</th>
             <th style={{ width: '20%', textAlign: 'right', paddingBottom: '2px' }}>Amt</th>
           </tr>
         </thead>
@@ -155,10 +156,13 @@ export const Thermal80mmInvoice: React.FC<Thermal80mmInvoiceProps> = ({
                     </div>
                   )}
                 </td>
-                <td style={{ padding: '3px 2px', textAlign: 'right', verticalAlign: 'top', fontFamily: 'monospace', fontSize: '11px' }}>
+                <td style={{ padding: '3px 2px', textAlign: 'right', verticalAlign: 'top', fontFamily: 'monospace', fontSize: '10.5px' }}>
                   {item.qty}
                 </td>
-                <td style={{ padding: '3px 2px', textAlign: 'right', verticalAlign: 'top', fontFamily: 'monospace', fontSize: '11px' }}>
+                <td style={{ padding: '3px 2px', textAlign: 'right', verticalAlign: 'top', fontFamily: 'monospace', fontSize: '10.5px', color: '#475569' }}>
+                  {(item.mrp || item.unitRate || 0).toFixed(2)}
+                </td>
+                <td style={{ padding: '3px 2px', textAlign: 'right', verticalAlign: 'top', fontFamily: 'monospace', fontSize: '10.5px' }}>
                   {item.unitRate.toFixed(2)}
                 </td>
                 <td style={{ padding: '3px 0', textAlign: 'right', verticalAlign: 'top', fontFamily: 'monospace', fontWeight: 800, fontSize: '11px' }}>
@@ -224,6 +228,19 @@ export const Thermal80mmInvoice: React.FC<Thermal80mmInvoiceProps> = ({
           <span>NET PAYABLE:</span>
           <span style={{ fontFamily: 'monospace' }}>₹{invoice.netPayable.toFixed(2)}</span>
         </div>
+
+        {/* Total MRP Savings */}
+        {(() => {
+          const totalMrp = items.reduce((sum, it) => sum + (it.mrp || it.unitRate || 0) * (it.qty || 0), 0);
+          const mrpSavings = Math.max(0, Number((totalMrp - invoice.netPayable).toFixed(2)));
+          if (mrpSavings <= 0.01) return null;
+          return (
+            <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '10.5px', fontWeight: 900, padding: '2px 4px', border: '1px dashed #15803d', color: '#15803d', margin: '2px 0 4px 0' }}>
+              <span>YOU SAVED ON MRP:</span>
+              <span style={{ fontFamily: 'monospace' }}>₹{mrpSavings.toFixed(2)}</span>
+            </div>
+          );
+        })()}
 
         {/* Paid, Wallet, Change & Balance */}
         {(invoice.walletUsed || 0) > 0 && (

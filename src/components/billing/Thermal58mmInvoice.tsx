@@ -94,8 +94,8 @@ export const Thermal58mmInvoice: React.FC<Thermal58mmInvoiceProps> = ({
             <div style={{ fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
               {item.productName}
             </div>
-            <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '8.5px', color: '#333' }}>
-              <span>{item.qty} {item.unit || 'Pcs'} x ₹{item.unitRate.toFixed(2)}</span>
+            <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '8px', color: '#333' }}>
+              <span>{item.qty} {item.unit || 'Pcs'} | MRP ₹{(item.mrp || item.unitRate || 0).toFixed(2)} | ₹{item.unitRate.toFixed(2)}</span>
               <span style={{ fontWeight: 'bold', color: '#000' }}>₹{item.totalAmount.toFixed(2)}</span>
             </div>
           </div>
@@ -126,6 +126,17 @@ export const Thermal58mmInvoice: React.FC<Thermal58mmInvoiceProps> = ({
           <span>NET PAYABLE:</span>
           <span>₹{invoice.netPayable.toFixed(2)}</span>
         </div>
+        {(() => {
+          const totalMrp = items.reduce((sum, it) => sum + (it.mrp || it.unitRate || 0) * (it.qty || 0), 0);
+          const mrpSavings = Math.max(0, Number((totalMrp - invoice.netPayable).toFixed(2)));
+          if (mrpSavings <= 0.01) return null;
+          return (
+            <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '9px', fontWeight: 900, border: '1px dashed #15803d', color: '#15803d', padding: '1px 3px', marginTop: '2px' }}>
+              <span>YOU SAVED ON MRP:</span>
+              <span>₹{mrpSavings.toFixed(2)}</span>
+            </div>
+          );
+        })()}
       </div>
 
       {(invoice.walletUsed || 0) > 0 && (

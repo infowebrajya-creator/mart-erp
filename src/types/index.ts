@@ -438,13 +438,46 @@ export interface PurchaseInvoice {
   synced?: boolean;
 }
 
+export type ExpenseCategory =
+  | 'Tea & Refreshments'
+  | 'Transport & Loading'
+  | 'Packing Material'
+  | 'Cleaning & Maintenance'
+  | 'Courier & Post'
+  | 'Electricity & Utilities'
+  | 'Staff Welfare'
+  | 'Bank Deposit'
+  | 'Other';
+
 export interface PettyExpense {
   id: string;
-  category: 'Tea & Refreshments' | 'Transport & Loading' | 'Packing Material' | 'Cleaning & Maintenance' | 'Courier & Post' | 'Bank Deposit' | 'Other';
+  category: ExpenseCategory;
   amount: number;
   description: string;
+  paymentMode?: 'cash' | 'upi';
+  date?: string;
+  sessionId?: string;
+  staffId?: string;
+  staffName?: string;
   time: string;
   createdAt: string;
+  synced?: boolean;
+}
+
+export type AttendanceStatus = 'present' | 'absent' | 'half_day' | 'leave' | 'week_off';
+
+export interface StaffAttendance {
+  id: string;
+  staffId: string;
+  staffName: string;
+  date: string; // YYYY-MM-DD
+  status: AttendanceStatus;
+  shiftStart?: string;
+  shiftEnd?: string;
+  notes?: string;
+  markedBy?: string;
+  updatedAt: string;
+  synced?: boolean;
 }
 
 export interface DenominationCount {

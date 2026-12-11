@@ -338,8 +338,87 @@ export async function flushOfflineBuffer() {
       }
     }
 
-    const remainingUnsynced = await db.invoices.filter((i) => !i.synced).count().catch(() => 0);
-    useRealtimeStore.getState().setPendingOfflineCount(remainingUnsynced);
+    // 3. Flush unsynced shop expenses
+    const unsyncedExpenses = await db.shopExpenses.filter((e) => e.synced === false).toArray().catch(() => []);
+    for (const exp of unsyncedExpenses) {
+      try {
+        const { error: expErr } = await client.from('shop_expenses').upsert({
+          id: exp.id,
+          session_id: exp.sessionId || null,
+          staff_id: exp.staffId || null,
+          staff_name: exp.staffName || null,
+          category: exp.category,
+          description: exp.description,
+          amount: exp.amount,
+          payment_mode: exp.paymentMode || 'cash',
+          expense_date: exp.date || exp.createdAt.slice(0, 10),
+          time: exp.time,
+          created_at: exp.createdAt
+        }, { onConflict: 'id' });
+        if (!expErr) {
+          await db.shopExpenses.update(exp.id, { synced: true });
+        }
+      } catch (expFlushErr) {
+        console.warn('[flushOfflineBuffer] Expense flush notice:', expFlushErr);
+      }
+    }
+
+    // 4. Flush unsynced staff attendance
+    const unsyncedAttendance = await db.staffAttendance.filter((a) => a.synced === false).toArray().catch(() => []);
+    for (const att of unsyncedAttendance) {
+      try {
+        const { error: attErr } = await client.from('staff_attendance').upsert({
+          id: att.id,
+          staff_id: att.staffId,
+          staff_name: att.staffName,
+          attendance_date: att.date,
+          status: att.status,
+          shift_start: att.shiftStart || null,
+          shift_end: att.shiftEnd || null,
+          notes: att.notes || '',
+          marked_by: att.markedBy || null,
+          updated_at: att.updatedAt
+        }, { onConflict: 'staff_id,attendance_date' });
+        if (!attErr) {
+          await db.staffAttendance.update(att.id, { synced: true });
+        }
+      } catch (attFlushErr) {
+        console.warn('[flushOfflineBuffer] Attendance flush notice:', attFlushErr);
+      }
+    }
+
+    // 5. Flush unsynced product batches
+    const unsyncedBatches = await db.productBatches.filter((b) => b.synced === false).toArray().catch(() => []);
+    for (const batch of unsyncedBatches) {
+      try {
+        const { error: batchErr } = await client.from('product_batches').upsert({
+          id: batch.id,
+          product_id: batch.productId,
+          batch_no: batch.batchNo || 'DEFAULT',
+          mrp: Number(batch.mrp ?? 0),
+          purchase_price: Number(batch.purchasePrice ?? 0),
+          sale_price: Number(batch.salePrice ?? 0),
+          wholesale_price: batch.wholesalePrice != null ? Number(batch.wholesalePrice) : null,
+          stock_qty: Number(batch.stockQty ?? 0),
+          expiry_date: batch.expiryDate || null,
+          is_active: batch.isActive !== false,
+          updated_at: batch.updatedAt
+        }, { onConflict: 'id' });
+        if (!batchErr) {
+          await db.productBatches.update(batch.id, { synced: true });
+        }
+      } catch (batchFlushErr) {
+        console.warn('[flushOfflineBuffer] Batch flush notice:', batchFlushErr);
+      }
+    }
+
+    const [remInv, remProd, remExp, remAtt] = await Promise.all([
+      db.invoices.filter((i) => !i.synced).count().catch(() => 0),
+      db.products.filter((p) => p.synced === false).count().catch(() => 0),
+      db.shopExpenses.filter((e) => e.synced === false).count().catch(() => 0),
+      db.staffAttendance.filter((a) => a.synced === false).count().catch(() => 0),
+    ]);
+    useRealtimeStore.getState().setPendingOfflineCount(remInv + remProd + remExp + remAtt);
   } finally {
     isFlushingBuffer = false;
   }
@@ -618,16 +697,23 @@ export function initializeRealtimeLiveSync() {
 
     activeChannel = channel;
 
-    // Low-frequency 5-minute latency check (only when tab is visible) to minimize REST API gateway usage
+    // Low-frequency 5-minute latency check + 60s outbox retry when unsynced records exist
     if (heartbeatInterval) clearInterval(heartbeatInterval);
+    let tickCount = 0;
     heartbeatInterval = setInterval(() => {
+      tickCount += 1;
+      const online = typeof navigator === 'undefined' || navigator.onLine;
+      if (online && useRealtimeStore.getState().pendingOfflineCount > 0) {
+        flushOfflineBuffer().catch(() => {});
+      }
       if (
+        tickCount % 5 === 0 &&
         useRealtimeStore.getState().status === 'connected' &&
         (typeof document === 'undefined' || document.visibilityState === 'visible')
       ) {
         measureRealtimeLatency().catch(() => {});
       }
-    }, 300_000);
+    }, 60_000);
 
     // Register browser online/offline listeners once
     if (!hasRegisteredNetworkListeners && typeof window !== 'undefined') {

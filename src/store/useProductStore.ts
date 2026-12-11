@@ -21,6 +21,7 @@ interface ProductState {
   setSelectedCategory: (category: string) => void;
   setStatusFilter: (status: 'all' | 'active' | 'inactive') => void;
   addCustomCategory: (name: string) => string;
+  renameCategory: (oldName: string, newName: string) => Promise<boolean>;
   deleteCategory: (name: string) => Promise<void>;
   loadProducts: (force?: boolean) => Promise<void>;
   addProduct: (product: Omit<Product, 'id' | 'createdAt' | 'updatedAt'>) => Promise<Product>;
@@ -175,6 +176,82 @@ export const useProductStore = create<ProductState>((set, get) => ({
     } catch {}
     set({ customCategories: next });
     return clean;
+  },
+  renameCategory: async (oldName, newName) => {
+    const cleanOld = oldName.trim();
+    const cleanNew = newName.trim();
+    if (
+      !cleanOld ||
+      !cleanNew ||
+      cleanOld === 'All Categories' ||
+      cleanOld === 'Uncategorized' ||
+      cleanNew === 'All Categories' ||
+      cleanOld.toLowerCase() === cleanNew.toLowerCase()
+    ) {
+      return false;
+    }
+
+    const currentCustom = get().customCategories;
+    const currentHidden = get().hiddenCategories;
+
+    // Remove newName from hidden if previously hidden
+    let nextHidden = currentHidden.filter((h) => h.toLowerCase() !== cleanNew.toLowerCase());
+    // If oldName is a built-in default category, hide it so it doesn't reappear alongside newName
+    if (MART_CATEGORIES.some((m) => m.toLowerCase() === cleanOld.toLowerCase())) {
+      if (!nextHidden.some((h) => h.toLowerCase() === cleanOld.toLowerCase())) {
+        nextHidden = [...nextHidden, cleanOld];
+      }
+    }
+
+    // Replace oldName in customCategories (or append newName if not present)
+    const hadOldCustom = currentCustom.some((c) => c.toLowerCase() === cleanOld.toLowerCase());
+    let nextCustom = hadOldCustom
+      ? currentCustom.map((c) => (c.toLowerCase() === cleanOld.toLowerCase() ? cleanNew : c))
+      : [...currentCustom, cleanNew];
+    // Deduplicate case-insensitively
+    const seen = new Set<string>();
+    nextCustom = nextCustom.filter((c) => {
+      const k = c.toLowerCase();
+      if (seen.has(k)) return false;
+      seen.add(k);
+      return true;
+    });
+
+    try {
+      localStorage.setItem(CUSTOM_CATEGORIES_KEY, JSON.stringify(nextCustom));
+      localStorage.setItem(HIDDEN_CATEGORIES_KEY, JSON.stringify(nextHidden));
+    } catch {}
+
+    const nextSelected =
+      get().selectedCategory.toLowerCase() === cleanOld.toLowerCase()
+        ? cleanNew
+        : get().selectedCategory;
+
+    set({
+      customCategories: nextCustom,
+      hiddenCategories: nextHidden,
+      selectedCategory: nextSelected,
+    });
+
+    // Update all products using the old category name
+    const affected = get().products.filter(
+      (p) => (p.category || '').toLowerCase() === cleanOld.toLowerCase()
+    );
+    for (const p of affected) {
+      await get().updateProduct(p.id, { category: cleanNew });
+    }
+
+    // Also update categories table in Supabase if present
+    const client = getSupabaseClient();
+    if (client) {
+      await client
+        .from('categories')
+        .update({ name: cleanNew })
+        .ilike('name', cleanOld)
+        .then(() => {}, () => {});
+    }
+
+    return true;
   },
   deleteCategory: async (name) => {
     const clean = name.trim();

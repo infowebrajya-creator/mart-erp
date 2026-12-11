@@ -468,6 +468,46 @@ export function exportCaMasterExcelWorkbook(data: CaReportData) {
     XLSX.utils.book_append_sheet(wb, wsInv, 'Stock & Valuation');
   }
 
+  // ============================================================================
+  // SHEET 8: SHOP EXPENSES / PETTY CASH
+  // ============================================================================
+  const shopExpenses = data.shopExpenses || [];
+  if (shopExpenses.length > 0) {
+    const expAoa: any[][] = [
+      [`${shopProfile.shopName} - SHOP EXPENSES REGISTER`],
+      [`Period: ${period.startDate} to ${period.endDate}`],
+      [],
+      ['S.No', 'Date', 'Time', 'Category', 'Description', 'Mode', 'Staff', 'Amount (₹)']
+    ];
+
+    let totalExp = 0;
+    shopExpenses.forEach((exp, idx) => {
+      const amt = Number(exp.amount || 0);
+      totalExp += amt;
+      expAoa.push([
+        idx + 1,
+        exp.date || (exp.createdAt ? exp.createdAt.slice(0, 10) : ''),
+        exp.time || '',
+        exp.category,
+        exp.description || '',
+        (exp.paymentMode || 'cash').toUpperCase(),
+        exp.staffName || '',
+        Number(amt.toFixed(2))
+      ]);
+    });
+
+    expAoa.push([
+      'TOTAL', `${shopExpenses.length} Entries`, '', '', '', '', '',
+      Number(totalExp.toFixed(2))
+    ]);
+
+    const wsExp = XLSX.utils.aoa_to_sheet(expAoa);
+    wsExp['!cols'] = [
+      { wch: 6 }, { wch: 12 }, { wch: 10 }, { wch: 24 }, { wch: 30 }, { wch: 10 }, { wch: 18 }, { wch: 14 }
+    ];
+    XLSX.utils.book_append_sheet(wb, wsExp, 'Shop Expenses');
+  }
+
   // Generate Excel binary and trigger download
   const wbOut = XLSX.write(wb, { bookType: 'xlsx', type: 'array' });
   const blob = new Blob([wbOut], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });

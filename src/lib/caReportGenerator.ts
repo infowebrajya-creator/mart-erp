@@ -3,7 +3,7 @@ import {
   ReportPeriodType, ReportPeriod, ReportCategoryId, ReportCategoryConfig, 
   CaReportData, TaxRateBucket, Gstr1Table13Item 
 } from '../types/caReport';
-import { GstRate, Invoice, PurchaseInvoice, Customer, Supplier, Product, ShopProfile } from '../types';
+import { GstRate, Invoice, PurchaseInvoice, Customer, Supplier, Product, ShopProfile, PettyExpense } from '../types';
 
 // Supported report categories configuration
 export const REPORT_CATEGORIES_CONFIG: ReportCategoryConfig[] = [
@@ -219,6 +219,19 @@ export async function generateCaReportDataset(
     console.error('Error fetching products from Dexie:', err);
   }
 
+  // 6. Retrieve Shop Expenses
+  let allExpenses: PettyExpense[] = [];
+  try {
+    allExpenses = await db.shopExpenses.toArray();
+  } catch {
+    allExpenses = [];
+  }
+  const periodExpenses = allExpenses.filter((e) => {
+    const expDate = normalizeDateStr(e.date || e.createdAt);
+    return expDate >= startDate && expDate <= endDate;
+  });
+  const totalShopExpenses = Math.round(periodExpenses.reduce((sum, e) => sum + Number(e.amount || 0), 0) * 100) / 100;
+
   // Filter Sales Invoices by selected date range [startDate, endDate]
   const periodInvoices = allInvoices.filter(inv => {
     const invDate = normalizeDateStr(inv.date);
@@ -421,7 +434,8 @@ export async function generateCaReportDataset(
     totalProductCount: allProducts.length,
     totalStockQuantity,
     inventoryValuationAtCost: Math.round(inventoryValuationAtCost * 100) / 100,
-    inventoryValuationAtRetail: Math.round(inventoryValuationAtRetail * 100) / 100
+    inventoryValuationAtRetail: Math.round(inventoryValuationAtRetail * 100) / 100,
+    totalShopExpenses
   };
 
   // Net tax position (calculated summary only)
@@ -475,6 +489,7 @@ export async function generateCaReportDataset(
     customers: allCustomers,
     suppliers: allSuppliers,
     inventory: allProducts,
+    shopExpenses: periodExpenses,
     validationNotes,
     docSummaryTable13
   };

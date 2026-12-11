@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { RotateCcw, LogOut, CheckCircle2, Clock, User, Monitor, Wallet, CreditCard, Banknote, X } from 'lucide-react';
+import { RotateCcw, LogOut, CheckCircle2, Clock, User, Monitor, Wallet, CreditCard, Banknote, X, Receipt, Plus, Trash2 } from 'lucide-react';
 import {
   useCashSessionStore,
   EMPTY_DENOMS,
@@ -8,7 +8,11 @@ import {
 } from '../../store/useCashSessionStore';
 import { useSalesStore } from '../../store/useSalesStore';
 import { useAuthStore } from '../../store/useAuthStore';
+import { useExpenseStore, SHOP_EXPENSE_CATEGORIES } from '../../store/useExpenseStore';
+import { flushOfflineBuffer, useRealtimeStore } from '../../lib/realtimeSync';
+import { exportFullLocalBackupJson } from '../../lib/exportProcessor';
 import { formatCurrency } from '../../utils/formatters';
+import type { ExpenseCategory } from '../../types';
 
 const DENOM_ROWS: { key: keyof Omit<CashDenomCounts, 'other'>; label: string; value: number }[] = [
   { key: 'd500', label: '₹ 500', value: 500 },
@@ -44,6 +48,8 @@ function formatDateTime(iso: string): string {
 export const CashSessionFlowModal: React.FC = () => {
   const { isAuthenticated, user, logout } = useAuthStore();
   const { invoices } = useSalesStore();
+  const { expenses: allExpenses, loadExpenses, addExpense, removeExpense } = useExpenseStore();
+  const pendingOfflineCount = useRealtimeStore((s) => s.pendingOfflineCount);
   const {
     activeSession,
     sessionConfirmedForLogin,
@@ -77,6 +83,17 @@ export const CashSessionFlowModal: React.FC = () => {
   const [openDenoms, setOpenDenoms] = useState<CashDenomCounts>({ ...EMPTY_DENOMS });
   const [closeDenoms, setCloseDenoms] = useState<CashDenomCounts>({ ...EMPTY_DENOMS });
   const [nonCashSalesInput, setNonCashSalesInput] = useState<number>(0);
+  const [expCategory, setExpCategory] = useState<ExpenseCategory>('Tea & Refreshments');
+  const [expAmount, setExpAmount] = useState<string>('');
+  const [expDesc, setExpDesc] = useState<string>('');
+  const [expMode, setExpMode] = useState<'cash' | 'upi'>('cash');
+  const [autoBackupOnLogout, setAutoBackupOnLogout] = useState<boolean>(true);
+
+  useEffect(() => {
+    if (isClosingModalOpen) {
+      void loadExpenses();
+    }
+  }, [isClosingModalOpen, loadExpenses]);
 
   const username = user?.name || user?.email || 'Biller';
 
@@ -146,10 +163,38 @@ export const CashSessionFlowModal: React.FC = () => {
         byMode.CARD.bills += 1;
         byMode.CARD.txns += 1;
       } else if (inv.paymentMode === 'credit') {
-        byMode.CREDIT.sales += amt;
-        byMode.CREDIT.bills += 1;
-        byMode.CREDIT.txns += 1;
-        creditSales += amt;
+        const creditDue = Math.min(amt, Math.max(0, Number(inv.balanceAmount ?? amt)));
+        const paidNow = Math.max(0, Number((amt - creditDue).toFixed(2)));
+
+        if (paidNow > 0) {
+          const uAmt = Number(inv.upiAmount || 0);
+          const cAmt = Number(inv.cashAmount || 0);
+          if (uAmt > 0 || cAmt > 0) {
+            if (cAmt > 0) {
+              byMode.CASH.sales += cAmt;
+              byMode.CASH.bills += 1;
+              byMode.CASH.txns += 1;
+              cashSales += cAmt;
+            }
+            if (uAmt > 0) {
+              byMode.UPI.sales += uAmt;
+              byMode.UPI.bills += 1;
+              byMode.UPI.txns += 1;
+            }
+          } else {
+            byMode.CASH.sales += paidNow;
+            byMode.CASH.bills += 1;
+            byMode.CASH.txns += 1;
+            cashSales += paidNow;
+          }
+        }
+
+        if (creditDue > 0) {
+          byMode.CREDIT.sales += creditDue;
+          byMode.CREDIT.bills += 1;
+          byMode.CREDIT.txns += 1;
+          creditSales += creditDue;
+        }
       } else {
         byMode.CASH.sales += amt;
         byMode.CASH.bills += 1;
@@ -160,7 +205,16 @@ export const CashSessionFlowModal: React.FC = () => {
 
     const activeModes = Object.entries(byMode).filter(([, v]) => v.txns > 0);
     const startingCash = activeSession?.openingCash || 0;
-    const expectedClosing = startingCash + cashSales;
+    const sessionExpenses = allExpenses.filter((e) => {
+      if (activeSession?.id && e.sessionId === activeSession.id) return true;
+      const eMs = e.createdAt ? new Date(e.createdAt).getTime() : 0;
+      return startMs ? eMs >= startMs : false;
+    });
+    const cashExpenses = sessionExpenses
+      .filter((e) => e.paymentMode !== 'upi')
+      .reduce((sum, e) => sum + Number(e.amount || 0), 0);
+    const totalExpenses = sessionExpenses.reduce((sum, e) => sum + Number(e.amount || 0), 0);
+    const expectedClosing = startingCash + cashSales - cashExpenses;
 
     return {
       totalSales,
@@ -169,10 +223,13 @@ export const CashSessionFlowModal: React.FC = () => {
       paidViaWallet,
       walletAddedTotal,
       startingCash,
+      cashExpenses,
+      totalExpenses,
+      sessionExpenses,
       expectedClosing,
       activeModes,
     };
-  }, [invoices, activeSession]);
+  }, [invoices, activeSession, allExpenses]);
 
   if (!isAuthenticated) return null;
 
@@ -285,6 +342,12 @@ export const CashSessionFlowModal: React.FC = () => {
                     <span className="text-[#15294D]">Total Sales</span>
                     <span className="font-mono font-black text-[#15803D]">{formatCurrency(sessionStats.totalSales)}</span>
                   </div>
+                  {sessionStats.cashExpenses > 0 && (
+                    <div className="flex items-center justify-between">
+                      <span className="text-[#DC2626]">Shop Expenses (Cash)</span>
+                      <span className="font-mono font-black text-[#DC2626]">-{formatCurrency(sessionStats.cashExpenses)}</span>
+                    </div>
+                  )}
                   <div className="flex items-center justify-between">
                     <span className="text-[#10213F] font-black">Total Closing Amount</span>
                     <span className="font-mono font-black text-sm text-[#10213F]">
@@ -293,6 +356,33 @@ export const CashSessionFlowModal: React.FC = () => {
                   </div>
                 </div>
               </div>
+
+              {/* Pending Cloud Sync Warning */}
+              {pendingOfflineCount > 0 && (
+                <div className="px-3 py-2 rounded-lg bg-amber-50 border border-amber-300 text-[11px] text-amber-900 flex items-center justify-between gap-2">
+                  <span>
+                    <strong>{pendingOfflineCount}</strong> offline record(s) pending cloud sync. Will sync on logout.
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => void flushOfflineBuffer()}
+                    className="px-2 py-0.5 rounded bg-amber-600 hover:bg-amber-700 text-white font-extrabold cursor-pointer shrink-0"
+                  >
+                    Sync Now
+                  </button>
+                </div>
+              )}
+
+              {/* Auto Shift Backup Toggle */}
+              <label className="flex items-center gap-2 px-2 py-1 text-[11px] font-bold text-[#475569] cursor-pointer select-none">
+                <input
+                  type="checkbox"
+                  checked={autoBackupOnLogout}
+                  onChange={(e) => setAutoBackupOnLogout(e.target.checked)}
+                  className="w-3.5 h-3.5 rounded border-slate-300 text-[#1D4ED8]"
+                />
+                <span>Auto-download shift backup JSON on logout</span>
+              </label>
 
               {/* Reset & Submit and Logout */}
               <div className="grid grid-cols-2 gap-2.5 pt-1">
@@ -308,7 +398,11 @@ export const CashSessionFlowModal: React.FC = () => {
                 </button>
                 <button
                   type="button"
-                  onClick={() => {
+                  onClick={async () => {
+                    await flushOfflineBuffer().catch(() => {});
+                    if (autoBackupOnLogout) {
+                      await exportFullLocalBackupJson().catch(() => {});
+                    }
                     submitAndCloseSession(
                       { ...closeDenoms, nonCashSales: nonCashSalesInput },
                       sessionStats.totalSales
@@ -425,6 +519,95 @@ export const CashSessionFlowModal: React.FC = () => {
                     • Paid via Wallet: ₹{sessionStats.paidViaWallet.toFixed(0)}
                   </div>
                 </div>
+              </div>
+
+              {/* Shop Expenses (Note Down Petty Cash / Outflows) */}
+              <div className="bg-white border border-[#DFE6F1] rounded-xl p-3.5 space-y-2.5">
+                <div className="flex items-center justify-between">
+                  <h3 className="text-xs font-black text-[#10213F] flex items-center gap-1.5">
+                    <Receipt className="w-3.5 h-3.5 text-[#D97706]" /> Shop Expenses ({sessionStats.sessionExpenses.length})
+                  </h3>
+                  <span className="text-xs font-mono font-black text-[#DC2626]">
+                    Total: ₹{sessionStats.totalExpenses.toFixed(0)}
+                  </span>
+                </div>
+                <form
+                  onSubmit={async (e) => {
+                    e.preventDefault();
+                    const amt = parseFloat(expAmount);
+                    if (!amt || amt <= 0) return;
+                    await addExpense({
+                      category: expCategory,
+                      amount: amt,
+                      description: expDesc,
+                      paymentMode: expMode,
+                      sessionId: activeSession?.id,
+                      staffId: user?.id,
+                      staffName: username,
+                    });
+                    setExpAmount('');
+                    setExpDesc('');
+                  }}
+                  className="grid grid-cols-12 gap-1.5"
+                >
+                  <select
+                    value={expCategory}
+                    onChange={(e) => setExpCategory(e.target.value as ExpenseCategory)}
+                    className="col-span-4 h-8 px-2 text-[11px] bg-[#F8FAFC] border border-[#CBD5E1] rounded-lg font-bold text-[#10213F]"
+                  >
+                    {SHOP_EXPENSE_CATEGORIES.map((c) => (
+                      <option key={c} value={c}>{c}</option>
+                    ))}
+                  </select>
+                  <input
+                    type="text"
+                    value={expDesc}
+                    onChange={(e) => setExpDesc(e.target.value)}
+                    placeholder="Note (e.g. Milk/Tea)"
+                    className="col-span-4 h-8 px-2 text-[11px] bg-[#F8FAFC] border border-[#CBD5E1] rounded-lg font-bold text-[#10213F]"
+                  />
+                  <input
+                    type="number"
+                    min="1"
+                    step="0.01"
+                    value={expAmount}
+                    onChange={(e) => setExpAmount(e.target.value)}
+                    placeholder="₹ Amt"
+                    className="col-span-2 h-8 px-2 text-[11px] bg-[#F8FAFC] border border-[#CBD5E1] rounded-lg font-mono font-bold text-[#10213F]"
+                  />
+                  <button
+                    type="submit"
+                    className="col-span-2 h-8 rounded-lg bg-[#D97706] hover:bg-[#B45309] text-white text-[11px] font-extrabold flex items-center justify-center gap-1 cursor-pointer"
+                  >
+                    <Plus className="w-3 h-3" /> Add
+                  </button>
+                </form>
+                {sessionStats.sessionExpenses.length > 0 && (
+                  <div className="max-h-28 overflow-y-auto divide-y divide-[#F1F5F9] text-[11px]">
+                    {sessionStats.sessionExpenses.map((exp) => (
+                      <div key={exp.id} className="py-1.5 flex items-center justify-between gap-2">
+                        <div className="min-w-0 truncate">
+                          <span className="font-black text-[#10213F]">{exp.category}</span>
+                          {exp.description && exp.description !== exp.category && (
+                            <span className="text-[#64748B]"> — {exp.description}</span>
+                          )}
+                          <span className="ml-1.5 text-[10px] text-[#94A3B8]">({(exp.paymentMode || 'cash').toUpperCase()})</span>
+                        </div>
+                        <div className="flex items-center gap-2 shrink-0">
+                          <span className="font-mono font-black text-[#DC2626]">₹{exp.amount.toFixed(0)}</span>
+                          <button
+                            type="button"
+                            onClick={() => void removeExpense(exp.id)}
+                            className="text-slate-400 hover:text-rose-600 cursor-pointer"
+                            title="Delete expense"
+                          >
+                            <Trash2 className="w-3 h-3" />
+                          </button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
               </div>
             </div>
           </div>

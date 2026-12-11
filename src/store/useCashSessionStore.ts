@@ -306,18 +306,29 @@ export const useCashSessionStore = create<CashSessionState>((set, get) => ({
       const client = getSupabaseClient();
       if (client) {
         void Promise.resolve(
-          client
-            .from('cash_sessions')
-            .update({
-              status: 'closed',
-              ended_at: endedIso,
-              closing_denominations: closed.closingDenominations,
-              closing_cash: countedCash,
-              total_sales: totalSales,
-              updated_at: endedIso,
-            })
-            .eq('id', active.id)
-        ).catch(() => {});
+          client.rpc('close_cash_session_atomic', {
+            p_session_id: active.id,
+            p_closing_denominations: closed.closingDenominations,
+            p_closing_cash: countedCash,
+            p_client_total_sales: totalSales,
+          })
+        ).then(({ error }) => {
+          if (error) {
+            // Fallback to direct update if RPC migration 15 hasn't been run yet
+            return client
+              .from('cash_sessions')
+              .update({
+                status: 'closed',
+                ended_at: endedIso,
+                closing_denominations: closed.closingDenominations,
+                closing_cash: countedCash,
+                total_sales: totalSales,
+                updated_at: endedIso,
+              })
+              .eq('id', active.id);
+          }
+          return null;
+        }).catch(() => {});
       }
 
       set({

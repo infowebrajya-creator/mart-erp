@@ -39,15 +39,13 @@ export const CreditNoteModal: React.FC<CreditNoteModalProps> = ({
   React.useEffect(() => {
     if (invoice && isOpen) {
       const initial: Record<string, number> = {};
-      invoice.items.forEach((item, idx) => {
+      (invoice?.items || []).forEach((item, idx) => {
         initial[item.id || `${item.productId}_${idx}`] = 0;
       });
       setReturnQtys(initial);
       setCustomReason('');
     }
   }, [invoice, isOpen]);
-
-  if (!invoice) return null;
 
   const handleQtyChange = (itemId: string, maxQty: number, val: number) => {
     const clamped = Math.max(0, Math.min(maxQty, Math.floor(val || 0)));
@@ -56,7 +54,7 @@ export const CreditNoteModal: React.FC<CreditNoteModalProps> = ({
 
   const handleSelectAll = () => {
     const all: Record<string, number> = {};
-    invoice.items.forEach((item, idx) => {
+    (invoice?.items || []).forEach((item, idx) => {
       all[item.id || `${item.productId}_${idx}`] = item.qty;
     });
     setReturnQtys(all);
@@ -64,7 +62,7 @@ export const CreditNoteModal: React.FC<CreditNoteModalProps> = ({
 
   const handleClearAll = () => {
     const cleared: Record<string, number> = {};
-    invoice.items.forEach((item, idx) => {
+    (invoice?.items || []).forEach((item, idx) => {
       cleared[item.id || `${item.productId}_${idx}`] = 0;
     });
     setReturnQtys(cleared);
@@ -80,7 +78,7 @@ export const CreditNoteModal: React.FC<CreditNoteModalProps> = ({
     let rawTotalAmount = 0;
     let totalUnits = 0;
 
-    invoice.items.forEach((item, idx) => {
+    (invoice?.items || []).forEach((item, idx) => {
       const id = item.id || `${item.productId}_${idx}`;
       const rQty = returnQtys[id] || 0;
       if (rQty > 0) {
@@ -117,6 +115,8 @@ export const CreditNoteModal: React.FC<CreditNoteModalProps> = ({
       totalUnits
     };
   }, [invoice, returnQtys]);
+
+  if (!invoice) return null;
 
   const handleIssueCreditNote = async () => {
     if (calculation.returnedItemsList.length === 0) {

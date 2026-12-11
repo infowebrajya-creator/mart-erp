@@ -1,4 +1,5 @@
 import type { Product, Invoice, StockMovement } from '../types';
+import { db } from './db';
 
 function triggerDownload(csvContent: string, filename: string) {
   const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
@@ -155,4 +156,56 @@ export function exportStockMovementsCSV(movements: StockMovement[]) {
 
   const csvContent = [headers.join(','), ...rows.map(r => r.join(','))].join('\n');
   triggerDownload(csvContent, `stock_movements_${new Date().toISOString().slice(0, 10)}.csv`);
+}
+
+// 6. Full Local JSON Snapshot Backup (for Shift-Close / Disaster Recovery)
+export async function exportFullLocalBackupJson(): Promise<void> {
+  const [
+    products,
+    productBatches,
+    invoices,
+    customers,
+    suppliers,
+    purchaseInvoices,
+    shopExpenses,
+    staffAttendance,
+    stockMovements,
+  ] = await Promise.all([
+    db.products.toArray().catch(() => []),
+    db.productBatches.toArray().catch(() => []),
+    db.invoices.toArray().catch(() => []),
+    db.customers.toArray().catch(() => []),
+    db.suppliers.toArray().catch(() => []),
+    db.purchaseInvoices.toArray().catch(() => []),
+    db.shopExpenses.toArray().catch(() => []),
+    db.staffAttendance.toArray().catch(() => []),
+    db.stockMovements.toArray().catch(() => []),
+  ]);
+
+  const payload = {
+    exportedAt: new Date().toISOString(),
+    app: 'WebRajya Invoice POS',
+    data: {
+      products,
+      productBatches,
+      invoices,
+      customers,
+      suppliers,
+      purchaseInvoices,
+      shopExpenses,
+      staffAttendance,
+      stockMovements,
+    },
+  };
+
+  const json = JSON.stringify(payload, null, 2);
+  const blob = new Blob([json], { type: 'application/json;charset=utf-8;' });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.setAttribute('href', url);
+  link.setAttribute('download', `WebRajya_ShiftBackup_${new Date().toISOString().slice(0, 10)}.json`);
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
+  URL.revokeObjectURL(url);
 }

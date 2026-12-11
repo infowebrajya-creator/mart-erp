@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { 
   Search, Plus, Package, Edit, Trash2, Download, Upload, 
-  AlertTriangle, Eye, Power, ShieldCheck, Camera, Tag, Scan, Layers
+  AlertTriangle, Eye, Power, ShieldCheck, Camera, Tag, Scan, Layers, Check, X
 } from 'lucide-react';
 import { useProductStore, STATIONERY_CATEGORIES } from '../../store/useProductStore';
 import { useBatchStore } from '../../store/useBatchStore';
@@ -33,7 +33,7 @@ export const ProductsSection: React.FC<ProductsSectionProps> = ({
 }) => {
   const { 
     products, customCategories, hiddenCategories, isLoading, searchQuery, selectedCategory, statusFilter,
-    setSearchQuery, setSelectedCategory, setStatusFilter, addCustomCategory, deleteCategory, loadProducts, addProduct, updateProduct, 
+    setSearchQuery, setSelectedCategory, setStatusFilter, addCustomCategory, renameCategory, deleteCategory, loadProducts, addProduct, updateProduct, 
     toggleProductActiveStatus, deleteProduct, adjustStock, seedDefaultProducts, commitBatchImport 
   } = useProductStore();
 
@@ -52,6 +52,9 @@ export const ProductsSection: React.FC<ProductsSectionProps> = ({
   const [newCategoryInput, setNewCategoryInput] = useState('');
   const [isManageCategoriesOpen, setIsManageCategoriesOpen] = useState(false);
   const [manageCatInput, setManageCatInput] = useState('');
+  const [editingCatName, setEditingCatName] = useState<string | null>(null);
+  const [editingCatValue, setEditingCatValue] = useState('');
+  const [isRenamingCat, setIsRenamingCat] = useState(false);
 
   const { shopProfile, loadSettings } = useSettingsStore();
   const { batches, loadBatches } = useBatchStore();
@@ -1293,12 +1296,16 @@ export const ProductsSection: React.FC<ProductsSectionProps> = ({
         onToast={onToast}
       />
 
-      {/* Manage Categories Modal (Create & Delete Categories) */}
+      {/* Manage Categories Modal (Create, Rename & Delete Categories) */}
       <Modal
         isOpen={isManageCategoriesOpen}
-        onClose={() => setIsManageCategoriesOpen(false)}
+        onClose={() => {
+          setIsManageCategoriesOpen(false);
+          setEditingCatName(null);
+          setEditingCatValue('');
+        }}
         title="Manage Product Categories"
-        subtitle="Create new categories or delete unused categories"
+        subtitle="Create, rename, or delete product categories"
         maxWidth="md"
       >
         <div className="space-y-4 text-xs font-sans">
@@ -1331,29 +1338,107 @@ export const ProductsSection: React.FC<ProductsSectionProps> = ({
               .map((cat) => {
                 const count = products.filter((p) => p.category === cat).length;
                 const isProtected = cat === 'Uncategorized';
+                const isEditingThis = editingCatName === cat;
+
+                const submitRename = async () => {
+                  const trimmed = editingCatValue.trim();
+                  if (!trimmed || trimmed.toLowerCase() === cat.toLowerCase()) {
+                    setEditingCatName(null);
+                    setEditingCatValue('');
+                    return;
+                  }
+                  setIsRenamingCat(true);
+                  try {
+                    const ok = await renameCategory(cat, trimmed);
+                    if (ok) {
+                      onToast('success', 'Category Renamed', `"${cat}" → "${trimmed}" (${count} product(s) updated).`);
+                    }
+                  } finally {
+                    setIsRenamingCat(false);
+                    setEditingCatName(null);
+                    setEditingCatValue('');
+                  }
+                };
+
                 return (
-                  <div key={cat} className="px-3 py-2 flex items-center justify-between bg-white hover:bg-[#F8FAFC]">
-                    <div>
-                      <div className="font-bold text-[#172B4D]">{cat}</div>
-                      <div className="text-[10px] text-[#64748B] font-mono">{count} product(s)</div>
-                    </div>
-                    {!isProtected && (
-                      <button
-                        type="button"
-                        onClick={async () => {
-                          const msg = count > 0
-                            ? `Delete "${cat}"? Its ${count} product(s) will be moved to "Uncategorized".`
-                            : `Delete category "${cat}"?`;
-                          if (!confirm(msg)) return;
-                          await deleteCategory(cat);
-                          if (selectedCategory === cat) setSelectedCategory('All Categories');
-                          onToast('info', 'Category Deleted', `"${cat}" removed.`);
-                        }}
-                        className="p-1.5 text-[#E11D48] hover:bg-[#FFF1F2] rounded-lg cursor-pointer"
-                        title={`Delete ${cat}`}
-                      >
-                        <Trash2 className="w-3.5 h-3.5" />
-                      </button>
+                  <div key={cat} className="px-3 py-2 flex items-center justify-between gap-2 bg-white hover:bg-[#F8FAFC]">
+                    {isEditingThis ? (
+                      <div className="flex-1 flex items-center gap-1.5">
+                        <input
+                          type="text"
+                          autoFocus
+                          value={editingCatValue}
+                          onChange={(e) => setEditingCatValue(e.target.value)}
+                          onKeyDown={(e) => {
+                            if (e.key === 'Enter') {
+                              e.preventDefault();
+                              void submitRename();
+                            } else if (e.key === 'Escape') {
+                              setEditingCatName(null);
+                              setEditingCatValue('');
+                            }
+                          }}
+                          className="flex-1 px-2.5 py-1 bg-white border border-[#2563EB] rounded-lg text-xs font-bold text-[#172B4D] focus:outline-none"
+                        />
+                        <button
+                          type="button"
+                          disabled={isRenamingCat}
+                          onClick={() => void submitRename()}
+                          className="p-1.5 bg-[#15803D] hover:bg-[#166534] text-white rounded-lg cursor-pointer disabled:opacity-50"
+                          title="Save category name"
+                        >
+                          <Check className="w-3.5 h-3.5" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setEditingCatName(null);
+                            setEditingCatValue('');
+                          }}
+                          className="p-1.5 bg-slate-100 hover:bg-slate-200 text-[#475569] rounded-lg cursor-pointer"
+                          title="Cancel"
+                        >
+                          <X className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    ) : (
+                      <>
+                        <div>
+                          <div className="font-bold text-[#172B4D]">{cat}</div>
+                          <div className="text-[10px] text-[#64748B] font-mono">{count} product(s)</div>
+                        </div>
+                        {!isProtected && (
+                          <div className="flex items-center gap-1">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setEditingCatName(cat);
+                                setEditingCatValue(cat);
+                              }}
+                              className="p-1.5 text-[#2563EB] hover:bg-[#EFF6FF] rounded-lg cursor-pointer"
+                              title={`Rename ${cat}`}
+                            >
+                              <Edit className="w-3.5 h-3.5" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={async () => {
+                                const msg = count > 0
+                                  ? `Delete "${cat}"? Its ${count} product(s) will be moved to "Uncategorized".`
+                                  : `Delete category "${cat}"?`;
+                                if (!confirm(msg)) return;
+                                await deleteCategory(cat);
+                                if (selectedCategory === cat) setSelectedCategory('All Categories');
+                                onToast('info', 'Category Deleted', `"${cat}" removed.`);
+                              }}
+                              className="p-1.5 text-[#E11D48] hover:bg-[#FFF1F2] rounded-lg cursor-pointer"
+                              title={`Delete ${cat}`}
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          </div>
+                        )}
+                      </>
                     )}
                   </div>
                 );

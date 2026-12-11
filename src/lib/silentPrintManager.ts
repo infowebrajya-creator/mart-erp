@@ -103,5 +103,102 @@ export async function tryLocalBridgePrint(
     printerName: printSettings?.preferredPrinterName,
     bridgeUrl
   });
+  if (!res.success) {
+    enqueueFailedPrintJob({
+      html,
+      printerName: printSettings?.preferredPrinterName,
+      bridgeUrl,
+      error: res.error || 'Print failed'
+    });
+  }
   return res.success;
+}
+
+export interface QueuedPrintJob {
+  id: string;
+  html: string;
+  printerName?: string;
+  bridgeUrl?: string;
+  error: string;
+  createdAt: string;
+  attempts: number;
+}
+
+const PRINT_QUEUE_KEY = 'webrajya_failed_print_queue';
+
+export function getPendingPrintJobs(): QueuedPrintJob[] {
+  if (typeof window === 'undefined') return [];
+  try {
+    const raw = localStorage.getItem(PRINT_QUEUE_KEY);
+    return raw ? (JSON.parse(raw) as QueuedPrintJob[]) : [];
+  } catch {
+    return [];
+  }
+}
+
+function savePendingPrintJobs(jobs: QueuedPrintJob[]): void {
+  if (typeof window === 'undefined') return;
+  try {
+    localStorage.setItem(PRINT_QUEUE_KEY, JSON.stringify(jobs.slice(0, 20)));
+  } catch {
+    // ignore storage quota errors
+  }
+}
+
+export function enqueueFailedPrintJob(job: {
+  html: string;
+  printerName?: string;
+  bridgeUrl?: string;
+  error: string;
+}): QueuedPrintJob {
+  const entry: QueuedPrintJob = {
+    id: `pj_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+    html: job.html,
+    printerName: job.printerName,
+    bridgeUrl: job.bridgeUrl,
+    error: job.error,
+    createdAt: new Date().toISOString(),
+    attempts: 1,
+  };
+  const next = [entry, ...getPendingPrintJobs()];
+  savePendingPrintJobs(next);
+  return entry;
+}
+
+export function clearPrintJob(id: string): void {
+  savePendingPrintJobs(getPendingPrintJobs().filter((j) => j.id !== id));
+}
+
+export async function retryPrintJob(id: string): Promise<{ success: boolean; error?: string }> {
+  const jobs = getPendingPrintJobs();
+  const target = jobs.find((j) => j.id === id);
+  if (!target) return { success: false, error: 'Print job not found' };
+
+  const res = await sendToLocalPrintBridge({
+    html: target.html,
+    printerName: target.printerName,
+    bridgeUrl: target.bridgeUrl,
+  });
+
+  if (res.success) {
+    clearPrintJob(id);
+    return { success: true };
+  }
+
+  savePendingPrintJobs(
+    jobs.map((j) =>
+      j.id === id ? { ...j, attempts: j.attempts + 1, error: res.error || j.error } : j
+    )
+  );
+  return res;
+}
+
+export async function retryAllPendingPrintJobs(): Promise<{ retried: number; succeeded: number }> {
+  const jobs = getPendingPrintJobs();
+  let succeeded = 0;
+  for (const job of jobs) {
+    const res = await retryPrintJob(job.id);
+    if (res.success) succeeded++;
+  }
+  return { retried: jobs.length, succeeded };
 }

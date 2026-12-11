@@ -1,4 +1,4 @@
-import { GstRate, Invoice, PurchaseInvoice, Customer, Supplier, Product, ShopProfile } from './index';
+import { GstRate, Invoice, PurchaseInvoice, Customer, Supplier, Product, ShopProfile, PettyExpense } from './index';
 
 export type ReportPeriodType = 
   | 'this_month' 
@@ -97,6 +97,9 @@ export interface CaReportData {
     totalStockQuantity: number;
     inventoryValuationAtCost: number;
     inventoryValuationAtRetail: number;
+
+    // Shop Expenses
+    totalShopExpenses?: number;
   };
 
   // Tax Summary Breakdowns
@@ -117,6 +120,7 @@ export interface CaReportData {
   customers: Customer[];
   suppliers: Supplier[];
   inventory: Product[];
+  shopExpenses?: PettyExpense[];
 
   // Data Integrity & Audit Notes
   validationNotes: string[];

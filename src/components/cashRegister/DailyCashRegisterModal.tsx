@@ -5,9 +5,12 @@ import {
   ArrowUpRight, ShieldCheck, Lock, Unlock, X
 } from 'lucide-react';
 import { Modal } from '../common/Modal';
-import { Invoice, ShopProfile, PettyExpense, DenominationCount } from '../../types';
+import { Invoice, ShopProfile, PettyExpense, DenominationCount, ExpenseCategory } from '../../types';
 import { db } from '../../lib/db';
 import { formatCurrency } from '../../utils/formatters';
+import { useExpenseStore, SHOP_EXPENSE_CATEGORIES } from '../../store/useExpenseStore';
+import { useAuthStore } from '../../store/useAuthStore';
+import { useCashSessionStore } from '../../store/useCashSessionStore';
 
 interface DailyCashRegisterModalProps {
   isOpen: boolean;
@@ -32,11 +35,13 @@ export const DailyCashRegisterModal: React.FC<DailyCashRegisterModalProps> = ({
   shopProfile,
   onToast
 }) => {
+  const { user } = useAuthStore();
+  const { activeSession } = useCashSessionStore();
+  const { expenses: storeExpenses, loadExpenses, addExpense, removeExpense } = useExpenseStore();
   const todayStr = useMemo(() => new Date().toISOString().split('T')[0], []);
   
   // Storage Keys
   const openingKey = `webrajya_opening_cash_${todayStr}`;
-  const expensesKey = `webrajya_petty_expenses_${todayStr}`;
   const denomsKey = `webrajya_denominations_${todayStr}`;
   const closedKey = `webrajya_register_closed_${todayStr}`;
 
@@ -46,15 +51,10 @@ export const DailyCashRegisterModal: React.FC<DailyCashRegisterModalProps> = ({
     return saved ? parseFloat(saved) : 2000;
   });
 
-  const [expenses, setExpenses] = useState<PettyExpense[]>(() => {
-    if (typeof window === 'undefined') return [];
-    try {
-      const saved = localStorage.getItem(expensesKey);
-      return saved ? JSON.parse(saved) : [];
-    } catch {
-      return [];
-    }
-  });
+  const expenses = useMemo(
+    () => storeExpenses.filter((e) => !e.date || e.date === todayStr),
+    [storeExpenses, todayStr]
+  );
 
   const [denominations, setDenominations] = useState<DenominationCount>(() => {
     if (typeof window === 'undefined') return { c500: 0, c200: 0, c100: 0, c50: 0, c20: 0, c10: 0, coins: 0 };
@@ -76,18 +76,19 @@ export const DailyCashRegisterModal: React.FC<DailyCashRegisterModalProps> = ({
   const [activeTab, setActiveTab] = useState<'overview' | 'expenses' | 'denominations'>('overview');
 
   // New Expense form
-  const [newExpCategory, setNewExpCategory] = useState<typeof EXPENSE_CATEGORIES[number]>('Tea & Refreshments');
+  const [newExpCategory, setNewExpCategory] = useState<ExpenseCategory>('Tea & Refreshments');
   const [newExpAmount, setNewExpAmount] = useState<number>(50);
   const [newExpDesc, setNewExpDesc] = useState('');
 
-  // Load today's invoices from Dexie DB
+  // Load today's invoices & expenses from Dexie / Supabase
   useEffect(() => {
     if (isOpen) {
       db.invoices.where('date').equals(todayStr).toArray().then(invs => {
         setTodayInvoices(invs.filter(i => i.status === 'completed'));
       });
+      void loadExpenses(todayStr);
     }
-  }, [isOpen, todayStr]);
+  }, [isOpen, todayStr, loadExpenses]);
 
   // Save states to localStorage
   const handleUpdateOpeningCash = (val: number) => {
@@ -96,34 +97,31 @@ export const DailyCashRegisterModal: React.FC<DailyCashRegisterModalProps> = ({
     localStorage.setItem(openingKey, valid.toString());
   };
 
-  const handleAddExpense = (e: React.FormEvent) => {
+  const handleAddExpense = async (e: React.FormEvent) => {
     e.preventDefault();
     if (newExpAmount <= 0) {
       onToast('error', 'Invalid Amount', 'Petty cash expense must be greater than zero.');
       return;
     }
 
-    const exp: PettyExpense = {
-      id: 'exp_' + Date.now(),
+    const exp = await addExpense({
       category: newExpCategory,
       amount: newExpAmount,
       description: newExpDesc.trim() || newExpCategory,
-      time: new Date().toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' }),
-      createdAt: new Date().toISOString()
-    };
+      paymentMode: 'cash',
+      date: todayStr,
+      sessionId: activeSession?.id,
+      staffId: user?.id,
+      staffName: user?.name || user?.email,
+    });
 
-    const updated = [exp, ...expenses];
-    setExpenses(updated);
-    localStorage.setItem(expensesKey, JSON.stringify(updated));
     setNewExpAmount(50);
     setNewExpDesc('');
     onToast('success', 'Expense Recorded', `₹${exp.amount} recorded under ${exp.category}.`);
   };
 
   const handleRemoveExpense = (id: string) => {
-    const updated = expenses.filter(e => e.id !== id);
-    setExpenses(updated);
-    localStorage.setItem(expensesKey, JSON.stringify(updated));
+    void removeExpense(id);
   };
 
   const handleUpdateDenom = (field: keyof DenominationCount, val: number) => {
@@ -132,11 +130,17 @@ export const DailyCashRegisterModal: React.FC<DailyCashRegisterModalProps> = ({
     localStorage.setItem(denomsKey, JSON.stringify(updated));
   };
 
-  // Calculations (include split bills accurately in Cash & UPI totals)
+  // Calculations (include split & partial-credit bills accurately in Cash, UPI & Credit totals)
   const cashSalesTotal = useMemo(() => {
     return todayInvoices.reduce((sum, i) => {
       if (i.paymentMode === 'cash') return sum + i.netPayable;
       if (i.paymentMode === 'split') return sum + Number(i.cashAmount || 0);
+      if (i.paymentMode === 'credit') {
+        const creditDue = Math.min(i.netPayable, Math.max(0, Number(i.balanceAmount ?? i.netPayable)));
+        const paidNow = Math.max(0, i.netPayable - creditDue);
+        if (i.cashAmount || i.upiAmount) return sum + Number(i.cashAmount || 0);
+        return sum + paidNow;
+      }
       return sum;
     }, 0);
   }, [todayInvoices]);
@@ -145,14 +149,22 @@ export const DailyCashRegisterModal: React.FC<DailyCashRegisterModalProps> = ({
     return todayInvoices.reduce((sum, i) => {
       if (i.paymentMode === 'upi') return sum + i.netPayable;
       if (i.paymentMode === 'split') return sum + Number(i.upiAmount || 0);
+      if (i.paymentMode === 'credit' && i.upiAmount) return sum + Number(i.upiAmount || 0);
       return sum;
     }, 0);
   }, [todayInvoices]);
 
   const otherSalesTotal = useMemo(() => {
-    return todayInvoices
-      .filter(i => i.paymentMode !== 'cash' && i.paymentMode !== 'upi' && i.paymentMode !== 'split')
-      .reduce((sum, i) => sum + i.netPayable, 0);
+    return todayInvoices.reduce((sum, i) => {
+      if (i.paymentMode === 'credit') {
+        const creditDue = Math.min(i.netPayable, Math.max(0, Number(i.balanceAmount ?? i.netPayable)));
+        return sum + creditDue;
+      }
+      if (i.paymentMode !== 'cash' && i.paymentMode !== 'upi' && i.paymentMode !== 'split') {
+        return sum + i.netPayable;
+      }
+      return sum;
+    }, 0);
   }, [todayInvoices]);
 
   const totalRevenue = cashSalesTotal + upiSalesTotal + otherSalesTotal;
@@ -494,10 +506,10 @@ export const DailyCashRegisterModal: React.FC<DailyCashRegisterModalProps> = ({
             <form onSubmit={handleAddExpense} className="p-3 bg-[#F5F9FF] border border-[#D8E1EC] rounded-xl flex flex-wrap items-center gap-2">
               <select
                 value={newExpCategory}
-                onChange={e => setNewExpCategory(e.target.value as any)}
+                onChange={e => setNewExpCategory(e.target.value as ExpenseCategory)}
                 className="px-2.5 py-1.5 bg-white border border-[#D8E1EC] rounded-lg text-xs font-bold text-[#172B4D] focus:outline-none focus:border-[#2563EB]"
               >
-                {EXPENSE_CATEGORIES.map(cat => (
+                {SHOP_EXPENSE_CATEGORIES.map(cat => (
                   <option key={cat} value={cat}>{cat}</option>
                 ))}
               </select>

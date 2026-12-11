@@ -194,6 +194,8 @@ export function generateA5ReceiptHtml(invoice: Invoice, shop: ShopProfile, print
     : ['Goods once sold will not be taken back without bill.', 'All disputes subject to local jurisdiction only.'];
 
   const grossSubtotal = invoice.subtotal + (invoice.totalDiscount || 0);
+  const totalMrpValue = items.reduce((sum, it) => sum + (it.mrp || it.unitRate || 0) * (it.qty || 0), 0);
+  const mrpSavings = Math.max(0, Number((totalMrpValue - invoice.netPayable).toFixed(2)));
   const isPartyGiven = invoice.customerName && invoice.customerName.trim().toLowerCase() !== 'cash customer';
   const stateDisplayName = shop.state || 'Madhya Pradesh (23)';
   const placeOfSupplyText = invoice.placeOfSupply || (invoice.isInterstate ? 'Inter-State Supply' : stateDisplayName);
@@ -724,10 +726,13 @@ export function generate80mmReceiptHtml(invoice: Invoice, shop: ShopProfile, pri
           </div>
           ${metaDetails ? `<div style="font-size: 8.5px; color: #475569; margin-top: 1px;">${metaDetails}</div>` : ''}
         </td>
-        <td style="padding: 2.5px 2px; text-align: right; vertical-align: top; font-family: monospace; font-size: 10.5px;">
+        <td style="padding: 2.5px 2px; text-align: right; vertical-align: top; font-family: monospace; font-size: 10px;">
           ${item.qty}
         </td>
-        <td style="padding: 2.5px 2px; text-align: right; vertical-align: top; font-family: monospace; font-size: 10.5px;">
+        <td style="padding: 2.5px 2px; text-align: right; vertical-align: top; font-family: monospace; font-size: 10px; color: #475569;">
+          ${(item.mrp || item.unitRate || 0).toFixed(2)}
+        </td>
+        <td style="padding: 2.5px 2px; text-align: right; vertical-align: top; font-family: monospace; font-size: 10px;">
           ${item.unitRate.toFixed(2)}
         </td>
         <td style="padding: 2.5px 0; text-align: right; vertical-align: top; font-family: monospace; font-weight: 800; font-size: 10.5px;">
@@ -742,6 +747,8 @@ export function generate80mmReceiptHtml(invoice: Invoice, shop: ShopProfile, pri
     : ['Goods once sold will not be taken back without bill.', 'All disputes subject to jurisdiction only.'];
 
   const grossSubtotal = invoice.subtotal + (invoice.totalDiscount || 0);
+  const totalMrpValue = items.reduce((sum, it) => sum + (it.mrp || it.unitRate || 0) * (it.qty || 0), 0);
+  const mrpSavings = Math.max(0, Number((totalMrpValue - invoice.netPayable).toFixed(2)));
 
   return `
     <!DOCTYPE html>
@@ -884,9 +891,10 @@ export function generate80mmReceiptHtml(invoice: Invoice, shop: ShopProfile, pri
           <table style="width: 100%; border-collapse: collapse; margin: 2px 0;">
             <thead>
               <tr style="border-bottom: 1px dashed #000; font-size: 9.5px; font-weight: 800;">
-                <th style="width: 50%; text-align: left; padding-bottom: 2px;">Item</th>
-                <th style="width: 14%; text-align: right; padding-bottom: 2px;">Qty</th>
-                <th style="width: 16%; text-align: right; padding-bottom: 2px;">Rate</th>
+                <th style="width: 40%; text-align: left; padding-bottom: 2px;">Item</th>
+                <th style="width: 10%; text-align: right; padding-bottom: 2px;">Qty</th>
+                <th style="width: 15%; text-align: right; padding-bottom: 2px;">MRP</th>
+                <th style="width: 15%; text-align: right; padding-bottom: 2px;">Rate</th>
                 <th style="width: 20%; text-align: right; padding-bottom: 2px;">Amt</th>
               </tr>
             </thead>
@@ -947,6 +955,12 @@ export function generate80mmReceiptHtml(invoice: Invoice, shop: ShopProfile, pri
               <span>NET PAYABLE:</span>
               <span style="font-family: monospace;">₹${invoice.netPayable.toFixed(2)}</span>
             </div>
+            ${mrpSavings > 0.01 ? `
+              <div class="tot-row" style="font-weight: 900; border: 1px dashed #000; padding: 2px 4px; margin: 2px 0 4px 0;">
+                <span>YOU SAVED ON MRP:</span>
+                <span style="font-family: monospace;">₹${mrpSavings.toFixed(2)}</span>
+              </div>
+            ` : ''}
 
             <!-- Tender & Payment Details -->
             <div class="tot-row" style="font-weight: bold;">
@@ -1064,11 +1078,14 @@ export function generate58mmReceiptHtml(invoice: Invoice, shop: ShopProfile, pri
   const formattedDate = formatDateDDMMYYYY(invoice.date);
   const items = invoice.items || [];
 
+  const totalMrp58 = items.reduce((sum, it) => sum + (it.mrp || it.unitRate || 0) * (it.qty || 0), 0);
+  const mrpSavings58 = Math.max(0, Number((totalMrp58 - invoice.netPayable).toFixed(2)));
+
   const itemsHtml = items.map((item) => `
     <div style="margin-bottom: 2px;">
       <div style="font-weight: bold; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">${item.productName}</div>
       <div style="display: flex; justify-content: space-between; font-size: 8px;">
-        <span>${item.qty} ${item.unit || 'Pcs'} x ₹${item.unitRate.toFixed(2)}</span>
+        <span>${item.qty} ${item.unit || 'Pcs'} | MRP ₹${(item.mrp || item.unitRate || 0).toFixed(2)} | ₹${item.unitRate.toFixed(2)}</span>
         <span style="font-weight: bold;">₹${item.totalAmount.toFixed(2)}</span>
       </div>
     </div>
@@ -1119,6 +1136,7 @@ export function generate58mmReceiptHtml(invoice: Invoice, shop: ShopProfile, pri
         <div class="r b" style="font-size: 10px; border-top: 1px solid #000; padding-top: 2px; margin-top: 2px;">
           <span>NET PAYABLE:</span><span>₹${invoice.netPayable.toFixed(2)}</span>
         </div>
+        ${mrpSavings58 > 0.01 ? `<div class="r b" style="font-size: 8.5px; border: 1px dashed #000; padding: 1px 3px; margin-top: 2px;"><span>YOU SAVED ON MRP:</span><span>₹${mrpSavings58.toFixed(2)}</span></div>` : ''}
         ${invoice.balanceAmount > 0 ? `<div class="r b" style="color: #000;"><span>Balance Due:</span><span>₹${invoice.balanceAmount.toFixed(2)}</span></div>` : ''}
         <div class="d"></div>
         <div class="c" style="font-size: 7.5px; margin-top: 3px;">

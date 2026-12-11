@@ -200,6 +200,10 @@ export function build80mmEscPos(
     const rateStr = item.unitRate.toFixed(2);
     const amtStr = lineTotal.toFixed(2);
     p.tableRow(itemName, qtyStr, rateStr, amtStr);
+    const itemMrp = item.mrp || item.unitRate || 0;
+    if (itemMrp > item.unitRate) {
+      p.line(`   MRP: Rs. ${itemMrp.toFixed(2)} | Disc: Rs. ${((itemMrp - item.unitRate) * item.qty).toFixed(2)}`);
+    }
   });
 
   p.dashedLine();
@@ -233,6 +237,11 @@ export function build80mmEscPos(
   p.line(`NET PAYABLE: Rs. ${invoice.netPayable.toFixed(2)}`);
   p.doubleHeight(false).bold(false);
   p.doubleLine();
+  const totalMrpValue = items.reduce((sum, it) => sum + (it.mrp || it.unitRate || 0) * (it.qty || 0), 0);
+  const mrpSavings = Math.max(0, Number((totalMrpValue - invoice.netPayable).toFixed(2)));
+  if (mrpSavings > 0.01) {
+    p.bold(true).line(`YOU SAVED ON MRP: Rs. ${mrpSavings.toFixed(2)}`).bold(false);
+  }
 
   // 6. Tender Details
   p.alignLeft();
