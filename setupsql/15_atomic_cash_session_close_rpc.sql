@@ -94,4 +94,4 @@ END;
 $$;
 
 REVOKE ALL ON FUNCTION public.close_cash_session_atomic(TEXT, JSONB, NUMERIC, NUMERIC) FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION public.close_cash_session_atomic(TEXT, JSONB, NUMERIC, NUMERIC) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.close_cash_session_atomic(TEXT, JSONB, NUMERIC, NUMERIC) TO anon, authenticated;

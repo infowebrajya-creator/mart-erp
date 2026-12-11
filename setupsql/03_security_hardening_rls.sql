@@ -46,35 +46,43 @@ BEGIN
       EXECUTE format('ALTER TABLE public.%I ENABLE ROW LEVEL SECURITY', tbl);
       EXECUTE format('DROP POLICY IF EXISTS "Public access for %s" ON public.%I', tbl, tbl);
       EXECUTE format('DROP POLICY IF EXISTS "Authenticated access for %s" ON public.%I', tbl, tbl);
+      EXECUTE format('DROP POLICY IF EXISTS "POS access for %s" ON public.%I', tbl, tbl);
       EXECUTE format('DROP POLICY IF EXISTS "Public access for cash_sessions" ON public.%I', tbl);
       EXECUTE format('DROP POLICY IF EXISTS "shop_expenses_auth_all" ON public.%I', tbl);
       EXECUTE format('DROP POLICY IF EXISTS "staff_attendance_auth_all" ON public.%I', tbl);
-      EXECUTE format('REVOKE ALL ON public.%I FROM anon', tbl);
 
       IF tbl = 'audit_logs' THEN
-        -- Append-only audit trail: authenticated users can read and insert, never update/delete
+        -- Append-only audit trail: POS users can read and insert, never update/delete
         EXECUTE 'DROP POLICY IF EXISTS "audit_logs_select_auth" ON public.audit_logs';
         EXECUTE 'DROP POLICY IF EXISTS "audit_logs_insert_auth" ON public.audit_logs';
-        EXECUTE 'CREATE POLICY "audit_logs_select_auth" ON public.audit_logs FOR SELECT TO authenticated USING (true)';
-        EXECUTE 'CREATE POLICY "audit_logs_insert_auth" ON public.audit_logs FOR INSERT TO authenticated WITH CHECK (true)';
-        EXECUTE 'REVOKE UPDATE, DELETE, TRUNCATE ON public.audit_logs FROM authenticated';
+        EXECUTE 'DROP POLICY IF EXISTS "audit_logs_select_pos" ON public.audit_logs';
+        EXECUTE 'DROP POLICY IF EXISTS "audit_logs_insert_pos" ON public.audit_logs';
+        EXECUTE 'CREATE POLICY "audit_logs_select_pos" ON public.audit_logs FOR SELECT TO anon, authenticated USING (true)';
+        EXECUTE 'CREATE POLICY "audit_logs_insert_pos" ON public.audit_logs FOR INSERT TO anon, authenticated WITH CHECK (true)';
+        EXECUTE 'GRANT SELECT, INSERT ON public.audit_logs TO anon, authenticated';
+        EXECUTE 'REVOKE UPDATE, DELETE, TRUNCATE ON public.audit_logs FROM anon, authenticated';
 
       ELSIF tbl IN ('invoices', 'invoice_items') THEN
         -- Financial ledger protection: allow SELECT, INSERT, UPDATE (for status/paid_amount), block hard DELETE
         EXECUTE format('DROP POLICY IF EXISTS "%s_select_auth" ON public.%I', tbl, tbl);
         EXECUTE format('DROP POLICY IF EXISTS "%s_insert_auth" ON public.%I', tbl, tbl);
         EXECUTE format('DROP POLICY IF EXISTS "%s_update_auth" ON public.%I', tbl, tbl);
-        EXECUTE format('CREATE POLICY "%s_select_auth" ON public.%I FOR SELECT TO authenticated USING (true)', tbl, tbl);
-        EXECUTE format('CREATE POLICY "%s_insert_auth" ON public.%I FOR INSERT TO authenticated WITH CHECK (true)', tbl, tbl);
-        EXECUTE format('CREATE POLICY "%s_update_auth" ON public.%I FOR UPDATE TO authenticated USING (true) WITH CHECK (true)', tbl, tbl);
-        EXECUTE format('REVOKE DELETE, TRUNCATE ON public.%I FROM authenticated', tbl);
+        EXECUTE format('DROP POLICY IF EXISTS "%s_select_pos" ON public.%I', tbl, tbl);
+        EXECUTE format('DROP POLICY IF EXISTS "%s_insert_pos" ON public.%I', tbl, tbl);
+        EXECUTE format('DROP POLICY IF EXISTS "%s_update_pos" ON public.%I', tbl, tbl);
+        EXECUTE format('CREATE POLICY "%s_select_pos" ON public.%I FOR SELECT TO anon, authenticated USING (true)', tbl, tbl);
+        EXECUTE format('CREATE POLICY "%s_insert_pos" ON public.%I FOR INSERT TO anon, authenticated WITH CHECK (true)', tbl, tbl);
+        EXECUTE format('CREATE POLICY "%s_update_pos" ON public.%I FOR UPDATE TO anon, authenticated USING (true) WITH CHECK (true)', tbl, tbl);
+        EXECUTE format('GRANT SELECT, INSERT, UPDATE ON public.%I TO anon, authenticated', tbl);
+        EXECUTE format('REVOKE DELETE, TRUNCATE ON public.%I FROM anon, authenticated', tbl);
 
       ELSE
         EXECUTE format(
-          'CREATE POLICY "Authenticated access for %s" ON public.%I FOR ALL TO authenticated USING (true) WITH CHECK (true)',
+          'CREATE POLICY "POS access for %s" ON public.%I FOR ALL TO anon, authenticated USING (true) WITH CHECK (true)',
           tbl,
           tbl
         );
+        EXECUTE format('GRANT ALL ON public.%I TO anon, authenticated', tbl);
       END IF;
     END IF;
   END LOOP;
