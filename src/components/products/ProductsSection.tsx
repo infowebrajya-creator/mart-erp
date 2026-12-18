@@ -3,7 +3,8 @@ import {
   Search, Plus, Package, Edit, Trash2, Download, Upload, 
   AlertTriangle, Eye, Power, ShieldCheck, Camera, Tag, Scan, Layers, Check, X
 } from 'lucide-react';
-import { useProductStore, STATIONERY_CATEGORIES } from '../../store/useProductStore';
+import { useProductStore, getVisibleCategories } from '../../store/useProductStore';
+import { useBarcodeGun } from '../../hooks/useBarcodeGun';
 import { useBatchStore } from '../../store/useBatchStore';
 import { useSettingsStore } from '../../store/useSettingsStore';
 import { Modal } from '../common/Modal';
@@ -37,16 +38,9 @@ export const ProductsSection: React.FC<ProductsSectionProps> = ({
     toggleProductActiveStatus, deleteProduct, adjustStock, seedDefaultProducts, commitBatchImport 
   } = useProductStore();
 
-  const hiddenSet = useMemo(() => new Set(hiddenCategories.map((h) => h.toLowerCase())), [hiddenCategories]);
-
   const allCategories = useMemo(() => {
-    const merged = new Set<string>([
-      ...STATIONERY_CATEGORIES.filter((c) => c !== 'All Categories' && !hiddenSet.has(c.toLowerCase())),
-      ...customCategories.filter((c) => !hiddenSet.has(c.toLowerCase())),
-      ...products.map((p) => p.category).filter((c) => c && !hiddenSet.has(c.toLowerCase()))
-    ]);
-    return ['All Categories', ...Array.from(merged)];
-  }, [customCategories, hiddenSet, products]);
+    return getVisibleCategories(products, customCategories, hiddenCategories, true);
+  }, [customCategories, hiddenCategories, products]);
 
   const [isAddingCategory, setIsAddingCategory] = useState(false);
   const [newCategoryInput, setNewCategoryInput] = useState('');
@@ -103,12 +97,42 @@ export const ProductsSection: React.FC<ProductsSectionProps> = ({
   });
   const [formErrors, setFormErrors] = useState<Record<string, string>>({});
 
+  useBarcodeGun({
+    onScan: (scannedCode) => {
+      const cleanCode = scannedCode.trim().replace(/[\s\r\n\t>]+/g, '');
+      if (!cleanCode) return;
+      if (isModalOpen) {
+        setFormData((prev) => ({ ...prev, barcode: cleanCode }));
+        playBeep();
+      } else {
+        setSearchQuery(cleanCode);
+        playBeep();
+      }
+    },
+    enabled: !isManageCategoriesOpen && !isBulkImportOpen && !isDetailModalOpen && !isStockModalOpen && !isBarcodeModalOpen && !isBarcodeScannerOpen && !isScannerOpen
+  });
+
   useEffect(() => {
     if (products.length === 0) {
       loadProducts();
     }
     loadSettings();
   }, []);
+
+  useBarcodeGun({
+    onScan: (scannedCode) => {
+      const cleanCode = scannedCode.trim().replace(/[\s\r\n\t>]+/g, '');
+      if (!cleanCode) return;
+      if (isModalOpen) {
+        setFormData((prev) => ({ ...prev, barcode: cleanCode }));
+        playBeep();
+      } else {
+        setSearchQuery(cleanCode);
+        playBeep();
+      }
+    },
+    enabled: !isManageCategoriesOpen && !isBulkImportOpen && !isDetailModalOpen && !isStockModalOpen && !isBarcodeModalOpen && !isBarcodeScannerOpen && !isScannerOpen
+  });
 
   useEffect(() => {
     if (isAddModalOpenFromExternal) {
@@ -123,7 +147,7 @@ export const ProductsSection: React.FC<ProductsSectionProps> = ({
       sku: generatedSku,
       barcode: '',
       name: '',
-      category: 'Shirts & Casuals',
+      category: allCategories.find((c) => c !== 'All Categories') || 'Uncategorized',
       packInfo: 'Size L',
       unit: 'Pcs',
       mrp: 699,
@@ -387,6 +411,21 @@ export const ProductsSection: React.FC<ProductsSectionProps> = ({
   const [debouncedSearch, setDebouncedSearch] = useState(searchQuery);
   const pageSize = 50;
 
+  useBarcodeGun({
+    onScan: (scannedCode) => {
+      const cleanCode = scannedCode.trim().replace(/[\s\r\n\t>]+/g, '');
+      if (!cleanCode) return;
+      if (isModalOpen) {
+        setFormData((prev) => ({ ...prev, barcode: cleanCode }));
+        playBeep();
+      } else {
+        setSearchQuery(cleanCode);
+        playBeep();
+      }
+    },
+    enabled: !isManageCategoriesOpen && !isBulkImportOpen && !isDetailModalOpen && !isStockModalOpen && !isBarcodeModalOpen && !isBarcodeScannerOpen && !isScannerOpen
+  });
+
   useEffect(() => {
     const t = setTimeout(() => setDebouncedSearch(searchQuery), 150);
     return () => clearTimeout(t);
@@ -408,6 +447,21 @@ export const ProductsSection: React.FC<ProductsSectionProps> = ({
   }, [products, selectedCategory, statusFilter, debouncedSearch]);
 
   const totalPages = Math.max(1, Math.ceil(filteredProducts.length / pageSize));
+
+  useBarcodeGun({
+    onScan: (scannedCode) => {
+      const cleanCode = scannedCode.trim().replace(/[\s\r\n\t>]+/g, '');
+      if (!cleanCode) return;
+      if (isModalOpen) {
+        setFormData((prev) => ({ ...prev, barcode: cleanCode }));
+        playBeep();
+      } else {
+        setSearchQuery(cleanCode);
+        playBeep();
+      }
+    },
+    enabled: !isManageCategoriesOpen && !isBulkImportOpen && !isDetailModalOpen && !isStockModalOpen && !isBarcodeModalOpen && !isBarcodeScannerOpen && !isScannerOpen
+  });
 
   useEffect(() => {
     setCurrentPage(1);

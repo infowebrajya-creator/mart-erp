@@ -125,6 +125,22 @@ export const MART_CATEGORIES = [
 export const CLOTHING_CATEGORIES = MART_CATEGORIES;
 export const STATIONERY_CATEGORIES = MART_CATEGORIES;
 
+export function getVisibleCategories(
+  products: Product[],
+  customCategories: string[],
+  hiddenCategories: string[],
+  includeAllOption = false
+): string[] {
+  const hiddenSet = new Set(hiddenCategories.map((h) => h.trim().toLowerCase()));
+  const merged = new Set<string>([
+    ...MART_CATEGORIES.filter((c) => c !== 'All Categories' && !hiddenSet.has(c.toLowerCase())),
+    ...customCategories.filter((c) => c && !hiddenSet.has(c.trim().toLowerCase())),
+    ...products.map((p) => p.category).filter((c) => c && !hiddenSet.has(c.trim().toLowerCase())),
+  ]);
+  const list = Array.from(merged);
+  return includeAllOption ? ['All Categories', ...list] : list;
+}
+
 export const INITIAL_STATIONERY_PRODUCTS: Omit<Product, 'id' | 'createdAt' | 'updatedAt'>[] = [];
 
 let productRealtimeSubscribed = false;
@@ -265,9 +281,19 @@ export const useProductStore = create<ProductState>((set, get) => ({
     set({ customCategories: nextCustom, hiddenCategories: nextHidden });
 
     // Reassign any products in the deleted category to 'Uncategorized'
-    const affected = get().products.filter((p) => p.category.toLowerCase() === clean.toLowerCase());
+    const affected = get().products.filter((p) => (p.category || '').toLowerCase() === clean.toLowerCase());
     for (const p of affected) {
       await get().updateProduct(p.id, { category: 'Uncategorized' });
+    }
+
+    // Also remove from Supabase categories table if present
+    const client = getSupabaseClient();
+    if (client) {
+      await client
+        .from('categories')
+        .delete()
+        .ilike('name', clean)
+        .then(() => {}, () => {});
     }
   },
 

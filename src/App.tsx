@@ -890,6 +890,7 @@ export function App() {
               {/* Keep POS BillingSection mounted to eliminate re-mount lag when switching tabs */}
               <div className={activeSection === 'billing' ? 'block' : 'hidden'}>
                 <BillingSection 
+                  isActiveTab={activeSection === 'billing'}
                   onToast={addToast} 
                   onOpenSyncModal={() => setIsSyncModalOpen(true)}
                   onOpenAddProductModal={() => {

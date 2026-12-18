@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { PackagePlus, Barcode, IndianRupee } from 'lucide-react';
 import { Modal } from '../common/Modal';
-import { useProductStore, MART_CATEGORIES } from '../../store/useProductStore';
+import { useProductStore, getVisibleCategories } from '../../store/useProductStore';
 import type { GstRate, Product } from '../../types';
 
 interface QuickAddProductModalProps {
@@ -25,19 +25,14 @@ export const QuickAddProductModal: React.FC<QuickAddProductModalProps> = ({
   onProductCreated,
   onToast
 }) => {
-  const { products, customCategories, addCustomCategory, addProduct } = useProductStore();
+  const { products, customCategories, hiddenCategories, addCustomCategory, addProduct } = useProductStore();
 
   const allCategories = useMemo(() => {
-    const merged = new Set<string>([
-      ...MART_CATEGORIES.filter((c) => c !== 'All Categories'),
-      ...customCategories,
-      ...products.map((p) => p.category).filter(Boolean)
-    ]);
-    return Array.from(merged);
-  }, [customCategories, products]);
+    return getVisibleCategories(products, customCategories, hiddenCategories, false);
+  }, [customCategories, hiddenCategories, products]);
 
   const [name, setName] = useState('');
-  const [category, setCategory] = useState('General Merchandise');
+  const [category, setCategory] = useState(() => allCategories[0] || 'Uncategorized');
   const [isAddingCategory, setIsAddingCategory] = useState(false);
   const [newCategoryInput, setNewCategoryInput] = useState('');
   const [barcode, setBarcode] = useState('');

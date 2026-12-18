@@ -40,12 +40,13 @@ import { playBeep, playError, playCashChime } from '../../utils/audio';
 import { db } from '../../lib/db';
 
 interface BillingSectionProps {
+  isActiveTab?: boolean;
   onToast: (type: 'success' | 'error' | 'info', title: string, desc?: string) => void;
   onOpenAddProductModal: () => void;
   onOpenSyncModal?: () => void;
 }
 
-export const BillingSection: React.FC<BillingSectionProps> = ({ onToast, onOpenAddProductModal, onOpenSyncModal }) => {
+export const BillingSection: React.FC<BillingSectionProps> = ({ isActiveTab = true, onToast, onOpenAddProductModal, onOpenSyncModal }) => {
   const { 
     customerName, customerMobile, customerGstin, customerAddress, invoiceType,
     items, paymentMode, paidAmount, billDiscountAmount, billDiscountPct, freightAmount, isInterstate, notes, idempotencyKey,
@@ -1307,7 +1308,7 @@ export const BillingSection: React.FC<BillingSectionProps> = ({ onToast, onOpenA
         onToast('error', 'Barcode Not Found', `No active product found for "${cleanCode}"`);
       }
     },
-    enabled: !isMobile && !isQuickPayOpen && !isHoldDraftsOpen && !isNewBillModalOpen
+    enabled: isActiveTab && !isMobile && !isQuickPayOpen && !isHoldDraftsOpen && !isNewBillModalOpen
   });
 
   if (isMobile) {
