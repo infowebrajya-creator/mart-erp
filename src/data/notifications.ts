@@ -9,6 +9,17 @@ export interface AppNotification {
 
 export const APP_NOTIFICATIONS: AppNotification[] = [
   {
+    id: 'upd_2026_12_19_v1_6',
+    version: 'v1.6',
+    date: '19 Dec 2026',
+    title: '6-Column Quick Stock & Expiry Excel Import',
+    type: 'update',
+    items: [
+      'Added Quick Stock Excel (6-Col) under Stock → Add Stock with only Barcode, MRP, Purchase Rate, Selling Rate, Stock Qty, and Expiry Date.',
+      'Supports downloading a blank template or a pre-filled catalog barcode sheet, previewing matches, and updating stock + expiry batches in one click.',
+    ],
+  },
+  {
     id: 'upd_2026_12_19_v1_5',
     version: 'v1.5',
     date: '19 Dec 2026',

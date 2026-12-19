@@ -298,3 +298,179 @@ export function generateErrorReportCSV(validatedRows: ValidatedImportRow[]): str
 
   return [headers.join(','), ...csvLines].join('\n');
 }
+
+export interface QuickStockExcelRow {
+  rowNumber: number;
+  barcode: string;
+  mrp?: number;
+  purchaseRate?: number;
+  saleRate?: number;
+  stockQty: number;
+  expiryDate?: string;
+  matchedProduct?: Product;
+  status: 'matched' | 'not_found' | 'invalid';
+  error?: string;
+}
+
+function normalizeQuickHeader(h: string): string {
+  return String(h || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+}
+
+function formatExcelDateValue(val: any): string | undefined {
+  if (val === null || val === undefined || val === '') return undefined;
+  if (typeof val === 'number' && val > 20000 && val < 90000) {
+    const utcDays = Math.floor(val - 25569);
+    const d = new Date(utcDays * 86400 * 1000);
+    if (!Number.isNaN(d.getTime())) return d.toISOString().slice(0, 10);
+  }
+  const s = String(val).trim();
+  if (!s) return undefined;
+  const dmy = s.match(/^(\d{1,2})[/-](\d{1,2})[/-](\d{4})$/);
+  if (dmy) {
+    return `${dmy[3]}-${dmy[2].padStart(2, '0')}-${dmy[1].padStart(2, '0')}`;
+  }
+  if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return s;
+  const parsed = new Date(s);
+  if (!Number.isNaN(parsed.getTime())) return parsed.toISOString().slice(0, 10);
+  return s;
+}
+
+export function downloadQuickStockExpiryTemplateXlsx(
+  existingProducts: Product[] = [],
+  prefillExisting = false
+): void {
+  const headers = ['Barcode', 'MRP', 'Purchase Rate', 'Selling Rate', 'Stock Qty', 'Expiry Date'];
+  const rows: any[][] = [headers];
+
+  if (prefillExisting && existingProducts.length > 0) {
+    existingProducts
+      .filter((p) => p.isActive !== false)
+      .forEach((p) => {
+        rows.push([
+          p.barcode || p.sku,
+          Number((p.mrp || 0).toFixed(2)),
+          Number((p.purchaseRate || 0).toFixed(2)),
+          Number((p.saleRate || 0).toFixed(2)),
+          0,
+          '',
+        ]);
+      });
+  } else {
+    rows.push(['8901234567890', 120, 90, 110, 24, '2027-06-30']);
+  }
+
+  const ws = XLSX.utils.aoa_to_sheet(rows);
+  ws['!cols'] = [
+    { wch: 20 },
+    { wch: 12 },
+    { wch: 15 },
+    { wch: 15 },
+    { wch: 12 },
+    { wch: 15 },
+  ];
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, ws, 'Quick Stock');
+  const out = XLSX.write(wb, { bookType: 'xlsx', type: 'array' });
+  const blob = new Blob([out], {
+    type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+  });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = prefillExisting
+    ? `WebRajya_Stock_Prefilled_${new Date().toISOString().slice(0, 10)}.xlsx`
+    : 'WebRajya_Quick_Stock_Expiry_Template.xlsx';
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+}
+
+export async function parseQuickStockExcel(
+  file: File,
+  existingProducts: Product[]
+): Promise<QuickStockExcelRow[]> {
+  const buffer = await file.arrayBuffer();
+  const workbook = XLSX.read(buffer, { type: 'array' });
+  const sheetName = workbook.SheetNames[0];
+  const worksheet = workbook.Sheets[sheetName];
+  const rawRows = XLSX.utils.sheet_to_json<Record<string, any>>(worksheet, { defval: '' });
+
+  const productByCode = new Map<string, Product>();
+  for (const p of existingProducts) {
+    if (p.barcode) {
+      p.barcode
+        .split(',')
+        .map((s) => s.trim().toLowerCase())
+        .filter(Boolean)
+        .forEach((b) => productByCode.set(b, p));
+    }
+    if (p.alternateBarcodes) {
+      p.alternateBarcodes.forEach((b) => {
+        const k = b.trim().toLowerCase();
+        if (k) productByCode.set(k, p);
+      });
+    }
+    if (p.sku) productByCode.set(p.sku.trim().toLowerCase(), p);
+  }
+
+  return rawRows.map((row, idx) => {
+    const mapped: Record<string, any> = {};
+    for (const [k, v] of Object.entries(row)) {
+      mapped[normalizeQuickHeader(k)] = v;
+    }
+
+    const barcode = String(mapped.barcode ?? mapped.sku ?? mapped.code ?? '')
+      .trim()
+      .replace(/[\s\r\n\t>]+/g, '');
+
+    if (!barcode) {
+      return {
+        rowNumber: idx + 2,
+        barcode: '',
+        stockQty: 0,
+        status: 'invalid',
+        error: 'Missing Barcode',
+      };
+    }
+
+    const matched = productByCode.get(barcode.toLowerCase());
+    const parseOptNum = (val: any): number | undefined => {
+      if (val === '' || val === null || val === undefined) return undefined;
+      const n = Number(val);
+      return Number.isFinite(n) && n >= 0 ? n : undefined;
+    };
+
+    const mrp = parseOptNum(mapped.mrp);
+    const purchaseRate = parseOptNum(mapped.purchaserate ?? mapped.purchaseprice ?? mapped.cost);
+    const saleRate = parseOptNum(mapped.sellingrate ?? mapped.salerate ?? mapped.saleprice ?? mapped.sp);
+    const stockQty = Number(mapped.stockqty ?? mapped.qty ?? mapped.quantity ?? mapped.stockquantity ?? 0) || 0;
+    const expiryDate = formatExcelDateValue(mapped.expirydate ?? mapped.expdate ?? mapped.expiry);
+
+    if (!matched) {
+      return {
+        rowNumber: idx + 2,
+        barcode,
+        mrp,
+        purchaseRate,
+        saleRate,
+        stockQty,
+        expiryDate,
+        status: 'not_found',
+        error: 'Barcode not found in catalog',
+      };
+    }
+
+    return {
+      rowNumber: idx + 2,
+      barcode,
+      mrp,
+      purchaseRate,
+      saleRate,
+      stockQty,
+      expiryDate,
+      matchedProduct: matched,
+      status: 'matched',
+    };
+  });
+}

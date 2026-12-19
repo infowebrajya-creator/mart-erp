@@ -25,6 +25,7 @@ import { InventoryChangeLogModal } from './InventoryChangeLogModal';
 import { ProductBatchesModal } from './ProductBatchesModal';
 import { PurchasesModal } from './PurchasesModal';
 import { ScanStockCardModal } from './ScanStockCardModal';
+import { QuickStockExcelModal } from './QuickStockExcelModal';
 import { useBarcodeGun } from '../../hooks/useBarcodeGun';
 import { useSettingsStore } from '../../store/useSettingsStore';
 
@@ -51,6 +52,7 @@ export const InventorySection: React.FC<InventorySectionProps> = ({ onToast }) =
   const [isStockTakeOpen, setIsStockTakeOpen] = useState(false);
   const [isChangeLogOpen, setIsChangeLogOpen] = useState(false);
   const [isPurchasesOpen, setIsPurchasesOpen] = useState(false);
+  const [isQuickStockExcelOpen, setIsQuickStockExcelOpen] = useState(false);
   const [scanStockState, setScanStockState] = useState<{ open: boolean; barcode: string }>({
     open: false,
     barcode: '',
@@ -84,7 +86,8 @@ export const InventorySection: React.FC<InventorySectionProps> = ({ onToast }) =
       !batchTarget &&
       !isStockTakeOpen &&
       !isChangeLogOpen &&
-      !isPurchasesOpen,
+      !isPurchasesOpen &&
+      !isQuickStockExcelOpen,
   });
 
   useEffect(() => {
@@ -499,6 +502,20 @@ export const InventorySection: React.FC<InventorySectionProps> = ({ onToast }) =
                   <div>
                     <div className="font-bold text-[#172B4D]">Quick Restock</div>
                     <div className="text-[10px] text-[#64748B]">Fast barcode batch (no bill)</div>
+                  </div>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setOpenMenu(null);
+                    setIsQuickStockExcelOpen(true);
+                  }}
+                  className="w-full px-3 py-2 rounded-lg text-left hover:bg-[#FFFBEB] flex items-center gap-2.5 text-xs cursor-pointer"
+                >
+                  <FileText className="w-4 h-4 text-[#D97706] shrink-0" />
+                  <div>
+                    <div className="font-bold text-[#172B4D]">Quick Stock Excel (6-Col)</div>
+                    <div className="text-[10px] text-[#64748B]">Barcode, MRP, Rates, Qty, Expiry</div>
                   </div>
                 </button>
                 <button
@@ -1293,6 +1310,17 @@ export const InventorySection: React.FC<InventorySectionProps> = ({ onToast }) =
         onClose={() => {
           setScanStockState({ open: false, barcode: '' });
           loadProducts(true);
+          loadMovements();
+        }}
+        onToast={onToast}
+      />
+
+      <QuickStockExcelModal
+        isOpen={isQuickStockExcelOpen}
+        onClose={() => {
+          setIsQuickStockExcelOpen(false);
+          loadProducts(true);
+          loadBatches(true);
           loadMovements();
         }}
         onToast={onToast}
