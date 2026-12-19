@@ -9,6 +9,18 @@ export interface AppNotification {
 
 export const APP_NOTIFICATIONS: AppNotification[] = [
   {
+    id: 'upd_2026_12_19_v1_4',
+    version: 'v1.4',
+    date: '19 Dec 2026',
+    title: 'Scan Stock Card (+ / -) in Inventory',
+    type: 'update',
+    items: [
+      'Added Scan Stock button and hardware/camera barcode listener in Stock / Inventory.',
+      'Scanning a product opens a focused card to view/edit Name, Category, MRP, Purchase & Selling Rate, plus live + / - quantity calculation (e.g., 10 + 6 = 16).',
+      'Scanning an unknown barcode lets you create the new product and opening stock directly in one step.',
+    ],
+  },
+  {
     id: 'upd_2026_12_19_v1_3',
     version: 'v1.3',
     date: '19 Dec 2026',

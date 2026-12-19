@@ -24,6 +24,8 @@ import { QuickRestockModal } from './QuickRestockModal';
 import { InventoryChangeLogModal } from './InventoryChangeLogModal';
 import { ProductBatchesModal } from './ProductBatchesModal';
 import { PurchasesModal } from './PurchasesModal';
+import { ScanStockCardModal } from './ScanStockCardModal';
+import { useBarcodeGun } from '../../hooks/useBarcodeGun';
 import { useSettingsStore } from '../../store/useSettingsStore';
 
 interface InventorySectionProps {
@@ -49,6 +51,10 @@ export const InventorySection: React.FC<InventorySectionProps> = ({ onToast }) =
   const [isStockTakeOpen, setIsStockTakeOpen] = useState(false);
   const [isChangeLogOpen, setIsChangeLogOpen] = useState(false);
   const [isPurchasesOpen, setIsPurchasesOpen] = useState(false);
+  const [scanStockState, setScanStockState] = useState<{ open: boolean; barcode: string }>({
+    open: false,
+    barcode: '',
+  });
   const [inventoryTab, setInventoryTab] = useState<'stock' | 'valuation'>('stock');
   const [isAuditing, setIsAuditing] = useState(false);
   const [inlineEditingId, setInlineEditingId] = useState<string | null>(null);
@@ -60,6 +66,26 @@ export const InventorySection: React.FC<InventorySectionProps> = ({ onToast }) =
   const [pageSize, setPageSize] = useState(25);
   const [valPage, setValPage] = useState(1);
   const menuContainerRef = useRef<HTMLDivElement>(null);
+
+  useBarcodeGun({
+    onScan: (scannedCode) => {
+      const clean = scannedCode.trim().replace(/[\s\r\n\t>]+/g, '');
+      if (!clean) return;
+      setScanStockState({ open: true, barcode: clean });
+    },
+    enabled:
+      !scanStockState.open &&
+      !isScannerOpen &&
+      !isQuickRestockOpen &&
+      !isInvoicesModalOpen &&
+      !isReorderOpen &&
+      !adjustTarget &&
+      !barcodeTarget &&
+      !batchTarget &&
+      !isStockTakeOpen &&
+      !isChangeLogOpen &&
+      !isPurchasesOpen,
+  });
 
   useEffect(() => {
     const t = setTimeout(() => {
@@ -421,6 +447,17 @@ export const InventorySection: React.FC<InventorySectionProps> = ({ onToast }) =
                 {lowStockItems.length + outOfStockItems.length}
               </span>
             )}
+          </button>
+
+          {/* 0. Quick Scan Stock (+ / -) Button */}
+          <button
+            type="button"
+            onClick={() => setScanStockState({ open: true, barcode: '' })}
+            className="px-3.5 py-2 sm:py-1.5 bg-[#059669] hover:bg-[#047857] text-white rounded-lg text-xs font-bold flex items-center justify-center gap-1.5 shadow-xs cursor-pointer active:scale-95 transition-all"
+            title="Scan barcode to view MRP & add/reduce stock"
+          >
+            <Barcode className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
+            <span>Scan Stock</span>
           </button>
 
           {/* 2. Add Stock / Purchase Dropdown */}
@@ -1247,6 +1284,17 @@ export const InventorySection: React.FC<InventorySectionProps> = ({ onToast }) =
           loadMovements();
         }}
         onOpenScanBill={() => setIsScannerOpen(true)}
+        onToast={onToast}
+      />
+
+      <ScanStockCardModal
+        isOpen={scanStockState.open}
+        initialBarcode={scanStockState.barcode}
+        onClose={() => {
+          setScanStockState({ open: false, barcode: '' });
+          loadProducts(true);
+          loadMovements();
+        }}
         onToast={onToast}
       />
     </div>
