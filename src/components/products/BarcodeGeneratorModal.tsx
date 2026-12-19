@@ -8,11 +8,14 @@ import { Product, ShopProfile } from '../../types';
 import { encodeCode128 } from '../../utils/barcode128';
 import { formatCurrency } from '../../utils/formatters';
 
-export type StickerLayout = 'A4-24' | 'A4-40' | 'Thermal-50x25';
+export type StickerLayout = 'A4-24' | 'A4-40' | 'Thermal-50x25' | 'Thermal-100x25-2Up';
+
+const LABEL_LAYOUT_STORAGE_KEY = 'webrajya_label_layout';
 
 interface StickerItem {
   product: Product;
   count: number;
+  countText?: string;
 }
 
 interface BarcodeGeneratorModalProps {
@@ -34,18 +37,29 @@ export const BarcodeGeneratorModal: React.FC<BarcodeGeneratorModalProps> = ({
   shopProfile,
   onToast
 }) => {
-  const [selectedLayout, setSelectedLayout] = useState<StickerLayout>('A4-24');
+  const [selectedLayout, setSelectedLayout] = useState<StickerLayout>(() => {
+    try {
+      const saved = localStorage.getItem(LABEL_LAYOUT_STORAGE_KEY) as StickerLayout | null;
+      if (saved && ['A4-24', 'A4-40', 'Thermal-50x25', 'Thermal-100x25-2Up'].includes(saved)) {
+        return saved;
+      }
+    } catch {}
+    return 'Thermal-50x25';
+  });
   const [searchQuery, setSearchQuery] = useState('');
   const [stickerItems, setStickerItems] = useState<StickerItem[]>(() => {
     if (initialProduct) {
-      return [{ product: initialProduct, count: 24 }];
-    }
-    const active = products.filter(p => p.isActive !== false);
-    if (active.length > 0) {
-      return active.map(p => ({ product: p, count: 1 }));
+      return [{ product: initialProduct, count: 1, countText: '1' }];
     }
     return [];
   });
+
+  const handleSelectLayout = (layout: StickerLayout) => {
+    setSelectedLayout(layout);
+    try {
+      localStorage.setItem(LABEL_LAYOUT_STORAGE_KEY, layout);
+    } catch {}
+  };
 
   // Display toggles
   const [showShopName, setShowShopName] = useState(true);
@@ -54,22 +68,17 @@ export const BarcodeGeneratorModal: React.FC<BarcodeGeneratorModalProps> = ({
   const [showSalePrice, setShowSalePrice] = useState(true);
   const [showCodeText, setShowCodeText] = useState(true);
 
-  // Sync if initialProduct or modal open state changes
+  // Sync if initialProduct or modal open state changes (never auto-select all products)
   React.useEffect(() => {
     if (isOpen) {
       if (initialProduct) {
-        setStickerItems([{ product: initialProduct, count: 24 }]);
+        setStickerItems([{ product: initialProduct, count: 1, countText: '1' }]);
       } else {
-        const active = products.filter(p => p.isActive !== false);
-        if (active.length <= 24) {
-          setSelectedLayout('A4-24');
-        } else if (active.length <= 40) {
-          setSelectedLayout('A4-40');
-        }
-        setStickerItems(active.map(p => ({ product: p, count: 1 })));
+        setStickerItems([]);
       }
+      setSearchQuery('');
     }
-  }, [isOpen, initialProduct, products]);
+  }, [isOpen, initialProduct]);
 
   // Product search picker results
   const searchResults = useMemo(() => {
@@ -88,18 +97,38 @@ export const BarcodeGeneratorModal: React.FC<BarcodeGeneratorModalProps> = ({
     setStickerItems(prev => {
       const exists = prev.find(item => item.product.id === prod.id);
       if (exists) {
+        const nextCount = exists.count + 1;
         return prev.map(item => 
-          item.product.id === prod.id ? { ...item, count: item.count + 12 } : item
+          item.product.id === prod.id ? { ...item, count: nextCount, countText: String(nextCount) } : item
         );
       }
-      return [...prev, { product: prod, count: 12 }];
+      return [...prev, { product: prod, count: 1, countText: '1' }];
     });
     setSearchQuery('');
   };
 
-  const handleUpdateCount = (id: string, count: number) => {
-    const validCount = Math.max(1, count || 1);
-    setStickerItems(prev => prev.map(item => item.product.id === id ? { ...item, count: validCount } : item));
+  const handleCountInputChange = (id: string, raw: string) => {
+    const digitsOnly = raw.replace(/[^0-9]/g, '');
+    setStickerItems(prev =>
+      prev.map(item => {
+        if (item.product.id !== id) return item;
+        if (digitsOnly === '') {
+          return { ...item, countText: '', count: 0 };
+        }
+        const parsed = Math.min(500, parseInt(digitsOnly, 10) || 0);
+        return { ...item, countText: String(parsed), count: parsed };
+      })
+    );
+  };
+
+  const handleCountInputBlur = (id: string) => {
+    setStickerItems(prev =>
+      prev.map(item => {
+        if (item.product.id !== id) return item;
+        const clamped = Math.max(1, Math.min(500, item.count || 1));
+        return { ...item, count: clamped, countText: String(clamped) };
+      })
+    );
   };
 
   const handleRemoveItem = (id: string) => {
@@ -124,7 +153,10 @@ export const BarcodeGeneratorModal: React.FC<BarcodeGeneratorModalProps> = ({
   // Page estimate helper
   const pageEstimate = useMemo(() => {
     if (selectedLayout === 'Thermal-50x25') {
-      return `${totalStickerCount} Labels (Roll)`;
+      return `${totalStickerCount} Labels (1-Up Roll)`;
+    }
+    if (selectedLayout === 'Thermal-100x25-2Up') {
+      return `${totalStickerCount} Labels (${Math.ceil(totalStickerCount / 2)} Rows)`;
     }
     const perPage = selectedLayout === 'A4-40' ? 40 : 24;
     const pages = Math.ceil(totalStickerCount / perPage);
@@ -192,8 +224,25 @@ export const BarcodeGeneratorModal: React.FC<BarcodeGeneratorModalProps> = ({
         padding: 1.5mm 2mm;
         page-break-inside: avoid;
       `;
+    } else if (layoutToUse === 'Thermal-100x25-2Up') {
+      // TVS 2-Up Thermal Roll (100mm x 25mm row = two 50mm x 25mm labels side-by-side)
+      pageStyles = `@page { size: 100mm 25mm; margin: 0; }`;
+      gridStyles = `
+        display: grid;
+        grid-template-columns: 50mm 50mm;
+        grid-auto-rows: 25mm;
+        gap: 0;
+        width: 100mm;
+      `;
+      stickerStyles = `
+        width: 50mm;
+        height: 25mm;
+        box-sizing: border-box;
+        padding: 1.5mm 2mm;
+        page-break-inside: avoid;
+      `;
     } else {
-      // Direct Thermal Roll (50mm x 25mm)
+      // Direct Thermal Roll (50mm x 25mm 1-Up)
       pageStyles = `@page { size: 50mm 25mm; margin: 0; }`;
       gridStyles = `display: block; width: 50mm;`;
       stickerStyles = `
@@ -391,33 +440,42 @@ export const BarcodeGeneratorModal: React.FC<BarcodeGeneratorModalProps> = ({
         <div className="flex flex-wrap items-center justify-between gap-3 p-3 bg-[#F5F9FF] border border-[#D8E1EC] rounded-xl">
           <div className="flex items-center gap-2">
             <span className="text-xs font-bold text-[#172B4D]">Label Format:</span>
-            <div className="inline-flex bg-white border border-[#D8E1EC] p-0.5 rounded-lg text-xs font-bold shadow-2xs">
+            <div className="inline-flex flex-wrap bg-white border border-[#D8E1EC] p-0.5 rounded-lg text-xs font-bold shadow-2xs">
               <button
                 type="button"
-                onClick={() => setSelectedLayout('A4-24')}
-                className={`px-3 py-1 rounded-md transition-colors cursor-pointer flex items-center gap-1.5 ${
-                  selectedLayout === 'A4-24' ? 'bg-[#2563EB] text-white shadow-xs' : 'text-[#64748B] hover:text-[#172B4D]'
-                }`}
-              >
-                <LayoutGrid className="w-3.5 h-3.5" /> A4 - 24 Stickers (3x8)
-              </button>
-              <button
-                type="button"
-                onClick={() => setSelectedLayout('A4-40')}
-                className={`px-3 py-1 rounded-md transition-colors cursor-pointer flex items-center gap-1.5 ${
-                  selectedLayout === 'A4-40' ? 'bg-[#2563EB] text-white shadow-xs' : 'text-[#64748B] hover:text-[#172B4D]'
-                }`}
-              >
-                <LayoutGrid className="w-3.5 h-3.5" /> A4 - 40 Stickers (4x10)
-              </button>
-              <button
-                type="button"
-                onClick={() => setSelectedLayout('Thermal-50x25')}
+                onClick={() => handleSelectLayout('Thermal-50x25')}
                 className={`px-3 py-1 rounded-md transition-colors cursor-pointer flex items-center gap-1.5 ${
                   selectedLayout === 'Thermal-50x25' ? 'bg-[#2563EB] text-white shadow-xs' : 'text-[#64748B] hover:text-[#172B4D]'
                 }`}
               >
-                <Tag className="w-3.5 h-3.5" /> 50x25mm Thermal Roll
+                <Tag className="w-3.5 h-3.5" /> TVS 1-Up (50×25mm)
+              </button>
+              <button
+                type="button"
+                onClick={() => handleSelectLayout('Thermal-100x25-2Up')}
+                className={`px-3 py-1 rounded-md transition-colors cursor-pointer flex items-center gap-1.5 ${
+                  selectedLayout === 'Thermal-100x25-2Up' ? 'bg-[#2563EB] text-white shadow-xs' : 'text-[#64748B] hover:text-[#172B4D]'
+                }`}
+              >
+                <Tag className="w-3.5 h-3.5" /> TVS 2-Up (50×25mm ×2)
+              </button>
+              <button
+                type="button"
+                onClick={() => handleSelectLayout('A4-24')}
+                className={`px-3 py-1 rounded-md transition-colors cursor-pointer flex items-center gap-1.5 ${
+                  selectedLayout === 'A4-24' ? 'bg-[#2563EB] text-white shadow-xs' : 'text-[#64748B] hover:text-[#172B4D]'
+                }`}
+              >
+                <LayoutGrid className="w-3.5 h-3.5" /> A4 - 24 (3x8)
+              </button>
+              <button
+                type="button"
+                onClick={() => handleSelectLayout('A4-40')}
+                className={`px-3 py-1 rounded-md transition-colors cursor-pointer flex items-center gap-1.5 ${
+                  selectedLayout === 'A4-40' ? 'bg-[#2563EB] text-white shadow-xs' : 'text-[#64748B] hover:text-[#172B4D]'
+                }`}
+              >
+                <LayoutGrid className="w-3.5 h-3.5" /> A4 - 40 (4x10)
               </button>
             </div>
           </div>
@@ -599,12 +657,13 @@ export const BarcodeGeneratorModal: React.FC<BarcodeGeneratorModalProps> = ({
 
                       <div className="flex items-center gap-1.5 shrink-0">
                         <input
-                          type="number"
-                          min="1"
-                          max="500"
-                          value={item.count}
-                          onChange={e => handleUpdateCount(item.product.id, parseInt(e.target.value, 10))}
-                          className="w-16 px-2 py-1 border border-[#D8E1EC] rounded-lg text-center font-bold font-mono text-xs"
+                          type="text"
+                          inputMode="numeric"
+                          value={item.countText !== undefined ? item.countText : String(item.count)}
+                          onFocus={(e) => e.target.select()}
+                          onChange={(e) => handleCountInputChange(item.product.id, e.target.value)}
+                          onBlur={() => handleCountInputBlur(item.product.id)}
+                          className="w-16 px-2 py-1 border border-[#D8E1EC] rounded-lg text-center font-bold font-mono text-xs focus:outline-none focus:border-[#2563EB]"
                         />
                         <button
                           type="button"
@@ -643,7 +702,7 @@ export const BarcodeGeneratorModal: React.FC<BarcodeGeneratorModalProps> = ({
                   className={`grid gap-2 ${
                     selectedLayout === 'A4-40' 
                       ? 'grid-cols-2 sm:grid-cols-4' 
-                      : selectedLayout === 'Thermal-50x25'
+                      : selectedLayout === 'Thermal-50x25' || selectedLayout === 'Thermal-100x25-2Up'
                       ? 'grid-cols-1 sm:grid-cols-2 max-w-sm mx-auto'
                       : 'grid-cols-2 sm:grid-cols-3'
                   }`}

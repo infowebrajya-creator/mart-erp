@@ -9,6 +9,18 @@ export interface AppNotification {
 
 export const APP_NOTIFICATIONS: AppNotification[] = [
   {
+    id: 'upd_2026_12_19_v1_5',
+    version: 'v1.5',
+    date: '19 Dec 2026',
+    title: 'Label Center Fixes & TVS Thermal Printer Support',
+    type: 'fix',
+    items: [
+      'Labels modal now starts empty so only the products you search/add are printed (no longer auto-selecting all items).',
+      'Sticker quantity input can now be clicked, cleared, and typed freely (e.g. 34, 1, 2).',
+      'Added TVS 1-Up (50×25mm) & TVS 2-Up (50×25mm ×2) thermal roll formats and remembered your last selected format.',
+    ],
+  },
+  {
     id: 'upd_2026_12_19_v1_4',
     version: 'v1.4',
     date: '19 Dec 2026',
