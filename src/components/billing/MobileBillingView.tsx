@@ -271,7 +271,7 @@ export const MobileBillingView: React.FC<MobileBillingViewProps> = ({
     const rawTerm = searchQuery.trim();
     if (!rawTerm) return [];
     return products
-      .filter((p) => matchesProductFreeText(p, rawTerm))
+      .filter((p) => p.isActive !== false && matchesProductFreeText(p, rawTerm))
       .sort((a, b) => scoreProductSearchMatch(a, rawTerm) - scoreProductSearchMatch(b, rawTerm))
       .slice(0, 12);
   }, [products, searchQuery]);

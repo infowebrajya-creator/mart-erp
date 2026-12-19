@@ -773,6 +773,14 @@ export const ProductsSection: React.FC<ProductsSectionProps> = ({
                     >
                       <Power className="w-4 h-4" />
                     </button>
+                    <button
+                      type="button"
+                      onClick={() => void handleDelete(prod.id, prod.name)}
+                      className="p-1.5 rounded-lg text-[#E11D48] hover:bg-[#FFF1F2] transition-colors cursor-pointer"
+                      title="Delete Product"
+                    >
+                      <Trash2 className="w-4 h-4" />
+                    </button>
                   </div>
                 </div>
               );
@@ -884,6 +892,14 @@ export const ProductsSection: React.FC<ProductsSectionProps> = ({
                               title={prod.isActive ? 'Deactivate Product' : 'Activate Product'}
                             >
                               <Power className="w-4 h-4" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => void handleDelete(prod.id, prod.name)}
+                              className="p-1.5 rounded-lg text-[#E11D48] hover:bg-[#FFF1F2] transition-colors cursor-pointer"
+                              title="Delete Product"
+                            >
+                              <Trash2 className="w-4 h-4" />
                             </button>
                           </div>
                         </td>

@@ -34,9 +34,10 @@ export const ProductPickerModal: React.FC<ProductPickerModalProps> = ({
   }, [isOpen, initialSearch]);
 
   const filtered = useMemo(() => {
+    const activeProducts = products.filter((p) => p.isActive !== false);
     const q = search.trim().toLowerCase();
-    if (!q) return products.slice(0, 80);
-    return products.filter(p => 
+    if (!q) return activeProducts.slice(0, 80);
+    return activeProducts.filter(p => 
       p.name.toLowerCase().includes(q) ||
       (p.sku && p.sku.toLowerCase().includes(q)) ||
       (p.barcode && p.barcode.toLowerCase().includes(q)) ||

@@ -333,7 +333,7 @@ export const BillingSection: React.FC<BillingSectionProps> = ({ isActiveTab = tr
     const rawTerm = fastSearch.trim();
     if (!rawTerm) return [];
     return products
-      .filter((p) => matchesProductFreeText(p, rawTerm))
+      .filter((p) => p.isActive !== false && matchesProductFreeText(p, rawTerm))
       .sort((a, b) => scoreProductSearchMatch(a, rawTerm) - scoreProductSearchMatch(b, rawTerm))
       .slice(0, 15);
   }, [products, fastSearch]);
