@@ -1051,8 +1051,8 @@ export const ProductsSection: React.FC<ProductsSectionProps> = ({
                 type="text"
                 required
                 value={formData.name}
-                onChange={(e) => setFormData({ ...formData, name: e.target.value })}
-                className="w-full px-3 py-2 bg-white border border-[#D8E1EC] rounded-lg text-xs text-[#172B4D] focus:outline-none focus:border-[#2563EB] font-bold"
+                onChange={(e) => setFormData({ ...formData, name: e.target.value.toUpperCase() })}
+                className="w-full px-3 py-2 bg-white border border-[#D8E1EC] rounded-lg text-xs text-[#172B4D] focus:outline-none focus:border-[#2563EB] font-bold uppercase"
                 placeholder="e.g. Cotton Casual Shirt Slim Fit (Size 40)"
               />
               {formErrors.name && <p className="text-[11px] text-[#B91C1C] font-mono mt-0.5">{formErrors.name}</p>}

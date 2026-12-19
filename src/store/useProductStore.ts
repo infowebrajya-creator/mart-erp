@@ -336,10 +336,10 @@ export const useProductStore = create<ProductState>((set, get) => ({
 
     const mapRemoteProduct = (item: any): Product => ({
       id: item.id || item.sku,
-      sku: item.sku || '',
+      sku: String(item.sku || '').toUpperCase(),
       barcode: item.barcode || '',
-      name: item.name || item.product_name || '',
-      category: item.category || 'General Supplies',
+      name: String(item.name || item.product_name || '').toUpperCase(),
+      category: String(item.category || 'General Supplies').toUpperCase(),
       packInfo: item.pack_info || item.pack || '1*1',
       unit: (item.unit as UnitType) || 'Pcs',
       mrp: Number(item.mrp ?? item.sale_rate ?? 0),
@@ -385,7 +385,14 @@ export const useProductStore = create<ProductState>((set, get) => ({
 
     // 0ms local hydration from Dexie on cold start
     let localProducts: Product[] = await db.products.toArray().catch(() => [] as Product[]);
-    localProducts = localProducts.filter((p) => !isDemoStationeryProduct(p));
+    localProducts = localProducts
+      .filter((p) => !isDemoStationeryProduct(p))
+      .map((p) => ({
+        ...p,
+        name: String(p.name || '').toUpperCase(),
+        sku: String(p.sku || '').toUpperCase(),
+        category: String(p.category || 'UNCATEGORIZED').toUpperCase(),
+      }));
     if (get().products.length === 0 && localProducts.length > 0) {
       set({ products: localProducts, isLoading: false, error: null });
     }
@@ -529,12 +536,14 @@ export const useProductStore = create<ProductState>((set, get) => ({
     const now = new Date().toISOString();
     const rawBarcode = (prodData.barcode || '').trim().replace(/[\s\r\n\t>]+/g, '');
     const cleanBarcode = rawBarcode || generateInternalEan13Barcode(get().products.map((p) => p.barcode));
-    const cleanSku = (prodData.sku || '').trim() || `SKU-${Date.now().toString().slice(-6)}`;
+    const cleanSku = ((prodData.sku || '').trim() || `SKU-${Date.now().toString().slice(-6)}`).toUpperCase();
     const cleanAltBarcodes = (prodData.alternateBarcodes || [])
       .map(b => b.trim().replace(/[\s\r\n\t>]+/g, ''))
       .filter(Boolean);
     const newProduct: Product = {
       ...prodData,
+      name: (prodData.name || '').trim().toUpperCase(),
+      category: (prodData.category || 'UNCATEGORIZED').trim().toUpperCase(),
       sku: cleanSku,
       barcode: cleanBarcode,
       alternateBarcodes: cleanAltBarcodes,
@@ -655,9 +664,20 @@ export const useProductStore = create<ProductState>((set, get) => ({
       : existing.alternateBarcodes;
 
     const now = new Date().toISOString();
+    const normalizedUpdates: Partial<Product> = { ...updates };
+    if (normalizedUpdates.name !== undefined) {
+      normalizedUpdates.name = normalizedUpdates.name.trim().toUpperCase();
+    }
+    if (normalizedUpdates.sku !== undefined) {
+      normalizedUpdates.sku = normalizedUpdates.sku.trim().toUpperCase();
+    }
+    if (normalizedUpdates.category !== undefined) {
+      normalizedUpdates.category = normalizedUpdates.category.trim().toUpperCase();
+    }
+
     const updated: Product = {
       ...existing,
-      ...updates,
+      ...normalizedUpdates,
       barcode: cleanBarcode,
       alternateBarcodes: cleanAltBarcodes,
       updatedAt: now,

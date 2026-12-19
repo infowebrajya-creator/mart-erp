@@ -37,8 +37,8 @@ export function useKeyboardShortcuts(handlers: ShortcutHandlers, enabled: boolea
         }
       }
 
-      // Ignore functional keys if target is inside an editable input unless F-key
-      const isFKey = e.key.startsWith('F') && e.key.length <= 3;
+      // Ignore functional keys if target is inside an editable input unless F-key (F1-F12)
+      const isFKey = /^F([1-9]|1[0-2])$/.test(e.key);
       const isEscape = e.key === 'Escape';
 
       if (isFKey) {

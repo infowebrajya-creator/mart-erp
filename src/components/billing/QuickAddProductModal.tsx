@@ -138,7 +138,7 @@ export const QuickAddProductModal: React.FC<QuickAddProductModalProps> = ({
             type="text"
             autoFocus={!isLikelyBarcodeOrCode(initialQuery)}
             value={name}
-            onChange={(e) => setName(e.target.value)}
+            onChange={(e) => setName(e.target.value.toUpperCase())}
             placeholder="e.g. Amul Butter 100g"
             className="w-full h-10 px-3 bg-white border border-[#CBD5E1] rounded-lg text-sm font-semibold focus:border-[#2563EB] focus:outline-none"
           />
