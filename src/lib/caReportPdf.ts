@@ -62,33 +62,39 @@ export function generateCaReportHtml(data: CaReportData): string {
   }).join('');
 
   // Sales Register Table Rows (Up to 150 invoices in PDF print for performance and clean paging)
-  const salesTableRows = salesInvoices.map((inv, idx) => `
+  const salesTableRows = salesInvoices.map((inv, idx) => {
+    const productList = (inv.items || []).map(it => `${it.productName} (x${it.qty})`).join(', ');
+    return `
     <tr style="page-break-inside: avoid; background-color: ${idx % 2 === 0 ? '#ffffff' : '#f8fafc'};">
       <td style="padding: 3px 5px; border: 1px solid #cbd5e1; text-align: center; font-family: monospace; font-size: 8.5px;">${idx + 1}</td>
       <td style="padding: 3px 5px; border: 1px solid #cbd5e1; font-family: monospace; font-weight: 700; font-size: 9px;">${inv.invoiceNumber}</td>
       <td style="padding: 3px 5px; border: 1px solid #cbd5e1; font-size: 8.5px; white-space: nowrap;">${formatDate(inv.date)}</td>
       <td style="padding: 3px 5px; border: 1px solid #cbd5e1; font-size: 8.5px; font-weight: 600; text-transform: uppercase;">${inv.customerName || 'Cash Customer'}</td>
-      <td style="padding: 3px 5px; border: 1px solid #cbd5e1; font-family: monospace; font-size: 8.5px;">${inv.customerGstin || '-'}</td>
+      <td style="padding: 3px 5px; border: 1px solid #cbd5e1; font-size: 8px; color: #334155;">${productList || '-'}</td>
       <td style="padding: 3px 5px; border: 1px solid #cbd5e1; text-align: center; font-size: 8px; text-transform: uppercase; font-weight: bold;">${inv.paymentMode}</td>
       <td style="padding: 3px 5px; border: 1px solid #cbd5e1; text-align: right; font-family: monospace; font-size: 8.5px;">₹${(inv.subtotal || 0).toFixed(2)}</td>
       <td style="padding: 3px 5px; border: 1px solid #cbd5e1; text-align: right; font-family: monospace; font-size: 8.5px;">₹${(inv.totalGst || 0).toFixed(2)}</td>
       <td style="padding: 3px 5px; border: 1px solid #cbd5e1; text-align: right; font-family: monospace; font-weight: 700; font-size: 9px; color: #1e3a8a;">₹${(inv.netPayable || 0).toFixed(2)}</td>
     </tr>
-  `).join('');
+  `;
+  }).join('');
 
   // Purchase Register Table Rows
-  const purchaseTableRows = purchaseInvoices.map((pur, idx) => `
+  const purchaseTableRows = purchaseInvoices.map((pur, idx) => {
+    const purProducts = (pur.items || []).map(it => `${it.matchedProductName || it.rawName} (x${it.qty})`).join(', ');
+    return `
     <tr style="page-break-inside: avoid; background-color: ${idx % 2 === 0 ? '#ffffff' : '#f8fafc'};">
       <td style="padding: 3px 5px; border: 1px solid #cbd5e1; text-align: center; font-family: monospace; font-size: 8.5px;">${idx + 1}</td>
       <td style="padding: 3px 5px; border: 1px solid #cbd5e1; font-size: 8.5px; white-space: nowrap;">${formatDate(pur.invoiceDate)}</td>
       <td style="padding: 3px 5px; border: 1px solid #cbd5e1; font-weight: 700; font-family: monospace; font-size: 9px;">${pur.invoiceNumber}</td>
       <td style="padding: 3px 5px; border: 1px solid #cbd5e1; font-size: 8.5px; font-weight: 600; text-transform: uppercase;">${pur.supplierName}</td>
-      <td style="padding: 3px 5px; border: 1px solid #cbd5e1; font-family: monospace; font-size: 8.5px;">${pur.supplierGstin || '-'}</td>
+      <td style="padding: 3px 5px; border: 1px solid #cbd5e1; font-size: 8px; color: #334155;">${purProducts || '-'}</td>
       <td style="padding: 3px 5px; border: 1px solid #cbd5e1; text-align: right; font-family: monospace; font-size: 8.5px;">₹${(pur.subtotal || 0).toFixed(2)}</td>
       <td style="padding: 3px 5px; border: 1px solid #cbd5e1; text-align: right; font-family: monospace; font-size: 8.5px;">₹${(pur.totalGst || 0).toFixed(2)}</td>
       <td style="padding: 3px 5px; border: 1px solid #cbd5e1; text-align: right; font-family: monospace; font-weight: 700; font-size: 9px; color: #15803d;">₹${(pur.grandTotal || 0).toFixed(2)}</td>
     </tr>
-  `).join('');
+  `;
+  }).join('');
 
   // Customer Khata Rows (Top balances)
   const topCustomers = [...customers]
@@ -439,8 +445,8 @@ export function generateCaReportHtml(data: CaReportData): string {
                 <th style="width: 4%; text-align: center;">#</th>
                 <th style="width: 13%;">Invoice #</th>
                 <th style="width: 9%;">Date</th>
-                <th style="width: 24%; text-align: left;">Customer</th>
-                <th style="width: 14%;">GSTIN</th>
+                <th style="width: 16%; text-align: left;">Customer</th>
+                <th style="width: 22%; text-align: left;">Products</th>
                 <th style="width: 8%; text-align: center;">Mode</th>
                 <th style="width: 9%; text-align: right;">Taxable</th>
                 <th style="width: 8%; text-align: right;">GST</th>
@@ -471,8 +477,8 @@ export function generateCaReportHtml(data: CaReportData): string {
                 <th style="width: 4%; text-align: center;">#</th>
                 <th style="width: 10%;">Date</th>
                 <th style="width: 14%;">Bill #</th>
-                <th style="width: 28%; text-align: left;">Supplier Name</th>
-                <th style="width: 14%;">GSTIN</th>
+                <th style="width: 18%; text-align: left;">Supplier Name</th>
+                <th style="width: 24%; text-align: left;">Products</th>
                 <th style="width: 10%; text-align: right;">Subtotal</th>
                 <th style="width: 9%; text-align: right;">GST</th>
                 <th style="width: 11%; text-align: right;">Grand Total</th>

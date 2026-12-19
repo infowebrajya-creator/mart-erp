@@ -159,6 +159,39 @@ function loadSavedList(key: string): string[] {
   }
 }
 
+async function persistCategoryPrefs(customCategories: string[], hiddenCategories: string[]) {
+  try {
+    localStorage.setItem(CUSTOM_CATEGORIES_KEY, JSON.stringify(customCategories));
+    localStorage.setItem(HIDDEN_CATEGORIES_KEY, JSON.stringify(hiddenCategories));
+  } catch {}
+  await db.keyValueSettings.put({
+    key: 'categoryPrefs',
+    value: { customCategories, hiddenCategories, updatedAt: new Date().toISOString() },
+  }).catch(() => {});
+
+  const client = getSupabaseClient();
+  if (client) {
+    try {
+      const { data: row } = await client
+        .from('store_settings')
+        .select('id, billing_settings')
+        .limit(1)
+        .maybeSingle();
+      if (row?.id) {
+        const nextBillingSettings = {
+          ...(row.billing_settings || {}),
+          customCategories,
+          hiddenCategories,
+        };
+        await client
+          .from('store_settings')
+          .update({ billing_settings: nextBillingSettings })
+          .eq('id', row.id);
+      }
+    } catch {}
+  }
+}
+
 export const useProductStore = create<ProductState>((set, get) => ({
   products: [],
   customCategories: typeof window !== 'undefined' ? loadSavedList(CUSTOM_CATEGORIES_KEY) : [],
@@ -179,18 +212,16 @@ export const useProductStore = create<ProductState>((set, get) => ({
     const hidden = get().hiddenCategories;
     if (hidden.some((h) => h.toLowerCase() === clean.toLowerCase())) {
       const nextHidden = hidden.filter((h) => h.toLowerCase() !== clean.toLowerCase());
-      try { localStorage.setItem(HIDDEN_CATEGORIES_KEY, JSON.stringify(nextHidden)); } catch {}
       set({ hiddenCategories: nextHidden });
+      void persistCategoryPrefs(current, nextHidden);
     }
     const exists = [...MART_CATEGORIES, ...current].find(
       (c) => c.toLowerCase() === clean.toLowerCase()
     );
     if (exists) return exists;
     const next = [...current, clean];
-    try {
-      localStorage.setItem(CUSTOM_CATEGORIES_KEY, JSON.stringify(next));
-    } catch {}
     set({ customCategories: next });
+    void persistCategoryPrefs(next, get().hiddenCategories);
     return clean;
   },
   renameCategory: async (oldName, newName) => {
@@ -233,11 +264,6 @@ export const useProductStore = create<ProductState>((set, get) => ({
       return true;
     });
 
-    try {
-      localStorage.setItem(CUSTOM_CATEGORIES_KEY, JSON.stringify(nextCustom));
-      localStorage.setItem(HIDDEN_CATEGORIES_KEY, JSON.stringify(nextHidden));
-    } catch {}
-
     const nextSelected =
       get().selectedCategory.toLowerCase() === cleanOld.toLowerCase()
         ? cleanNew
@@ -248,6 +274,7 @@ export const useProductStore = create<ProductState>((set, get) => ({
       hiddenCategories: nextHidden,
       selectedCategory: nextSelected,
     });
+    void persistCategoryPrefs(nextCustom, nextHidden);
 
     // Update all products using the old category name
     const affected = get().products.filter(
@@ -274,11 +301,8 @@ export const useProductStore = create<ProductState>((set, get) => ({
     if (!clean || clean === 'All Categories' || clean === 'Uncategorized') return;
     const nextCustom = get().customCategories.filter((c) => c.toLowerCase() !== clean.toLowerCase());
     const nextHidden = Array.from(new Set([...get().hiddenCategories, clean]));
-    try {
-      localStorage.setItem(CUSTOM_CATEGORIES_KEY, JSON.stringify(nextCustom));
-      localStorage.setItem(HIDDEN_CATEGORIES_KEY, JSON.stringify(nextHidden));
-    } catch {}
     set({ customCategories: nextCustom, hiddenCategories: nextHidden });
+    void persistCategoryPrefs(nextCustom, nextHidden);
 
     // Reassign any products in the deleted category to 'Uncategorized'
     const affected = get().products.filter((p) => (p.category || '').toLowerCase() === clean.toLowerCase());
@@ -331,6 +355,33 @@ export const useProductStore = create<ProductState>((set, get) => ({
       updatedAt: item.updated_at || new Date().toISOString(),
       synced: true
     });
+
+    // Hydrate persisted category preferences (Dexie + Supabase store_settings)
+    try {
+      const localCatPref = await db.keyValueSettings.get('categoryPrefs').catch(() => null);
+      if (localCatPref?.value) {
+        const cList = Array.isArray(localCatPref.value.customCategories) ? localCatPref.value.customCategories : get().customCategories;
+        const hList = Array.isArray(localCatPref.value.hiddenCategories) ? localCatPref.value.hiddenCategories : get().hiddenCategories;
+        set({ customCategories: cList, hiddenCategories: hList });
+      }
+      if (client) {
+        const { data: settingsRow } = await client
+          .from('store_settings')
+          .select('billing_settings')
+          .limit(1)
+          .maybeSingle();
+        const bs = settingsRow?.billing_settings;
+        if (bs && (Array.isArray(bs.hiddenCategories) || Array.isArray(bs.customCategories))) {
+          const remoteCustom = Array.isArray(bs.customCategories) ? bs.customCategories : get().customCategories;
+          const remoteHidden = Array.isArray(bs.hiddenCategories) ? bs.hiddenCategories : get().hiddenCategories;
+          set({ customCategories: remoteCustom, hiddenCategories: remoteHidden });
+          try {
+            localStorage.setItem(CUSTOM_CATEGORIES_KEY, JSON.stringify(remoteCustom));
+            localStorage.setItem(HIDDEN_CATEGORIES_KEY, JSON.stringify(remoteHidden));
+          } catch {}
+        }
+      }
+    } catch {}
 
     // 0ms local hydration from Dexie on cold start
     let localProducts: Product[] = await db.products.toArray().catch(() => [] as Product[]);

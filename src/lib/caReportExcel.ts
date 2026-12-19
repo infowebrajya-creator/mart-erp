@@ -156,7 +156,7 @@ export function exportCaMasterExcelWorkbook(data: CaReportData) {
       [],
       [
         'S.No', 'Invoice Number', 'Invoice Date', 'Customer Name', 'Customer Mobile', 
-        'Customer GSTIN', 'Bill Type', 'Payment Mode', 'Subtotal (Taxable)', 'Discount (Rs.)', 
+        'Customer GSTIN', 'Bill Type', 'Payment Mode', 'Products / Items', 'Subtotal (Taxable)', 'Discount (Rs.)', 
         'CGST (Rs.)', 'SGST (Rs.)', 'IGST (Rs.)', 'Total GST (Rs.)', 'Freight (Rs.)', 
         'Round Off (Rs.)', 'Net Amount (Rs.)', 'Paid Amount (Rs.)', 'Balance Due (Rs.)', 
         'Status', 'UTR / Transaction Ref'
@@ -186,6 +186,10 @@ export function exportCaMasterExcelWorkbook(data: CaReportData) {
       tPaid += inv.paidAmount || 0;
       tBal += inv.balanceAmount || 0;
 
+      const productSummary = (inv.items || [])
+        .map((it) => `${it.productName} (x${it.qty})`)
+        .join(', ');
+
       salesAoa.push([
         idx + 1,
         inv.invoiceNumber,
@@ -195,6 +199,7 @@ export function exportCaMasterExcelWorkbook(data: CaReportData) {
         inv.customerGstin || '',
         (inv.invoiceType || 'gst').toUpperCase(),
         inv.paymentMode.toUpperCase(),
+        productSummary,
         Number((inv.subtotal || 0).toFixed(2)),
         Number((inv.totalDiscount || 0).toFixed(2)),
         Number((inv.cgstTotal || 0).toFixed(2)),
@@ -212,7 +217,7 @@ export function exportCaMasterExcelWorkbook(data: CaReportData) {
     });
 
     salesAoa.push([
-      'TOTAL', '', '', `${salesInvoices.length} Bills`, '', '', '', '',
+      'TOTAL', '', '', `${salesInvoices.length} Bills`, '', '', '', '', '',
       Number(tSubtotal.toFixed(2)),
       Number(tDiscount.toFixed(2)),
       Number(tCgst.toFixed(2)),
@@ -230,11 +235,54 @@ export function exportCaMasterExcelWorkbook(data: CaReportData) {
     const wsSales = XLSX.utils.aoa_to_sheet(salesAoa);
     wsSales['!cols'] = [
       { wch: 6 }, { wch: 18 }, { wch: 12 }, { wch: 24 }, { wch: 14 }, 
-      { wch: 18 }, { wch: 10 }, { wch: 14 }, { wch: 16 }, { wch: 14 },
+      { wch: 18 }, { wch: 10 }, { wch: 14 }, { wch: 42 }, { wch: 16 }, { wch: 14 },
       { wch: 12 }, { wch: 12 }, { wch: 12 }, { wch: 14 }, { wch: 12 }, 
       { wch: 14 }, { wch: 16 }, { wch: 16 }, { wch: 16 }, { wch: 12 }, { wch: 22 }
     ];
     XLSX.utils.book_append_sheet(wb, wsSales, 'Sales Register');
+
+    // --- SHEET 2B: Sales Item-Wise Register (Product Names Breakdown) ---
+    const itemAoa: any[][] = [
+      ['SALES ITEM-WISE REGISTER - WEBRAJYA INVOICE'],
+      [`Period: ${period.startDate} to ${period.endDate}`],
+      [],
+      [
+        'S.No', 'Invoice Number', 'Date', 'Customer Name', 'Product Name', 'SKU', 'HSN',
+        'Qty', 'Unit', 'Rate (Rs.)', 'Discount (Rs.)', 'Taxable (Rs.)', 'GST %', 'GST Amt (Rs.)', 'Line Total (Rs.)'
+      ]
+    ];
+    let itemRowIdx = 0;
+    salesInvoices.forEach((inv) => {
+      (inv.items || []).forEach((it) => {
+        itemRowIdx += 1;
+        const lineGst = Number(((it.cgstAmount || 0) + (it.sgstAmount || 0) + (it.igstAmount || 0)).toFixed(2));
+        itemAoa.push([
+          itemRowIdx,
+          inv.invoiceNumber,
+          inv.date,
+          inv.customerName || 'Cash Customer',
+          it.productName,
+          it.sku || '',
+          it.hsnCode || '',
+          it.qty,
+          it.unit || 'Pcs',
+          Number((it.unitRate || 0).toFixed(2)),
+          Number((it.discountAmount || 0).toFixed(2)),
+          Number((it.taxableAmount || 0).toFixed(2)),
+          it.gstRate || 0,
+          lineGst,
+          Number((it.totalAmount || 0).toFixed(2)),
+        ]);
+      });
+    });
+    if (itemRowIdx > 0) {
+      const wsItems = XLSX.utils.aoa_to_sheet(itemAoa);
+      wsItems['!cols'] = [
+        { wch: 6 }, { wch: 18 }, { wch: 12 }, { wch: 22 }, { wch: 30 }, { wch: 14 }, { wch: 10 },
+        { wch: 8 }, { wch: 8 }, { wch: 12 }, { wch: 12 }, { wch: 14 }, { wch: 8 }, { wch: 12 }, { wch: 14 }
+      ];
+      XLSX.utils.book_append_sheet(wb, wsItems, 'Sales Item-Wise');
+    }
   }
 
   // --- SHEET 3: Purchase Register ---
@@ -245,7 +293,7 @@ export function exportCaMasterExcelWorkbook(data: CaReportData) {
       [],
       [
         'S.No', 'Supplier Name', 'Supplier GSTIN', 'Bill Number', 'Invoice Date', 
-        'Total Items', 'Subtotal Taxable (Rs.)', 'Total GST (Rs.)', 'Grand Total (Rs.)', 'Status'
+        'Total Items', 'Products / Items', 'Subtotal Taxable (Rs.)', 'Total GST (Rs.)', 'Grand Total (Rs.)', 'Status'
       ]
     ];
 
@@ -258,6 +306,10 @@ export function exportCaMasterExcelWorkbook(data: CaReportData) {
       tPurGst += pur.totalGst || 0;
       tPurGrand += pur.grandTotal || 0;
 
+      const purProducts = (pur.items || [])
+        .map((it) => `${it.matchedProductName || it.rawName} (x${it.qty})`)
+        .join(', ');
+
       purAoa.push([
         idx + 1,
         pur.supplierName,
@@ -265,6 +317,7 @@ export function exportCaMasterExcelWorkbook(data: CaReportData) {
         pur.invoiceNumber,
         pur.invoiceDate,
         pur.totalItems || (pur.items ? pur.items.length : 0),
+        purProducts,
         Number((pur.subtotal || 0).toFixed(2)),
         Number((pur.totalGst || 0).toFixed(2)),
         Number((pur.grandTotal || 0).toFixed(2)),
@@ -273,7 +326,7 @@ export function exportCaMasterExcelWorkbook(data: CaReportData) {
     });
 
     purAoa.push([
-      'TOTAL', `${purchaseInvoices.length} Bills`, '', '', '', '',
+      'TOTAL', `${purchaseInvoices.length} Bills`, '', '', '', '', '',
       Number(tPurSub.toFixed(2)),
       Number(tPurGst.toFixed(2)),
       Number(tPurGrand.toFixed(2)),
@@ -283,7 +336,7 @@ export function exportCaMasterExcelWorkbook(data: CaReportData) {
     const wsPur = XLSX.utils.aoa_to_sheet(purAoa);
     wsPur['!cols'] = [
       { wch: 6 }, { wch: 28 }, { wch: 18 }, { wch: 18 }, { wch: 12 }, 
-      { wch: 12 }, { wch: 20 }, { wch: 16 }, { wch: 18 }, { wch: 14 }
+      { wch: 12 }, { wch: 42 }, { wch: 20 }, { wch: 16 }, { wch: 18 }, { wch: 14 }
     ];
     XLSX.utils.book_append_sheet(wb, wsPur, 'Purchase Register');
   }
