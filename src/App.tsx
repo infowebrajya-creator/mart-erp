@@ -3,7 +3,7 @@ import {
   ShoppingBag, ShoppingCart, Package, Boxes, Users, Receipt, Settings, Store, 
   Headphones, LogOut, FileSpreadsheet, Download, Smartphone, Monitor,
   ShieldCheck, X, Calculator, LayoutGrid, ChevronDown, Maximize2, Minimize2,
-  Sparkles, Lock, Wrench, Tag, BarChart3
+  Sparkles, Lock, Wrench, Tag, BarChart3, Bell
 } from 'lucide-react';
 import { BillingSection } from './components/billing/BillingSection';
 import { ToastContainer, ToastMessage } from './components/common/Toast';
@@ -84,6 +84,8 @@ const AICopilotModal = lazy(() => import('./components/common/AICopilotModal').t
 const MultiDeviceSyncModal = lazy(() => import('./components/common/MultiDeviceSyncModal').then(m => ({ default: m.MultiDeviceSyncModal })));
 const EssentialReportsModal = lazy(() => import('./components/common/EssentialReportsModal').then(m => ({ default: m.EssentialReportsModal })));
 const InventoryChangeLogModal = lazy(() => import('./components/inventory/InventoryChangeLogModal').then(m => ({ default: m.InventoryChangeLogModal })));
+const NotificationBoxModal = lazy(() => import('./components/common/NotificationBoxModal').then(m => ({ default: m.NotificationBoxModal })));
+import { APP_NOTIFICATIONS, LATEST_NOTIFICATION_ID } from './data/notifications';
 
 export type MainSection = 'billing' | 'products' | 'inventory' | 'customers' | 'sales' | 'promotions' | 'settings';
 
@@ -106,6 +108,27 @@ export function App() {
   const { openClosingModal, resetLoginGate } = useCashSessionStore();
   const [isMobileMoreOpen, setIsMobileMoreOpen] = useState(false);
   const [isInventoryChangeLogOpen, setIsInventoryChangeLogOpen] = useState(false);
+  const [isNotificationBoxOpen, setIsNotificationBoxOpen] = useState(false);
+  const [lastSeenNotifId, setLastSeenNotifId] = useState<string>(() => {
+    try {
+      return localStorage.getItem('webrajya_last_seen_notif_id') || '';
+    } catch {
+      return '';
+    }
+  });
+
+  const unreadNotifCount = useMemo(() => {
+    if (!lastSeenNotifId) return APP_NOTIFICATIONS.length;
+    const idx = APP_NOTIFICATIONS.findIndex((n) => n.id === lastSeenNotifId);
+    return idx === -1 ? APP_NOTIFICATIONS.length : idx;
+  }, [lastSeenNotifId]);
+
+  const markAllNotificationsRead = () => {
+    setLastSeenNotifId(LATEST_NOTIFICATION_ID);
+    try {
+      localStorage.setItem('webrajya_last_seen_notif_id', LATEST_NOTIFICATION_ID);
+    } catch {}
+  };
 
   useEffect(() => {
     if (!isAuthenticated || !user) {
@@ -797,6 +820,21 @@ export function App() {
             )}
           </div>
 
+          {/* Notification Bell (Updates & Fixes) */}
+          <button
+            type="button"
+            onClick={() => setIsNotificationBoxOpen(true)}
+            className="relative inline-flex items-center justify-center p-2 rounded-[8px] border bg-[#192F56] hover:bg-[#223C6A] text-white/95 hover:text-white border-white/15 transition-colors cursor-pointer"
+            title="Software Updates & Fixes"
+          >
+            <Bell className="w-4 h-4" />
+            {unreadNotifCount > 0 && (
+              <span className="absolute -top-1 -right-1 min-w-[16px] h-4 px-1 rounded-full bg-rose-600 text-white text-[10px] font-black flex items-center justify-center shadow-xs">
+                {unreadNotifCount}
+              </span>
+            )}
+          </button>
+
           {/* Fullscreen Kiosk Mode Toggle (Laptop / Desktop Viewports Only) */}
           {canAccessSettings && (
             <button
@@ -1142,6 +1180,18 @@ export function App() {
             isOpen={isInventoryChangeLogOpen}
             onClose={() => setIsInventoryChangeLogOpen(false)}
             onToast={addToast}
+          />
+        )}
+
+        {isNotificationBoxOpen && (
+          <NotificationBoxModal
+            isOpen={isNotificationBoxOpen}
+            onClose={() => {
+              markAllNotificationsRead();
+              setIsNotificationBoxOpen(false);
+            }}
+            lastSeenId={lastSeenNotifId}
+            onMarkAllRead={markAllNotificationsRead}
           />
         )}
 

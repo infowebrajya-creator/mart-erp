@@ -1,0 +1,52 @@
+export interface AppNotification {
+  id: string;
+  version: string;
+  date: string;
+  title: string;
+  type: 'update' | 'fix' | 'security';
+  items: string[];
+}
+
+export const APP_NOTIFICATIONS: AppNotification[] = [
+  {
+    id: 'upd_2026_12_19_v1_3',
+    version: 'v1.3',
+    date: '19 Dec 2026',
+    title: 'Uppercase Products, Capital F Fix & Product Names in Reports',
+    type: 'fix',
+    items: [
+      'Fixed capital "F" key not typing when CapsLock or Shift+F is active.',
+      'All product names, SKUs, and categories now automatically save and display in UPPERCASE.',
+      'Added Product Names column to Sales/Purchase Excel, PDF, and CSV reports, plus a new Sales Item-Wise Excel sheet.',
+      'Deleted categories now sync across devices and stay hidden when creating new products.',
+    ],
+  },
+  {
+    id: 'upd_2026_12_19_v1_2',
+    version: 'v1.2',
+    date: '19 Dec 2026',
+    title: 'Inactive Product Filter, Delete Button & Scanner Fix',
+    type: 'fix',
+    items: [
+      'Hidden deactivated/inactive products from Invoicing search and product picker.',
+      'Added a Delete button with confirmation directly in the Products list (desktop & mobile).',
+      'Scoped hardware barcode scanner to the active tab so scanning in Products searches Products instead of adding to Billing.',
+    ],
+  },
+  {
+    id: 'upd_2026_12_11_v1_1',
+    version: 'v1.1',
+    date: '11 Dec 2026',
+    title: 'MRP on Receipts, Shop Expenses, Employee Calendar & Hardening',
+    type: 'update',
+    items: [
+      'Added MRP column and "YOU SAVED ON MRP" banner on 80mm & 58mm thermal bills.',
+      'Fixed partial-credit split reporting in Biller Closing Cash / Logout summary.',
+      'Added Shop Expenses ledger (auto-deducted from closing cash & exported to CA Excel).',
+      'Added Employee Calendar & Attendance under Settings → Staff & Roles, plus inline Category Rename.',
+      'Added Admin PIN override for invoice cancellations, offline sync outbox, print retry queue, and auto shift-close backup.',
+    ],
+  },
+];
+
+export const LATEST_NOTIFICATION_ID = APP_NOTIFICATIONS[0]?.id || '';
