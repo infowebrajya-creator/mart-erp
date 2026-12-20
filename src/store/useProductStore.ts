@@ -132,13 +132,23 @@ export function getVisibleCategories(
   includeAllOption = false
 ): string[] {
   const hiddenSet = new Set(hiddenCategories.map((h) => h.trim().toLowerCase()));
-  const merged = new Set<string>([
-    ...MART_CATEGORIES.filter((c) => c !== 'All Categories' && !hiddenSet.has(c.toLowerCase())),
-    ...customCategories.filter((c) => c && !hiddenSet.has(c.trim().toLowerCase())),
-    ...products.map((p) => p.category).filter((c) => c && !hiddenSet.has(c.trim().toLowerCase())),
-  ]);
-  const list = Array.from(merged);
-  return includeAllOption ? ['All Categories', ...list] : list;
+  const seen = new Set<string>();
+  const result: string[] = [];
+
+  const pushUnique = (raw?: string) => {
+    const clean = String(raw || '').trim().toUpperCase();
+    if (!clean || clean === 'ALL CATEGORIES') return;
+    const key = clean.toLowerCase();
+    if (hiddenSet.has(key) || seen.has(key)) return;
+    seen.add(key);
+    result.push(clean);
+  };
+
+  MART_CATEGORIES.forEach(pushUnique);
+  customCategories.forEach(pushUnique);
+  products.forEach((p) => pushUnique(p.category));
+
+  return includeAllOption ? ['All Categories', ...result] : result;
 }
 
 export const INITIAL_STATIONERY_PRODUCTS: Omit<Product, 'id' | 'createdAt' | 'updatedAt'>[] = [];
@@ -206,7 +216,7 @@ export const useProductStore = create<ProductState>((set, get) => ({
   setSelectedCategory: (category) => set({ selectedCategory: category }),
   setStatusFilter: (statusFilter) => set({ statusFilter }),
   addCustomCategory: (name) => {
-    const clean = name.trim();
+    const clean = name.trim().toUpperCase();
     if (!clean) return '';
     const current = get().customCategories;
     const hidden = get().hiddenCategories;
