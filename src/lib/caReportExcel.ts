@@ -561,6 +561,51 @@ export function exportCaMasterExcelWorkbook(data: CaReportData) {
     XLSX.utils.book_append_sheet(wb, wsExp, 'Shop Expenses');
   }
 
+  // ============================================================================
+  // SHEET 9: CANCELLED, VOID & CREDIT NOTE BILLS (AUDIT REPORT)
+  // ============================================================================
+  const cancelledList = data.cancelledInvoices || [];
+  const creditNotesList = (data.salesInvoices || []).filter((i) => i.invoiceType === 'credit_note');
+  const auditExceptionRows = [...cancelledList, ...creditNotesList];
+
+  if (auditExceptionRows.length > 0) {
+    const cancelAoa: any[][] = [
+      [`${shopProfile.shopName} - CANCELLED, VOID & CREDIT NOTE REPORT`],
+      [`Period: ${period.startDate} to ${period.endDate}`],
+      [],
+      [
+        'S.No', 'Invoice Number', 'Date', 'Record Type', 'Customer Name',
+        'Billed By', 'Payment Mode', 'Taxable (Rs.)', 'GST (Rs.)', 'Total Amount (Rs.)',
+        'Status', 'Void Reason / Audit Notes'
+      ]
+    ];
+
+    auditExceptionRows.forEach((inv, idx) => {
+      cancelAoa.push([
+        idx + 1,
+        inv.invoiceNumber,
+        inv.date,
+        inv.invoiceType === 'credit_note' ? 'CREDIT NOTE (RETURN)' : 'VOID / CANCELLED BILL',
+        inv.customerName || 'Cash Customer',
+        inv.createdBy || '',
+        (inv.paymentMode || '').toUpperCase(),
+        Number((inv.subtotal || 0).toFixed(2)),
+        Number((inv.totalGst || 0).toFixed(2)),
+        Number((inv.netPayable || 0).toFixed(2)),
+        (inv.status || '').toUpperCase(),
+        inv.notes || ''
+      ]);
+    });
+
+    const wsCancel = XLSX.utils.aoa_to_sheet(cancelAoa);
+    wsCancel['!cols'] = [
+      { wch: 6 }, { wch: 18 }, { wch: 12 }, { wch: 22 }, { wch: 22 },
+      { wch: 18 }, { wch: 14 }, { wch: 14 }, { wch: 12 }, { wch: 16 },
+      { wch: 14 }, { wch: 42 }
+    ];
+    XLSX.utils.book_append_sheet(wb, wsCancel, 'Cancelled & Void Bills');
+  }
+
   // Generate Excel binary and trigger download
   const wbOut = XLSX.write(wb, { bookType: 'xlsx', type: 'array' });
   const blob = new Blob([wbOut], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });

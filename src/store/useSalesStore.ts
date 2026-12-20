@@ -1294,24 +1294,9 @@ export const useSalesStore = create<SalesState>((set, get) => ({
     }
   },
 
-  clearAllSalesData: async (alsoClearSupabase = false) => {
-    set({ isLoading: true, error: null });
-    try {
-      await db.invoices.clear();
-      await db.stockMovements.clear();
-
-      if (alsoClearSupabase) {
-        const client = getSupabaseClient();
-        if (client) {
-          await client.from('invoice_items').delete().neq('id', 'all_rows_delete');
-          await client.from('invoices').delete().neq('id', 'all_rows_delete');
-        }
-      }
-
-      set({ invoices: [], isLoading: false });
-    } catch (e: any) {
-      set({ isLoading: false, error: e.message });
-      throw e;
-    }
+  clearAllSalesData: async () => {
+    throw new Error(
+      'Bulk deletion of finalized invoices is disabled for GST & Income Tax audit compliance. Use Void / Cancel Bill or Credit Note instead.'
+    );
   }
 }));

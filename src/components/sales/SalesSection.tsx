@@ -15,6 +15,7 @@ import { Invoice, PaymentMode, InvoiceType, InvoiceStatus } from '../../types';
 import { formatCurrency, formatDate } from '../../utils/formatters';
 import { triggerA5Print } from '../../lib/print';
 import { dispatchWhatsAppReceipt } from '../../lib/whatsappDispatcher';
+import { logComplianceEvent, recordOwnerLeakageAlert } from '../../lib/auditLogger';
 import { db } from '../../lib/db';
 import { 
   exportProductsCSV, exportInvoiceHeadersCSV, exportInvoiceItemsCSV, 
@@ -39,7 +40,7 @@ export const SalesSection: React.FC<SalesSectionProps> = ({ onToast, onNavigateT
   const { 
     invoices, isLoading, searchQuery, paymentFilter, dateRange, 
     setSearchQuery, setPaymentFilter, setDateRange, loadInvoices, cancelInvoice,
-    syncInvoicesWithSupabase, clearAllSalesData
+    syncInvoicesWithSupabase
   } = useSalesStore();
 
   const { products, loadProducts } = useProductStore();
@@ -54,8 +55,19 @@ export const SalesSection: React.FC<SalesSectionProps> = ({ onToast, onNavigateT
   const [selectedInvoice, setSelectedInvoice] = useState<Invoice | null>(null);
   const [isDetailModalOpen, setIsDetailModalOpen] = useState(false);
   const [isReversalModalOpen, setIsReversalModalOpen] = useState(false);
+  const [reversalReasonCode, setReversalReasonCode] = useState<'Customer Cancelled' | 'Wrong Entry' | 'Duplicate Bill' | 'Test Bill'>('Customer Cancelled');
   const [reversalReason, setReversalReason] = useState('');
+  const [reversalApprovedBy, setReversalApprovedBy] = useState<string | undefined>(undefined);
   const [isSubmittingReversal, setIsSubmittingReversal] = useState(false);
+  const [pendingReprintInvoice, setPendingReprintInvoice] = useState<Invoice | null>(null);
+  const [reprintCounts, setReprintCounts] = useState<Record<string, number>>(() => {
+    try {
+      const raw = localStorage.getItem('webrajya_reprint_counts');
+      return raw ? JSON.parse(raw) : {};
+    } catch {
+      return {};
+    }
+  });
   const [isExportModalOpen, setIsExportModalOpen] = useState(false);
   const [isShareReportsModalOpen, setIsShareReportsModalOpen] = useState(false);
   const [isCreditNoteModalOpen, setIsCreditNoteModalOpen] = useState(false);
@@ -78,18 +90,6 @@ export const SalesSection: React.FC<SalesSectionProps> = ({ onToast, onNavigateT
       onToast('error', 'Sync Failed', e?.message || 'Failed to sync with Supabase.');
     } finally {
       setIsSyncing(false);
-    }
-  };
-
-  const handleClearOldSalesData = async () => {
-    if (!window.confirm('Are you sure you want to remove all old/test sales bills? This will reset sales history to match your clean Supabase database.')) {
-      return;
-    }
-    try {
-      await clearAllSalesData(true);
-      onToast('success', 'Sales Data Reset', 'All old/test sales bills have been removed.');
-    } catch (e: any) {
-      onToast('error', 'Reset Failed', e?.message || 'Failed to reset sales data.');
     }
   };
 
@@ -245,6 +245,10 @@ export const SalesSection: React.FC<SalesSectionProps> = ({ onToast, onNavigateT
   } = stats;
 
   const handleConvertToBill = (inv: Invoice) => {
+    if (inv.invoiceType !== 'quotation') {
+      onToast('error', 'Action Blocked', 'Settled bills cannot be edited directly. Issue a Credit Note or Void with reason.');
+      return;
+    }
     loadInvoiceIntoActiveBill(inv);
     onToast('success', 'Quotation Converted', `Quotation #${inv.invoiceNumber} loaded into active invoice.`);
     if (onNavigateToBilling) {
@@ -252,9 +256,47 @@ export const SalesSection: React.FC<SalesSectionProps> = ({ onToast, onNavigateT
     }
   };
 
-  const handleReprintA5 = (inv: Invoice) => {
+  const executeReprint = (inv: Invoice, approvedBy?: string) => {
+    const nextCount = (reprintCounts[inv.id] || 0) + 1;
+    const updatedCounts = { ...reprintCounts, [inv.id]: nextCount };
+    setReprintCounts(updatedCounts);
+    try {
+      localStorage.setItem('webrajya_reprint_counts', JSON.stringify(updatedCounts));
+    } catch {}
+
+    void logComplianceEvent({
+      action: nextCount > 2 ? 'REPRINT_OVERRIDE' : 'REPRINT_INVOICE',
+      recordId: inv.id,
+      newPayload: { invoiceNumber: inv.invoiceNumber, reprintCount: nextCount },
+      userId: currentUser?.id,
+      userName: currentUser?.name || 'Staff',
+      userRole: currentUser?.role || 'staff',
+      approvedBy,
+      reasonNote: `Reprint #${nextCount}`,
+    });
+
+    if (nextCount > 2) {
+      recordOwnerLeakageAlert({
+        action: 'REPRINT_OVERRIDE',
+        recordId: inv.invoiceNumber,
+        summary: `Bill #${inv.invoiceNumber} reprinted ${nextCount} times`,
+        staffName: currentUser?.name || 'Staff',
+        approvedBy,
+      });
+    }
+
     setPreviewInvoice(inv);
     setIsPreviewModalOpen(true);
+  };
+
+  const handleReprintA5 = (inv: Invoice) => {
+    const currentCount = reprintCounts[inv.id] || 0;
+    const hasAdminPin = Boolean(billingSettings?.adminPinHash);
+    if (currentCount >= 2 && currentUser?.role !== 'admin' && hasAdminPin) {
+      setPendingReprintInvoice(inv);
+      return;
+    }
+    executeReprint(inv, currentUser?.role === 'admin' ? currentUser.name : undefined);
   };
 
   const handleOpenCreditNote = (inv: Invoice) => {
@@ -283,21 +325,51 @@ export const SalesSection: React.FC<SalesSectionProps> = ({ onToast, onNavigateT
     }
 
     setSelectedInvoice(inv);
+    setReversalReasonCode('Customer Cancelled');
     setReversalReason('');
+    setReversalApprovedBy(currentUser?.role === 'admin' ? currentUser.name : undefined);
     setIsReversalModalOpen(true);
   };
 
   const handleConfirmReversal = async () => {
     if (!selectedInvoice) return;
     if (!reversalReason.trim()) {
-      onToast('error', 'Reason Required', 'Please enter a valid reason for cancelling this invoice.');
+      onToast('error', 'Reason Required', 'Please enter a valid reason note for voiding this invoice.');
       return;
     }
 
+    const fullReason = `[${reversalReasonCode}] ${reversalReason.trim()}`;
     setIsSubmittingReversal(true);
     try {
-      await cancelInvoice(selectedInvoice.id, true, reversalReason.trim());
-      onToast('success', 'Invoice Cancelled & Reversed', `Invoice #${selectedInvoice.invoiceNumber} reversed. Stock restored and audit log written.`);
+      await cancelInvoice(selectedInvoice.id, true, fullReason);
+      await logComplianceEvent({
+        action: 'INVOICE_CANCELLED',
+        recordId: selectedInvoice.id,
+        originalPayload: {
+          invoiceNumber: selectedInvoice.invoiceNumber,
+          netPayable: selectedInvoice.netPayable,
+          paymentMode: selectedInvoice.paymentMode,
+          status: selectedInvoice.status,
+        },
+        newPayload: {
+          status: 'cancelled',
+          reasonCode: reversalReasonCode,
+        },
+        userId: currentUser?.id,
+        userName: currentUser?.name || 'Staff',
+        userRole: currentUser?.role || 'staff',
+        approvedBy: reversalApprovedBy || currentUser?.name,
+        reasonCode: reversalReasonCode,
+        reasonNote: reversalReason.trim(),
+      });
+      recordOwnerLeakageAlert({
+        action: 'INVOICE_CANCELLED',
+        recordId: selectedInvoice.invoiceNumber,
+        summary: `Voided Bill #${selectedInvoice.invoiceNumber} (₹${selectedInvoice.netPayable}) — ${fullReason}`,
+        staffName: currentUser?.name || 'Staff',
+        approvedBy: reversalApprovedBy,
+      });
+      onToast('success', 'Invoice Voided & Audited', `Invoice #${selectedInvoice.invoiceNumber} marked CANCELLED. Stock restored & immutable audit log written.`);
       setIsReversalModalOpen(false);
       setIsDetailModalOpen(false);
     } catch (err: any) {
@@ -1044,7 +1116,20 @@ export const SalesSection: React.FC<SalesSectionProps> = ({ onToast, onNavigateT
           </div>
 
           <div>
-            <label className="block text-xs font-bold text-[#172B4D] mb-1">Reason for Reversal / Cancellation *</label>
+            <label className="block text-xs font-bold text-[#172B4D] mb-1">
+              Standardized Void Reason <span className="text-red-600 font-black">*</span>
+            </label>
+            <select
+              value={reversalReasonCode}
+              onChange={(e) => setReversalReasonCode(e.target.value as any)}
+              className="w-full mb-2.5 px-3 py-2 bg-white border border-[#D8E1EC] rounded-lg text-xs font-bold text-[#172B4D] focus:outline-none focus:border-[#B91C1C]"
+            >
+              <option value="Customer Cancelled">Customer Cancelled</option>
+              <option value="Wrong Entry">Wrong Entry</option>
+              <option value="Duplicate Bill">Duplicate Bill</option>
+              <option value="Test Bill">Test Bill</option>
+            </select>
+            <label className="block text-xs font-bold text-[#172B4D] mb-1">Reason Note / Explanation *</label>
             <textarea
               rows={3}
               value={reversalReason}
@@ -1247,8 +1332,26 @@ export const SalesSection: React.FC<SalesSectionProps> = ({ onToast, onNavigateT
           setPendingReversalInvoice(null);
           if (target) {
             setSelectedInvoice(target);
+            setReversalReasonCode('Customer Cancelled');
             setReversalReason('');
+            setReversalApprovedBy('Admin PIN Override');
             setIsReversalModalOpen(true);
+          }
+        }}
+      />
+
+      {/* Manager / Admin PIN Override for >2 Reprints */}
+      <PinUnlockModal
+        isOpen={pendingReprintInvoice !== null}
+        title="Manager PIN Required for Reprint"
+        subtitle="Settled bill has already been printed twice. Enter Admin PIN to authorize reprint."
+        expectedPinHash={billingSettings?.adminPinHash || ''}
+        onClose={() => setPendingReprintInvoice(null)}
+        onSuccess={() => {
+          const target = pendingReprintInvoice;
+          setPendingReprintInvoice(null);
+          if (target) {
+            executeReprint(target, 'Admin PIN Override');
           }
         }}
       />

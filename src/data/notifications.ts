@@ -9,6 +9,19 @@ export interface AppNotification {
 
 export const APP_NOTIFICATIONS: AppNotification[] = [
   {
+    id: 'upd_2026_12_20_v1_7',
+    version: 'v1.7',
+    date: '20 Dec 2026',
+    title: 'GST & Income Tax Audit Compliance Hardening',
+    type: 'security',
+    items: [
+      'Disabled bulk sales deletion and locked settled bills (must use Void with standardized reason or Credit Note).',
+      'Added rich append-only audit trail (original/new snapshots, approved_by, reason_code, IST timestamp, device ID).',
+      'Added Manager PIN gate for >2x bill reprints plus Owner Leakage Alert tracking.',
+      'Added Cancelled & Void Bills sheet to CA Excel Reports and 72-month CGST Section 36 retention guard.',
+    ],
+  },
+  {
     id: 'upd_2026_12_19_v1_6',
     version: 'v1.6',
     date: '19 Dec 2026',

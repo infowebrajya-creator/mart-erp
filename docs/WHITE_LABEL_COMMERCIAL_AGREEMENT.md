@@ -250,3 +250,12 @@ Designation: `[Proprietor / Partner]`
 Date: `[DD/MM/YYYY]`  
 Shop Rubber Stamp:  
 
+
+
+---
+
+## Tax & Audit Compliance Policy (CGST Act, 2017 & Income Tax Act)
+
+1. **No Bill Deletion or Revenue Suppression:** WebRajya Invoice POS is a compliant digital billing and inventory platform. It **does not support hard deletion of finalized invoices, dual databases, or cash-bill suppression**.
+2. **Immutable Audit Trail:** All invoice creations, voids/cancellations (with mandatory standardized reasons), credit notes, and >2x reprints are permanently recorded in an append-only `audit_logs` ledger.
+3. **72-Month (6-Year) Data Retention:** In alignment with **Section 36 of the CGST Act, 2017**, financial invoices and audit logs are protected against automated purging for a minimum of **72 months**, with full export available prior to offboarding.
