@@ -9,6 +9,17 @@ export interface AppNotification {
 
 export const APP_NOTIFICATIONS: AppNotification[] = [
   {
+    id: 'upd_2026_12_20_v1_8',
+    version: 'v1.8',
+    date: '20 Dec 2026',
+    title: 'Admin-Only Hidden Master Data Export & Category Deduplication',
+    type: 'update',
+    items: [
+      'Fixed duplicate mixed-case vs. uppercase categories in product dropdowns.',
+      'Added Admin-only hidden Master Full-Data Export (13-sheet Excel & JSON) under Settings → Backup & Restore (unlocked with 5 clicks on heading or Alt+Shift+E + Admin PIN).',
+    ],
+  },
+  {
     id: 'upd_2026_12_20_v1_7',
     version: 'v1.7',
     date: '20 Dec 2026',
