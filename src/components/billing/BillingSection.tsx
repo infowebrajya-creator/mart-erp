@@ -797,7 +797,8 @@ export const BillingSection: React.FC<BillingSectionProps> = ({ isActiveTab = tr
   };
 
   const validateCustomerForKhataOrWallet = (resolvedMode: string): boolean => {
-    const needsCustomer = resolvedMode === 'credit' || (keepChangeInWallet && changeReturnAmount > 0);
+    const requireAll = billingSettings?.requireCustomerDetails !== false;
+    const needsCustomer = requireAll || resolvedMode === 'credit' || (keepChangeInWallet && changeReturnAmount > 0);
     if (!needsCustomer) return true;
     const cleanName = customerName.trim();
     const cleanMobileDigits = customerMobile.replace(/\D/g, '');
@@ -809,10 +810,12 @@ export const BillingSection: React.FC<BillingSectionProps> = ({ isActiveTab = tr
       playError();
       onToast(
         'error',
-        'Invalid Customer Data',
+        'Customer Details Required',
         resolvedMode === 'credit'
           ? 'Please enter valid Customer Name and 10-digit Mobile to give Khata Credit.'
-          : 'Please enter valid Customer Name and 10-digit Mobile to keep amount in Khata Wallet.'
+          : keepChangeInWallet && changeReturnAmount > 0
+          ? 'Please enter valid Customer Name and 10-digit Mobile to keep amount in Khata Wallet.'
+          : 'Please enter Customer Name and 10-digit Mobile Number before saving this bill.'
       );
       return false;
     }
@@ -1121,6 +1124,7 @@ export const BillingSection: React.FC<BillingSectionProps> = ({ isActiveTab = tr
       onToast('error', 'Empty Bill', 'Cannot save bill without items.');
       return;
     }
+    if (!validateCustomerForKhataOrWallet('cash')) return;
     setIsSubmitting(true);
 
     try {

@@ -9,6 +9,17 @@ export interface AppNotification {
 
 export const APP_NOTIFICATIONS: AppNotification[] = [
   {
+    id: 'upd_2026_12_21_v1_9',
+    version: 'v1.9',
+    date: '21 Dec 2026',
+    title: 'Mandatory Customer Details Toggle in General Settings',
+    type: 'update',
+    items: [
+      'Customer Name and 10-digit Mobile Number are now mandatory before saving or printing any bill.',
+      'Added an ON/OFF toggle ("Mandatory Customer Details Before Saving Bill") under Settings → General Settings.',
+    ],
+  },
+  {
     id: 'upd_2026_12_20_v1_8',
     version: 'v1.8',
     date: '20 Dec 2026',

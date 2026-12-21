@@ -263,6 +263,7 @@ export interface BillingSettings {
   soundEnabled?: boolean;
   showQuickSettleButton?: boolean;
   enableMultipleBillingCarts?: boolean;
+  requireCustomerDetails?: boolean;
 }
 
 export type UserRole = 'admin' | 'manager' | 'salesperson' | 'cashier';
