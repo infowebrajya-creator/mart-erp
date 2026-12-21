@@ -770,16 +770,18 @@ export const BillingSection: React.FC<BillingSectionProps> = ({ isActiveTab = tr
       return {
         mode: 'split',
         paidAmount: totalTenderedAmount,
-        balanceAmount: 0,
+        balanceAmount: creditDueAmount > 0.05 ? creditDueAmount : 0,
         cashAmount: netCash,
         upiAmount: effectiveOnlinePaid
       };
     }
     if (effectiveOnlinePaid > 0 && effectiveCashPaid === 0) {
       return {
-        mode: 'upi',
+        mode: creditDueAmount > 0.05 ? 'split' : 'upi',
         paidAmount: effectiveOnlinePaid,
-        balanceAmount: 0
+        balanceAmount: creditDueAmount > 0.05 ? creditDueAmount : 0,
+        cashAmount: 0,
+        upiAmount: effectiveOnlinePaid
       };
     }
     if (creditDueAmount > 0.05) {

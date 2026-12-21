@@ -133,10 +133,15 @@ export const CashSessionFlowModal: React.FC = () => {
         walletAddedTotal += inv.walletAdded;
       }
 
+      const creditDue =
+        inv.paymentMode === 'credit'
+          ? Math.min(amt, Math.max(0, Number(inv.balanceAmount ?? amt)))
+          : Math.min(amt, Math.max(0, Number(inv.balanceAmount || 0)));
+      const paidNow = Math.max(0, Number((amt - creditDue).toFixed(2)));
+
       if (inv.paymentMode === 'split') {
         const cAmt = Number(inv.cashAmount || 0);
         const oAmt = Number(inv.upiAmount || 0);
-        const crAmt = Number(inv.balanceAmount || 0);
         if (cAmt > 0) {
           byMode.CASH.sales += cAmt;
           byMode.CASH.bills += 1;
@@ -148,24 +153,19 @@ export const CashSessionFlowModal: React.FC = () => {
           byMode.UPI.bills += 1;
           byMode.UPI.txns += 1;
         }
-        if (crAmt > 0) {
-          byMode.CREDIT.sales += crAmt;
-          byMode.CREDIT.bills += 1;
-          byMode.CREDIT.txns += 1;
-          creditSales += crAmt;
-        }
       } else if (inv.paymentMode === 'upi') {
-        byMode.UPI.sales += amt;
-        byMode.UPI.bills += 1;
-        byMode.UPI.txns += 1;
+        if (paidNow > 0) {
+          byMode.UPI.sales += paidNow;
+          byMode.UPI.bills += 1;
+          byMode.UPI.txns += 1;
+        }
       } else if (inv.paymentMode === 'card') {
-        byMode.CARD.sales += amt;
-        byMode.CARD.bills += 1;
-        byMode.CARD.txns += 1;
+        if (paidNow > 0) {
+          byMode.CARD.sales += paidNow;
+          byMode.CARD.bills += 1;
+          byMode.CARD.txns += 1;
+        }
       } else if (inv.paymentMode === 'credit') {
-        const creditDue = Math.min(amt, Math.max(0, Number(inv.balanceAmount ?? amt)));
-        const paidNow = Math.max(0, Number((amt - creditDue).toFixed(2)));
-
         if (paidNow > 0) {
           const uAmt = Number(inv.upiAmount || 0);
           const cAmt = Number(inv.cashAmount || 0);
@@ -188,18 +188,20 @@ export const CashSessionFlowModal: React.FC = () => {
             cashSales += paidNow;
           }
         }
-
-        if (creditDue > 0) {
-          byMode.CREDIT.sales += creditDue;
-          byMode.CREDIT.bills += 1;
-          byMode.CREDIT.txns += 1;
-          creditSales += creditDue;
-        }
       } else {
-        byMode.CASH.sales += amt;
-        byMode.CASH.bills += 1;
-        byMode.CASH.txns += 1;
-        cashSales += amt;
+        if (paidNow > 0) {
+          byMode.CASH.sales += paidNow;
+          byMode.CASH.bills += 1;
+          byMode.CASH.txns += 1;
+          cashSales += paidNow;
+        }
+      }
+
+      if (creditDue > 0) {
+        byMode.CREDIT.sales += creditDue;
+        byMode.CREDIT.bills += 1;
+        byMode.CREDIT.txns += 1;
+        creditSales += creditDue;
       }
     }
 

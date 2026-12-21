@@ -133,11 +133,14 @@ export const DailyCashRegisterModal: React.FC<DailyCashRegisterModalProps> = ({
   // Calculations (include split & partial-credit bills accurately in Cash, UPI & Credit totals)
   const cashSalesTotal = useMemo(() => {
     return todayInvoices.reduce((sum, i) => {
-      if (i.paymentMode === 'cash') return sum + i.netPayable;
+      const creditDue =
+        i.paymentMode === 'credit'
+          ? Math.min(i.netPayable, Math.max(0, Number(i.balanceAmount ?? i.netPayable)))
+          : Math.min(i.netPayable, Math.max(0, Number(i.balanceAmount || 0)));
+      const paidNow = Math.max(0, i.netPayable - creditDue);
+      if (i.paymentMode === 'cash') return sum + paidNow;
       if (i.paymentMode === 'split') return sum + Number(i.cashAmount || 0);
       if (i.paymentMode === 'credit') {
-        const creditDue = Math.min(i.netPayable, Math.max(0, Number(i.balanceAmount ?? i.netPayable)));
-        const paidNow = Math.max(0, i.netPayable - creditDue);
         if (i.cashAmount || i.upiAmount) return sum + Number(i.cashAmount || 0);
         return sum + paidNow;
       }
@@ -147,7 +150,9 @@ export const DailyCashRegisterModal: React.FC<DailyCashRegisterModalProps> = ({
 
   const upiSalesTotal = useMemo(() => {
     return todayInvoices.reduce((sum, i) => {
-      if (i.paymentMode === 'upi') return sum + i.netPayable;
+      const creditDue = Math.min(i.netPayable, Math.max(0, Number(i.balanceAmount || 0)));
+      const paidNow = Math.max(0, i.netPayable - creditDue);
+      if (i.paymentMode === 'upi') return sum + paidNow;
       if (i.paymentMode === 'split') return sum + Number(i.upiAmount || 0);
       if (i.paymentMode === 'credit' && i.upiAmount) return sum + Number(i.upiAmount || 0);
       return sum;
@@ -156,14 +161,14 @@ export const DailyCashRegisterModal: React.FC<DailyCashRegisterModalProps> = ({
 
   const otherSalesTotal = useMemo(() => {
     return todayInvoices.reduce((sum, i) => {
-      if (i.paymentMode === 'credit') {
-        const creditDue = Math.min(i.netPayable, Math.max(0, Number(i.balanceAmount ?? i.netPayable)));
-        return sum + creditDue;
+      const creditDue =
+        i.paymentMode === 'credit'
+          ? Math.min(i.netPayable, Math.max(0, Number(i.balanceAmount ?? i.netPayable)))
+          : Math.min(i.netPayable, Math.max(0, Number(i.balanceAmount || 0)));
+      if (i.paymentMode !== 'cash' && i.paymentMode !== 'upi' && i.paymentMode !== 'split' && i.paymentMode !== 'credit') {
+        return sum + Math.max(0, i.netPayable - creditDue) + creditDue;
       }
-      if (i.paymentMode !== 'cash' && i.paymentMode !== 'upi' && i.paymentMode !== 'split') {
-        return sum + i.netPayable;
-      }
-      return sum;
+      return sum + creditDue;
     }, 0);
   }, [todayInvoices]);
 
