@@ -431,3 +431,366 @@ export async function exportMasterFullDataExcel(): Promise<{
     },
   };
 }
+
+export interface MasterImportSummary {
+  products: number;
+  batches: number;
+  serials: number;
+  customers: number;
+  suppliers: number;
+  invoices: number;
+  purchases: number;
+  stockMovements: number;
+  shopExpenses: number;
+  staffAttendance: number;
+}
+
+// 8. Admin-Only Master Full-Data Excel Workbook Import (.xlsx)
+export async function importMasterFullDataExcel(file: File): Promise<MasterImportSummary> {
+  const buffer = await file.arrayBuffer();
+  const wb = XLSX.read(buffer, { type: 'array' });
+
+  const readSheetRows = (sheetName: string): Record<string, any>[] => {
+    const ws = wb.Sheets[sheetName];
+    if (!ws) return [];
+    return XLSX.utils.sheet_to_json<Record<string, any>>(ws, { defval: '' });
+  };
+
+  const nowIso = new Date().toISOString();
+  const summary: MasterImportSummary = {
+    products: 0,
+    batches: 0,
+    serials: 0,
+    customers: 0,
+    suppliers: 0,
+    invoices: 0,
+    purchases: 0,
+    stockMovements: 0,
+    shopExpenses: 0,
+    staffAttendance: 0,
+  };
+
+  // 1. Products Catalog
+  const prodRows = readSheetRows('Products Catalog');
+  if (prodRows.length > 0) {
+    const mapped = prodRows
+      .filter((r) => r.ID && r['Product Name'])
+      .map((r) => ({
+        id: String(r.ID),
+        sku: String(r.SKU || r.ID).toUpperCase(),
+        barcode: String(r.Barcode || ''),
+        name: String(r['Product Name']).toUpperCase(),
+        category: String(r.Category || 'UNCATEGORIZED').toUpperCase(),
+        packInfo: String(r.Pack || '1*1'),
+        unit: (String(r.Unit || 'Pcs') as any),
+        mrp: Number(r.MRP || 0),
+        purchaseRate: Number(r['Purchase Rate'] || 0),
+        saleRate: Number(r['Sale Rate'] || 0),
+        hsnCode: String(r.HSN || '4820'),
+        gstRate: (Number(r['GST %'] ?? 12) as any),
+        taxType: (String(r['Tax Type'] || 'inclusive') as any),
+        stockQty: Number(r['Stock Qty'] || 0),
+        minStockLevel: Number(r['Min Stock'] || 5),
+        isActive: String(r.Active || 'YES').toUpperCase() !== 'NO',
+        createdAt: String(r['Updated At'] || nowIso),
+        updatedAt: String(r['Updated At'] || nowIso),
+        synced: false,
+      }));
+    if (mapped.length > 0) {
+      await db.products.bulkPut(mapped);
+      summary.products = mapped.length;
+    }
+  }
+
+  // 2. Batches & Expiry
+  const batchRows = readSheetRows('Batches & Expiry');
+  if (batchRows.length > 0) {
+    const mapped = batchRows
+      .filter((r) => r['Batch ID'] && r['Product ID'])
+      .map((r) => ({
+        id: String(r['Batch ID']),
+        productId: String(r['Product ID']),
+        batchNo: String(r['Batch No'] || 'DEFAULT'),
+        mrp: Number(r.MRP || 0),
+        purchasePrice: Number(r['Purchase Price'] || 0),
+        salePrice: Number(r['Sale Price'] || 0),
+        wholesalePrice: r['Wholesale Price'] !== '' ? Number(r['Wholesale Price']) : undefined,
+        stockQty: Number(r['Stock Qty'] || 0),
+        expiryDate: r['Expiry Date'] ? String(r['Expiry Date']) : undefined,
+        isActive: String(r.Active || 'YES').toUpperCase() !== 'NO',
+        createdAt: String(r['Updated At'] || nowIso),
+        updatedAt: String(r['Updated At'] || nowIso),
+        synced: false,
+      }));
+    if (mapped.length > 0) {
+      await db.productBatches.bulkPut(mapped);
+      summary.batches = mapped.length;
+    }
+  }
+
+  // 3. Product Serials
+  const serialRows = readSheetRows('Product Serials');
+  if (serialRows.length > 0) {
+    const mapped = serialRows
+      .filter((r) => r.ID && r['Serial Number'])
+      .map((r) => ({
+        id: String(r.ID),
+        productId: String(r['Product ID'] || ''),
+        serialNumber: String(r['Serial Number']),
+        status: (String(r.Status || 'available') as any),
+        invoiceId: r['Invoice ID'] ? String(r['Invoice ID']) : undefined,
+        soldAt: r['Sold Date'] ? String(r['Sold Date']) : undefined,
+        createdAt: String(r['Created At'] || nowIso),
+      }));
+    if (mapped.length > 0) {
+      await db.productSerials.bulkPut(mapped);
+      summary.serials = mapped.length;
+    }
+  }
+
+  // 4. Customer Khata & Wallet
+  const custRows = readSheetRows('Customer Khata & Wallet');
+  if (custRows.length > 0) {
+    const mapped = custRows
+      .filter((r) => r['Customer ID'] && r.Name)
+      .map((r) => ({
+        id: String(r['Customer ID']),
+        name: String(r.Name),
+        mobile: String(r.Mobile || ''),
+        email: r.Email ? String(r.Email) : undefined,
+        gstin: r.GSTIN ? String(r.GSTIN) : undefined,
+        address: r.Address ? String(r.Address) : undefined,
+        creditBalance: Number(r['Khata Balance (Due)'] || 0),
+        walletBalance: Number(r['Wallet Balance (Advance)'] || 0),
+        createdAt: String(r['Created At'] || nowIso),
+      }));
+    if (mapped.length > 0) {
+      await db.customers.bulkPut(mapped);
+      summary.customers = mapped.length;
+    }
+  }
+
+  // 5. Suppliers Ledger
+  const supRows = readSheetRows('Suppliers Ledger');
+  if (supRows.length > 0) {
+    const mapped = supRows
+      .filter((r) => r['Supplier ID'] && r.Name)
+      .map((r) => ({
+        id: String(r['Supplier ID']),
+        name: String(r.Name),
+        mobile: String(r.Mobile || ''),
+        gstin: r.GSTIN ? String(r.GSTIN) : undefined,
+        address: r.Address ? String(r.Address) : undefined,
+        balancePayable: Number(r['Balance Payable'] || 0),
+        createdAt: String(r['Created At'] || nowIso),
+      }));
+    if (mapped.length > 0) {
+      await db.suppliers.bulkPut(mapped);
+      summary.suppliers = mapped.length;
+    }
+  }
+
+  // 6 & 7. Sales Invoices + Line Items
+  const invRows = readSheetRows('Sales Invoices');
+  const lineItemRows = readSheetRows('Sales Line Items');
+  const itemsByInvoice = new Map<string, any[]>();
+  lineItemRows.forEach((lr, idx) => {
+    const invNo = String(lr['Invoice #'] || '');
+    if (!invNo) return;
+    const arr = itemsByInvoice.get(invNo) || [];
+    const gstAmt = Number(lr['GST Amt'] || 0);
+    arr.push({
+      id: `imp_${invNo}_${idx}`,
+      productId: String(lr.SKU || lr.Barcode || `imp_prod_${idx}`),
+      sku: String(lr.SKU || ''),
+      barcode: String(lr.Barcode || ''),
+      productName: String(lr['Product Name'] || ''),
+      hsnCode: String(lr.HSN || ''),
+      unit: 'Pcs',
+      qty: Number(lr.Qty || 1),
+      freeQty: Number(lr['Free Qty'] || 0),
+      mrp: Number(lr.MRP || 0),
+      unitRate: Number(lr.Rate || 0),
+      discountPct: 0,
+      discountAmount: Number(lr.Discount || 0),
+      taxableAmount: Number(lr.Taxable || 0),
+      gstRate: Number(lr['GST %'] || 0),
+      cgstAmount: Number((gstAmt / 2).toFixed(2)),
+      sgstAmount: Number((gstAmt / 2).toFixed(2)),
+      igstAmount: 0,
+      totalAmount: Number(lr['Line Total'] || 0),
+    });
+    itemsByInvoice.set(invNo, arr);
+  });
+
+  if (invRows.length > 0) {
+    const mapped = invRows
+      .filter((r) => r['Invoice #'])
+      .map((r) => {
+        const invNo = String(r['Invoice #']);
+        const totalGst = Number(r.GST || 0);
+        return {
+          id: `imp_inv_${invNo}`,
+          invoiceNumber: invNo,
+          invoiceType: (String(r.Type || 'gst') as any),
+          date: String(r.Date || nowIso.slice(0, 10)),
+          time: String(r.Time || ''),
+          createdBy: r['Billed By'] ? String(r['Billed By']) : undefined,
+          customerName: String(r.Customer || 'Cash Customer'),
+          customerMobile: String(r.Mobile || ''),
+          paymentMode: (String(r['Payment Mode'] || 'cash') as any),
+          items: itemsByInvoice.get(invNo) || [],
+          subtotal: Number(r.Subtotal || 0),
+          totalDiscount: Number(r.Discount || 0),
+          totalGst,
+          cgstTotal: Number((totalGst / 2).toFixed(2)),
+          sgstTotal: Number((totalGst / 2).toFixed(2)),
+          igstTotal: 0,
+          freightAmount: 0,
+          roundOff: 0,
+          isInterstate: false,
+          netPayable: Number(r['Net Payable'] || 0),
+          paidAmount: Number(r.Paid || 0),
+          balanceAmount: Number(r['Balance Due'] || 0),
+          status: (String(r.Status || 'completed') as any),
+          notes: r.Notes ? String(r.Notes) : undefined,
+          createdAt: String(r.Date ? `${r.Date}T12:00:00.000Z` : nowIso),
+          synced: false,
+        };
+      });
+    if (mapped.length > 0) {
+      await db.invoices.bulkPut(mapped);
+      summary.invoices = mapped.length;
+    }
+  }
+
+  // 9. Stock Movements
+  const movRows = readSheetRows('Stock Movements');
+  if (movRows.length > 0) {
+    const mapped = movRows
+      .filter((r) => r.ID && r['Product Name'])
+      .map((r) => ({
+        id: String(r.ID),
+        productId: String(r.ID),
+        productName: String(r['Product Name']),
+        type: (String(r.Type || 'adjustment') as any),
+        quantityChange: Number(r['Qty Change'] || 0),
+        previousStock: Number(r['Previous Stock'] || 0),
+        newStock: Number(r['New Stock'] || 0),
+        reason: String(r.Reason || 'Master Import'),
+        referenceId: r['Ref ID'] ? String(r['Ref ID']) : undefined,
+        createdAt: String(r['Created At'] || nowIso),
+      }));
+    if (mapped.length > 0) {
+      await db.stockMovements.bulkPut(mapped);
+      summary.stockMovements = mapped.length;
+    }
+  }
+
+  // 10. Shop Expenses
+  const expRows = readSheetRows('Shop Expenses');
+  if (expRows.length > 0) {
+    const mapped = expRows
+      .filter((r) => r.ID)
+      .map((r) => ({
+        id: String(r.ID),
+        date: String(r.Date || nowIso.slice(0, 10)),
+        time: String(r.Time || ''),
+        category: (String(r.Category || 'Other') as any),
+        description: String(r.Description || ''),
+        paymentMode: (String(r.Mode || 'CASH').toLowerCase() === 'upi' ? 'upi' : 'cash') as 'cash' | 'upi',
+        amount: Number(r.Amount || 0),
+        staffName: r.Staff ? String(r.Staff) : undefined,
+        sessionId: r['Session ID'] ? String(r['Session ID']) : undefined,
+        createdAt: String(r.Date ? `${r.Date}T12:00:00.000Z` : nowIso),
+        synced: false,
+      }));
+    if (mapped.length > 0) {
+      await db.shopExpenses.bulkPut(mapped);
+      summary.shopExpenses = mapped.length;
+    }
+  }
+
+  // 12. Staff Attendance
+  const attRows = readSheetRows('Staff Attendance');
+  if (attRows.length > 0) {
+    const mapped = attRows
+      .filter((r) => r.ID && r['Staff Name'] && r.Date)
+      .map((r) => ({
+        id: String(r.ID),
+        staffId: String(r.ID).split('_')[0] || String(r['Staff Name']),
+        staffName: String(r['Staff Name']),
+        date: String(r.Date),
+        status: (String(r.Status || 'present') as any),
+        shiftStart: r['Shift Start'] ? String(r['Shift Start']) : undefined,
+        shiftEnd: r['Shift End'] ? String(r['Shift End']) : undefined,
+        notes: String(r.Notes || ''),
+        markedBy: r['Marked By'] ? String(r['Marked By']) : undefined,
+        updatedAt: nowIso,
+        synced: false,
+      }));
+    if (mapped.length > 0) {
+      await db.staffAttendance.bulkPut(mapped);
+      summary.staffAttendance = mapped.length;
+    }
+  }
+
+  return summary;
+}
+
+// 9. Complete JSON Snapshot Import (supports WebRajya_ShiftBackup_*.json)
+export async function importFullLocalBackupJson(jsonText: string): Promise<MasterImportSummary> {
+  const parsed = JSON.parse(jsonText);
+  const d = parsed?.data || parsed || {};
+  const summary: MasterImportSummary = {
+    products: 0,
+    batches: 0,
+    serials: 0,
+    customers: 0,
+    suppliers: 0,
+    invoices: 0,
+    purchases: 0,
+    stockMovements: 0,
+    shopExpenses: 0,
+    staffAttendance: 0,
+  };
+
+  if (Array.isArray(d.products) && d.products.length > 0) {
+    await db.products.bulkPut(d.products.map((p: any) => ({ ...p, synced: false })));
+    summary.products = d.products.length;
+  }
+  if (Array.isArray(d.productBatches) && d.productBatches.length > 0) {
+    await db.productBatches.bulkPut(d.productBatches.map((b: any) => ({ ...b, synced: false })));
+    summary.batches = d.productBatches.length;
+  }
+  if (Array.isArray(d.customers) && d.customers.length > 0) {
+    await db.customers.bulkPut(d.customers);
+    summary.customers = d.customers.length;
+  }
+  if (Array.isArray(d.suppliers) && d.suppliers.length > 0) {
+    await db.suppliers.bulkPut(d.suppliers);
+    summary.suppliers = d.suppliers.length;
+  }
+  if (Array.isArray(d.invoices) && d.invoices.length > 0) {
+    await db.invoices.bulkPut(d.invoices.map((i: any) => ({ ...i, synced: false })));
+    summary.invoices = d.invoices.length;
+  }
+  if (Array.isArray(d.purchaseInvoices) && d.purchaseInvoices.length > 0) {
+    await db.purchaseInvoices.bulkPut(d.purchaseInvoices);
+    summary.purchases = d.purchaseInvoices.length;
+  }
+  if (Array.isArray(d.shopExpenses) && d.shopExpenses.length > 0) {
+    await db.shopExpenses.bulkPut(d.shopExpenses.map((e: any) => ({ ...e, synced: false })));
+    summary.shopExpenses = d.shopExpenses.length;
+  }
+  if (Array.isArray(d.staffAttendance) && d.staffAttendance.length > 0) {
+    await db.staffAttendance.bulkPut(d.staffAttendance.map((a: any) => ({ ...a, synced: false })));
+    summary.staffAttendance = d.staffAttendance.length;
+  }
+  if (Array.isArray(d.stockMovements) && d.stockMovements.length > 0) {
+    await db.stockMovements.bulkPut(d.stockMovements);
+    summary.stockMovements = d.stockMovements.length;
+  }
+
+  return summary;
+}

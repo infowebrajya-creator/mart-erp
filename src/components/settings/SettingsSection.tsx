@@ -18,7 +18,10 @@ import { useSalesStore } from '../../store/useSalesStore';
 import { useCustomerStore } from '../../store/useCustomerStore';
 import { usePurchaseStore } from '../../store/usePurchaseStore';
 import { useAuthStore } from '../../store/useAuthStore';
-import { exportMasterFullDataExcel, exportFullLocalBackupJson } from '../../lib/exportProcessor';
+import { exportMasterFullDataExcel, exportFullLocalBackupJson, importMasterFullDataExcel, importFullLocalBackupJson } from '../../lib/exportProcessor';
+import { flushOfflineBuffer } from '../../lib/realtimeSync';
+import { useBatchStore } from '../../store/useBatchStore';
+import { useExpenseStore } from '../../store/useExpenseStore';
 import { logComplianceEvent } from '../../lib/auditLogger';
 import { ShopProfileSchema } from '../../utils/validation';
 import { PaperSize, PrintEngine, BillingSettings, SilentPrintMode } from '../../types';
@@ -84,55 +87,69 @@ export const SettingsSection: React.FC<SettingsSectionProps> = ({ onToast }) => 
   );
   const currentUser = useAuthStore((s) => s.user);
   const isAdminUser = currentUser?.role === 'admin';
-  const [masterRevealCount, setMasterRevealCount] = useState(0);
-  const [isMasterExportRevealed, setIsMasterExportRevealed] = useState(false);
-  const [pendingMasterExportType, setPendingMasterExportType] = useState<'excel' | 'json' | null>(null);
+  const [pendingMasterAction, setPendingMasterAction] = useState<{
+    kind: 'export_excel' | 'export_json' | 'import_file';
+    file?: File;
+  } | null>(null);
   const [isExportingMaster, setIsExportingMaster] = useState(false);
 
-  useEffect(() => {
-    if (!isAdminUser) return;
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.altKey && e.shiftKey && e.key.toLowerCase() === 'e') {
-        e.preventDefault();
-        setIsMasterExportRevealed((prev) => !prev);
-      }
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [isAdminUser]);
+  const reloadAllStoresAfterImport = async () => {
+    await Promise.all([
+      loadProducts(true),
+      loadInvoices(),
+      useCustomerStore.getState().loadCustomers(true),
+      useBatchStore.getState().loadBatches(true),
+      useExpenseStore.getState().loadExpenses(),
+    ]).catch(() => {});
+    flushOfflineBuffer().catch(() => {});
+  };
 
-  const executeMasterExport = async (type: 'excel' | 'json') => {
+  const executeMasterAction = async (action: { kind: 'export_excel' | 'export_json' | 'import_file'; file?: File }) => {
     setIsExportingMaster(true);
     try {
-      if (type === 'excel') {
+      if (action.kind === 'export_excel') {
         const res = await exportMasterFullDataExcel();
         onToast('success', 'Master Excel Exported', `Exported all ${res.totalSheets} sheets (${res.counts.products} products, ${res.counts.customers} customers, ${res.counts.invoices} bills).`);
-      } else {
+      } else if (action.kind === 'export_json') {
         await exportFullLocalBackupJson();
-        onToast('success', 'Master JSON Exported', 'Complete local database snapshot downloaded.');
+        onToast('success', 'Complete JSON Backup Downloaded', 'Full local database snapshot saved.');
+      } else if (action.kind === 'import_file' && action.file) {
+        const isJson = action.file.name.toLowerCase().endsWith('.json');
+        const summary = isJson
+          ? await importFullLocalBackupJson(await action.file.text())
+          : await importMasterFullDataExcel(action.file);
+        await reloadAllStoresAfterImport();
+        onToast(
+          'success',
+          'Master Data Restored',
+          `Imported ${summary.products} products, ${summary.customers} customers, ${summary.invoices} invoices, ${summary.shopExpenses} expenses.`
+        );
       }
+
       await logComplianceEvent({
         action: 'INVOICE_CREATED',
-        recordId: `master_export_${type}`,
-        newPayload: { exportType: type, scope: 'ALL_TABLES' },
+        recordId: `master_${action.kind}`,
+        newPayload: { action: action.kind, fileName: action.file?.name || null },
         userId: currentUser?.id,
         userName: currentUser?.name || 'Admin',
         userRole: currentUser?.role || 'admin',
-        reasonCode: 'ADMIN_MASTER_EXPORT',
-        reasonNote: `Admin exported full master ${type.toUpperCase()}`,
+        reasonCode: 'ADMIN_MASTER_BACKUP',
+        reasonNote: `Admin executed ${action.kind}`,
       });
+    } catch (err: any) {
+      onToast('error', 'Master Operation Failed', err?.message || 'Could not process file.');
     } finally {
       setIsExportingMaster(false);
     }
   };
 
-  const triggerMasterExport = (type: 'excel' | 'json') => {
+  const triggerMasterAction = (action: { kind: 'export_excel' | 'export_json' | 'import_file'; file?: File }) => {
     if (!isAdminUser) return;
     if (billingForm.adminPinHash) {
-      setPendingMasterExportType(type);
+      setPendingMasterAction(action);
       return;
     }
-    void executeMasterExport(type);
+    void executeMasterAction(action);
   };
 
   // Gemini AI Key State
@@ -2835,20 +2852,7 @@ export const SettingsSection: React.FC<SettingsSectionProps> = ({ onToast }) => 
 
         {activeTab === 'backup' && (
           <div className="max-w-2xl space-y-6">
-            <h3
-              onClick={() => {
-                if (!isAdminUser) return;
-                const next = masterRevealCount + 1;
-                if (next >= 5) {
-                  setMasterRevealCount(0);
-                  setIsMasterExportRevealed((prev) => !prev);
-                } else {
-                  setMasterRevealCount(next);
-                }
-              }}
-              className="text-sm font-extrabold text-[#172B4D] uppercase tracking-wider border-b border-[#D8E1EC] pb-2 select-none"
-              title={isAdminUser ? 'Backup & Restore' : undefined}
-            >
+            <h3 className="text-sm font-extrabold text-[#172B4D] uppercase tracking-wider border-b border-[#D8E1EC] pb-2">
               Database Backup & JSON Data Management
             </h3>
 
@@ -2892,37 +2896,51 @@ export const SettingsSection: React.FC<SettingsSectionProps> = ({ onToast }) => 
               </label>
             </div>
 
-            {/* Hidden Admin-Only Master Full Data Export (5 clicks on heading or Alt+Shift+E) */}
-            {isAdminUser && isMasterExportRevealed && (
+            {/* Admin-Only Master Full Data Export & Import (Hidden from normal staff) */}
+            {isAdminUser && (
               <div className="p-4 bg-[#FEF2F2] border-2 border-[#FCA5A5] rounded-xl space-y-3">
                 <div className="flex items-center justify-between">
                   <div className="font-black text-[#991B1B] flex items-center gap-1.5 text-xs uppercase tracking-wide">
-                    <Lock className="w-4 h-4" /> Admin Master Vault — Export All Data (13 Sheets)
+                    <Lock className="w-4 h-4" /> Master Full Data Export & Import (13 Sheets)
                   </div>
                   <span className="text-[10px] font-bold bg-[#991B1B] text-white px-2 py-0.5 rounded">ADMIN ONLY</span>
                 </div>
                 <p className="text-[11px] text-[#7F1D1D]">
-                  Exports all Products, Batches/Expiry, Serials, Customer Khatas & Wallets, Suppliers, Sales Invoices, Line Items, Purchases, Stock Movements, Shop Expenses, Cash Sessions, Staff Attendance, and Audit Logs.
+                  Export or restore Products, Batches, Serials, Customers (Khatas & Wallets), Suppliers, Sales Invoices, Line Items, Purchases, Stock Movements, Shop Expenses, Cash Sessions, Staff Attendance, and Audit Logs.
                 </p>
                 <div className="flex flex-wrap gap-2">
                   <button
                     type="button"
                     disabled={isExportingMaster}
-                    onClick={() => triggerMasterExport('excel')}
+                    onClick={() => triggerMasterAction({ kind: 'export_excel' })}
                     className="px-4 py-2 bg-[#991B1B] hover:bg-[#7F1D1D] disabled:opacity-50 text-white rounded-lg text-xs font-extrabold flex items-center gap-1.5 shadow-xs cursor-pointer"
                   >
                     <Download className="w-4 h-4" />
-                    {isExportingMaster ? 'Exporting...' : 'Export Master Excel (.xlsx)'}
+                    {isExportingMaster ? 'Processing...' : 'Master Full Data Excel Export (.xlsx)'}
                   </button>
                   <button
                     type="button"
                     disabled={isExportingMaster}
-                    onClick={() => triggerMasterExport('json')}
+                    onClick={() => triggerMasterAction({ kind: 'export_json' })}
                     className="px-4 py-2 bg-white hover:bg-rose-50 text-[#991B1B] border border-[#FCA5A5] rounded-lg text-xs font-extrabold flex items-center gap-1.5 cursor-pointer"
                   >
                     <Download className="w-4 h-4" />
-                    Export Full Snapshot (.json)
+                    Complete JSON Backup (.json)
                   </button>
+                  <label className="inline-flex items-center gap-1.5 px-4 py-2 bg-[#10213F] hover:bg-[#192F56] text-white rounded-lg text-xs font-extrabold cursor-pointer shadow-xs">
+                    <Upload className="w-4 h-4" />
+                    Import Master Excel / JSON
+                    <input
+                      type="file"
+                      accept=".xlsx,.xls,.json"
+                      onChange={(e) => {
+                        const f = e.target.files?.[0];
+                        e.target.value = '';
+                        if (f) triggerMasterAction({ kind: 'import_file', file: f });
+                      }}
+                      className="hidden"
+                    />
+                  </label>
                 </div>
               </div>
             )}
@@ -3517,18 +3535,18 @@ export const SettingsSection: React.FC<SettingsSectionProps> = ({ onToast }) => 
         }}
       />
 
-      {/* Admin PIN Gate for Hidden Master Data Export */}
+      {/* Admin PIN Gate for Master Data Export & Import */}
       <PinUnlockModal
-        isOpen={pendingMasterExportType !== null}
-        title="Admin Master Export Authorization"
-        subtitle="Enter Admin PIN to export complete business database (Products, Khatas, Sales, Audit Logs)"
+        isOpen={pendingMasterAction !== null}
+        title="Admin Master Authorization"
+        subtitle="Enter Admin PIN to export or import complete business database"
         expectedPinHash={billingForm.adminPinHash || ''}
-        onClose={() => setPendingMasterExportType(null)}
+        onClose={() => setPendingMasterAction(null)}
         onSuccess={() => {
-          const type = pendingMasterExportType;
-          setPendingMasterExportType(null);
-          if (type) {
-            void executeMasterExport(type);
+          const act = pendingMasterAction;
+          setPendingMasterAction(null);
+          if (act) {
+            void executeMasterAction(act);
           }
         }}
       />
