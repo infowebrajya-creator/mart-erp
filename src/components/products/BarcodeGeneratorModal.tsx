@@ -289,46 +289,58 @@ export const BarcodeGeneratorModal: React.FC<BarcodeGeneratorModalProps> = ({
     const cmds: string[] = [];
     const step = layoutToUse === 'Thermal-100x25-2Up' ? 2 : 1;
 
-    const titleFontDots = contentPrefs.titleSize === 'sm' ? 15 : contentPrefs.titleSize === 'lg' ? 21 : 18;
-    const priceFontDots = contentPrefs.priceSize === 'sm' ? 16 : contentPrefs.priceSize === 'lg' ? 24 : 20;
-    const barcodeDots = Math.round(contentPrefs.barcodeHeightPx * 2.2);
+    const titleFontDots = contentPrefs.titleSize === 'sm' ? 15 : contentPrefs.titleSize === 'lg' ? 20 : 17;
+    const priceFontDots = contentPrefs.priceSize === 'sm' ? 16 : contentPrefs.priceSize === 'lg' ? 22 : 19;
+    const barcodeDots = Math.min(48, Math.max(28, Math.round(contentPrefs.barcodeHeightPx * 1.9)));
 
-    const fbAlign = contentPrefs.textAlign === 'left' ? 'L' : contentPrefs.textAlign === 'right' ? 'R' : 'C';
-    const printableDots = Math.max(200, wDots - 48);
+    const calcAlignedX = (colLeft: number, text: string, fontDots: number): number => {
+      const estWidth = Math.min(wDots - 40, Math.round(text.length * fontDots * 0.56));
+      if (contentPrefs.textAlign === 'left') return colLeft + 24;
+      if (contentPrefs.textAlign === 'right') return colLeft + Math.max(20, wDots - 24 - estWidth);
+      return colLeft + Math.max(20, Math.round((wDots - estWidth) / 2));
+    };
 
     for (let i = 0; i < list.length; i += step) {
       const pair = step === 2 ? [list[i], list[i + 1]].filter(Boolean) : [list[i]];
       let zpl = `^XA\n^PW${totalDots}\n^LL${hDots}\n^MD15\n`;
       pair.forEach((p, colIdx) => {
         const colLeft = colIdx * (wDots + gDots) + xOff;
-        const baseX = colLeft + 24;
-        let curY = yOff + 14;
+        let curY = yOff + 10;
         const code = (p.barcode && p.barcode.trim()) || p.sku;
         const cleanTitle = (p.name || '').slice(0, 22).replace(/[\^~]/g, '');
         const unitSuffix = contentPrefs.showUnit && p.unit ? ` (${p.unit})` : '';
         const title = `${cleanTitle}${unitSuffix}`.slice(0, 24);
+        const shopText = (shopProfile.shopName || 'WEBRAJYA').slice(0, 24);
+
         if (contentPrefs.showBorder) {
           zpl += `^FO${colLeft + 6},${yOff + 6}^GB${wDots - 12},${hDots - 12},2^FS\n`;
         }
         if (showShopName) {
-          zpl += `^FO${baseX},${curY}^FB${printableDots},1,0,${fbAlign}^A0N,15,15^FD${(shopProfile.shopName || 'WEBRAJYA').slice(0, 24)}^FS\n`;
+          zpl += `^FO${calcAlignedX(colLeft, shopText, 15)},${curY}^A0N,15,15^FD${shopText}^FS\n`;
           curY += 18;
         }
         if (showProductName) {
-          zpl += `^FO${baseX},${curY}^FB${printableDots},1,0,${fbAlign}^A0N,${titleFontDots},${titleFontDots}^FD${title}^FS\n`;
+          zpl += `^FO${calcAlignedX(colLeft, title, titleFontDots)},${curY}^A0N,${titleFontDots},${titleFontDots}^FD${title}^FS\n`;
           curY += titleFontDots + 4;
         }
-        const barcodeX = contentPrefs.textAlign === 'center' ? colLeft + Math.max(24, Math.round((wDots - 260) / 2)) : baseX;
+        const estBarcodeW = Math.min(wDots - 40, Math.max(180, code.length * 22 + 44));
+        const barcodeX = contentPrefs.textAlign === 'left'
+          ? colLeft + 24
+          : contentPrefs.textAlign === 'right'
+          ? colLeft + Math.max(20, wDots - 24 - estBarcodeW)
+          : colLeft + Math.max(20, Math.round((wDots - estBarcodeW) / 2));
         zpl += `^FO${barcodeX},${curY}^BY2,2,${barcodeDots}^BCN,${barcodeDots},${showCodeText ? 'Y' : 'N'},N,N^FD${code}^FS\n`;
-        curY += barcodeDots + (showCodeText ? 22 : 6);
+        curY += barcodeDots + (showCodeText ? 30 : 10);
+
         const priceParts = [
           showMrp ? `${contentPrefs.mrpPrefix}${p.mrp.toFixed(0)}` : '',
           showSalePrice ? `${contentPrefs.salePrefix}${p.saleRate.toFixed(0)}` : '',
           contentPrefs.showSavings && p.mrp > p.saleRate ? `SAVE:${(p.mrp - p.saleRate).toFixed(0)}` : '',
         ].filter(Boolean);
         if (priceParts.length > 0) {
-          zpl += `^FO${baseX},${curY}^FB${printableDots},1,0,${fbAlign}^A0N,${priceFontDots},${priceFontDots}^FD${priceParts.join('  ')}^FS\n`;
-          curY += priceFontDots + 2;
+          const priceLine = priceParts.join('  ');
+          zpl += `^FO${calcAlignedX(colLeft, priceLine, priceFontDots)},${curY}^A0N,${priceFontDots},${priceFontDots}^FD${priceLine}^FS\n`;
+          curY += priceFontDots + 6;
         }
         const expVal = contentPrefs.customExpiry.trim();
         const metaParts = [
@@ -337,7 +349,8 @@ export const BarcodeGeneratorModal: React.FC<BarcodeGeneratorModalProps> = ({
           contentPrefs.customFooter.trim() ? contentPrefs.customFooter.trim().slice(0, 20) : '',
         ].filter(Boolean);
         if (metaParts.length > 0) {
-          zpl += `^FO${baseX},${curY}^FB${printableDots},1,0,${fbAlign}^A0N,14,14^FD${metaParts.join('  ')}^FS\n`;
+          const metaLine = metaParts.join('  ');
+          zpl += `^FO${calcAlignedX(colLeft, metaLine, 14)},${curY}^A0N,14,14^FD${metaLine}^FS\n`;
         }
       });
       zpl += `^XZ\n`;
