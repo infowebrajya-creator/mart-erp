@@ -1,7 +1,7 @@
 import React, { useState, useMemo, useRef } from 'react';
 import { 
   Printer, X, Tag, Search, Plus, Trash2, CheckCircle2, 
-  Settings2, Copy, Sliders, LayoutGrid, Check
+  Settings2, Copy, Sliders, LayoutGrid, Check, ChevronDown, ChevronUp
 } from 'lucide-react';
 import { Modal } from '../common/Modal';
 import { Product, ShopProfile } from '../../types';
@@ -113,6 +113,7 @@ export const BarcodeGeneratorModal: React.FC<BarcodeGeneratorModalProps> = ({
     return 'Thermal-100x25-2Up';
   });
   const [showCalibration, setShowCalibration] = useState(false);
+  const [showStyleSettings, setShowStyleSettings] = useState(false);
   const [bridgeStatus, setBridgeStatus] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
   const [calibration, setCalibration] = useState<ThermalCalibration>(() => {
     try {
@@ -292,28 +293,33 @@ export const BarcodeGeneratorModal: React.FC<BarcodeGeneratorModalProps> = ({
     const priceFontDots = contentPrefs.priceSize === 'sm' ? 16 : contentPrefs.priceSize === 'lg' ? 24 : 20;
     const barcodeDots = Math.round(contentPrefs.barcodeHeightPx * 2.2);
 
+    const fbAlign = contentPrefs.textAlign === 'left' ? 'L' : contentPrefs.textAlign === 'right' ? 'R' : 'C';
+    const printableDots = Math.max(200, wDots - 48);
+
     for (let i = 0; i < list.length; i += step) {
       const pair = step === 2 ? [list[i], list[i + 1]].filter(Boolean) : [list[i]];
       let zpl = `^XA\n^PW${totalDots}\n^LL${hDots}\n^MD15\n`;
       pair.forEach((p, colIdx) => {
-        const baseX = colIdx * (wDots + gDots) + xOff + 14;
-        let curY = yOff + 8;
+        const colLeft = colIdx * (wDots + gDots) + xOff;
+        const baseX = colLeft + 24;
+        let curY = yOff + 14;
         const code = (p.barcode && p.barcode.trim()) || p.sku;
         const cleanTitle = (p.name || '').slice(0, 22).replace(/[\^~]/g, '');
         const unitSuffix = contentPrefs.showUnit && p.unit ? ` (${p.unit})` : '';
         const title = `${cleanTitle}${unitSuffix}`.slice(0, 24);
         if (contentPrefs.showBorder) {
-          zpl += `^FO${colIdx * (wDots + gDots) + xOff + 4},${yOff + 4}^GB${wDots - 8},${hDots - 8},2^FS\n`;
+          zpl += `^FO${colLeft + 6},${yOff + 6}^GB${wDots - 12},${hDots - 12},2^FS\n`;
         }
         if (showShopName) {
-          zpl += `^FO${baseX},${curY}^A0N,15,15^FD${(shopProfile.shopName || 'WEBRAJYA').slice(0, 24)}^FS\n`;
+          zpl += `^FO${baseX},${curY}^FB${printableDots},1,0,${fbAlign}^A0N,15,15^FD${(shopProfile.shopName || 'WEBRAJYA').slice(0, 24)}^FS\n`;
           curY += 18;
         }
         if (showProductName) {
-          zpl += `^FO${baseX},${curY}^A0N,${titleFontDots},${titleFontDots}^FD${title}^FS\n`;
+          zpl += `^FO${baseX},${curY}^FB${printableDots},1,0,${fbAlign}^A0N,${titleFontDots},${titleFontDots}^FD${title}^FS\n`;
           curY += titleFontDots + 4;
         }
-        zpl += `^FO${baseX},${curY}^BY2,2,${barcodeDots}^BCN,${barcodeDots},${showCodeText ? 'Y' : 'N'},N,N^FD${code}^FS\n`;
+        const barcodeX = contentPrefs.textAlign === 'center' ? colLeft + Math.max(24, Math.round((wDots - 260) / 2)) : baseX;
+        zpl += `^FO${barcodeX},${curY}^BY2,2,${barcodeDots}^BCN,${barcodeDots},${showCodeText ? 'Y' : 'N'},N,N^FD${code}^FS\n`;
         curY += barcodeDots + (showCodeText ? 22 : 6);
         const priceParts = [
           showMrp ? `${contentPrefs.mrpPrefix}${p.mrp.toFixed(0)}` : '',
@@ -321,7 +327,7 @@ export const BarcodeGeneratorModal: React.FC<BarcodeGeneratorModalProps> = ({
           contentPrefs.showSavings && p.mrp > p.saleRate ? `SAVE:${(p.mrp - p.saleRate).toFixed(0)}` : '',
         ].filter(Boolean);
         if (priceParts.length > 0) {
-          zpl += `^FO${baseX},${curY}^A0N,${priceFontDots},${priceFontDots}^FD${priceParts.join(' ')}^FS\n`;
+          zpl += `^FO${baseX},${curY}^FB${printableDots},1,0,${fbAlign}^A0N,${priceFontDots},${priceFontDots}^FD${priceParts.join('  ')}^FS\n`;
           curY += priceFontDots + 2;
         }
         const expVal = contentPrefs.customExpiry.trim();
@@ -331,7 +337,7 @@ export const BarcodeGeneratorModal: React.FC<BarcodeGeneratorModalProps> = ({
           contentPrefs.customFooter.trim() ? contentPrefs.customFooter.trim().slice(0, 20) : '',
         ].filter(Boolean);
         if (metaParts.length > 0) {
-          zpl += `^FO${baseX},${curY}^A0N,14,14^FD${metaParts.join(' ')}^FS\n`;
+          zpl += `^FO${baseX},${curY}^FB${printableDots},1,0,${fbAlign}^A0N,14,14^FD${metaParts.join('  ')}^FS\n`;
         }
       });
       zpl += `^XZ\n`;
@@ -1047,22 +1053,46 @@ export const BarcodeGeneratorModal: React.FC<BarcodeGeneratorModalProps> = ({
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
           {/* Left Column (5 Cols): Product Picker & Display Switches */}
           <div className="lg:col-span-5 space-y-3">
-            {/* Display & Style Customization */}
-            <div className="p-3 bg-white border border-[#D8E1EC] rounded-xl shadow-xs space-y-2.5">
-              <div className="flex items-center justify-between">
-                <span className="text-[11px] font-extrabold text-[#172B4D] uppercase tracking-wider">
-                  Label Content & Style
+            {/* Collapsible Display & Style Customization */}
+            <div className="bg-white border border-[#D8E1EC] rounded-xl shadow-xs overflow-hidden">
+              <button
+                type="button"
+                onClick={() => setShowStyleSettings((v) => !v)}
+                className="w-full p-3 flex items-center justify-between text-left hover:bg-[#F8FAFC] transition-colors cursor-pointer"
+              >
+                <div className="min-w-0">
+                  <span className="text-[11px] font-extrabold text-[#172B4D] uppercase tracking-wider block">
+                    Label Content & Style
+                  </span>
+                  <span className="text-[10px] text-[#64748B] truncate block">
+                    {[
+                      contentPrefs.showShopName && 'Shop',
+                      contentPrefs.showProductName && 'Title',
+                      contentPrefs.showMrp && 'MRP',
+                      contentPrefs.showSalePrice && 'Price',
+                      contentPrefs.showCodeText && 'Barcode',
+                    ].filter(Boolean).join(' · ') || 'Custom'}
+                  </span>
+                </div>
+                <span className="inline-flex items-center gap-1 text-[11px] font-bold text-[#2563EB] shrink-0">
+                  {showStyleSettings ? 'Hide' : 'Customize'}
+                  {showStyleSettings ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
                 </span>
-                <button
-                  type="button"
-                  onClick={() => updateContentPrefs(DEFAULT_LABEL_CONTENT_PREFS)}
-                  className="text-[10px] font-bold text-[#2563EB] hover:underline cursor-pointer"
-                >
-                  Reset Style
-                </button>
-              </div>
+              </button>
 
-              <div className="grid grid-cols-2 gap-1.5 text-xs font-semibold text-[#172B4D]">
+              {showStyleSettings && (
+              <div className="px-3 pb-3 pt-1 border-t border-[#E2E8F0] space-y-2.5">
+                <div className="flex justify-end">
+                  <button
+                    type="button"
+                    onClick={() => updateContentPrefs(DEFAULT_LABEL_CONTENT_PREFS)}
+                    className="text-[10px] font-bold text-[#2563EB] hover:underline cursor-pointer"
+                  >
+                    Reset Style
+                  </button>
+                </div>
+
+                <div className="grid grid-cols-2 gap-1.5 text-xs font-semibold text-[#172B4D]">
                 <label className="flex items-center gap-1.5 cursor-pointer">
                   <input
                     type="checkbox"
@@ -1258,6 +1288,8 @@ export const BarcodeGeneratorModal: React.FC<BarcodeGeneratorModalProps> = ({
                   </div>
                 )}
               </div>
+              </div>
+              )}
             </div>
 
             {/* Product Search Add Box */}
