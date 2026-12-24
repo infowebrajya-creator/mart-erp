@@ -145,9 +145,23 @@ const server = http.createServer(async (req, res) => {
   res.end(JSON.stringify({ ok: false, error: 'Not found' }));
 });
 
+function getLanIpv4() {
+  const nets = os.networkInterfaces();
+  for (const list of Object.values(nets)) {
+    for (const net of list || []) {
+      if (net.family === 'IPv4' && !net.internal) return net.address;
+    }
+  }
+  return '';
+}
+
 server.listen(PORT, async () => {
   const printer = await detectDefaultPrinter();
+  const lanIp = getLanIpv4();
   console.log(`[WebRajya Print Bridge] Listening on http://localhost:${PORT} (IPv4 + IPv6)`);
+  if (lanIp) {
+    console.log(`[WebRajya Print Bridge] Shop LAN URL (for mobile/other laptops): http://${lanIp}:${PORT}`);
+  }
   console.log(`[WebRajya Print Bridge] Detected thermal printer: ${printer || '(system default)'}`);
 });
 

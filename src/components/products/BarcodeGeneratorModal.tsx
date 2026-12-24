@@ -67,6 +67,7 @@ interface ThermalCalibration {
   offsetYmm: number;
   boldThermal: boolean;
   rotate90: boolean;
+  bridgeUrl: string;
 }
 
 const DEFAULT_THERMAL_CALIBRATION: ThermalCalibration = {
@@ -77,6 +78,7 @@ const DEFAULT_THERMAL_CALIBRATION: ThermalCalibration = {
   offsetYmm: 0,
   boldThermal: true,
   rotate90: false,
+  bridgeUrl: 'http://localhost:4646',
 };
 
 interface StickerItem {
@@ -369,12 +371,12 @@ export const BarcodeGeneratorModal: React.FC<BarcodeGeneratorModalProps> = ({
     return cmds.join('');
   };
 
-  const submitFormToBridge = (zpl: string): boolean => {
+  const submitFormToBridge = (zpl: string, baseUrl: string): boolean => {
     const win = window.open('', 'tvs_print_win', 'width=360,height=180');
     if (!win) return false;
     const form = document.createElement('form');
     form.method = 'POST';
-    form.action = 'http://localhost:4646/print-form';
+    form.action = `${baseUrl}/print-form`;
     form.target = 'tvs_print_win';
     const input = document.createElement('input');
     input.type = 'hidden';
@@ -387,44 +389,104 @@ export const BarcodeGeneratorModal: React.FC<BarcodeGeneratorModalProps> = ({
     return true;
   };
 
+  const sendViaWebUsb = async (zpl: string, interactive = true): Promise<boolean> => {
+    const navUsb = (navigator as unknown as {
+      usb?: {
+        getDevices: () => Promise<any[]>;
+        requestDevice: (opts: { filters: Array<Record<string, number>> }) => Promise<any>;
+      };
+    }).usb;
+    if (!navUsb) {
+      if (interactive) {
+        const errText = 'WebUSB is not supported in this browser (use Chrome on Android/Desktop, or set a Shop LAN Bridge URL).';
+        setBridgeStatus({ type: 'error', text: errText });
+        onToast('error', 'WebUSB Unsupported', errText);
+      }
+      return false;
+    }
+    try {
+      const paired = await navUsb.getDevices().catch(() => []);
+      let device = paired.find((d) => /TVS|SNBC|LP|POS|Printer/i.test(`${d.productName || ''} ${d.manufacturerName || ''}`)) || paired[0];
+      if (!device) {
+        if (!interactive) return false;
+        device = await navUsb.requestDevice({ filters: [] });
+      }
+      if (!device.opened) {
+        await device.open();
+      }
+      if (!device.configuration) {
+        await device.selectConfiguration(1);
+      }
+
+      const interfaces: any[] = device.configuration?.interfaces || [];
+      let claimedIface: any = null;
+      let outEndpoint: any = null;
+
+      // Prefer Printer Class (0x07), fallback to any interface with a bulk OUT endpoint
+      const ordered = [...interfaces].sort((a, b) => {
+        const aIsPrinter = a.alternates?.some((alt: any) => alt.interfaceClass === 7) ? 0 : 1;
+        const bIsPrinter = b.alternates?.some((alt: any) => alt.interfaceClass === 7) ? 0 : 1;
+        return aIsPrinter - bIsPrinter;
+      });
+
+      for (const iface of ordered) {
+        const alt = iface.alternates?.find((al: any) => al.endpoints?.some((ep: any) => ep.direction === 'out')) || iface.alternate;
+        const ep = alt?.endpoints?.find((e: any) => e.direction === 'out');
+        if (ep) {
+          await device.claimInterface(iface.interfaceNumber);
+          if (alt.alternateSetting !== undefined && alt.alternateSetting !== iface.alternate?.alternateSetting) {
+            await device.selectAlternateInterface(iface.interfaceNumber, alt.alternateSetting).catch(() => {});
+          }
+          claimedIface = iface;
+          outEndpoint = ep;
+          break;
+        }
+      }
+
+      if (!outEndpoint || !claimedIface) {
+        throw new Error('No USB OUT endpoint found on printer.');
+      }
+
+      const bytes = new TextEncoder().encode(zpl);
+      const CHUNK_SIZE = 512;
+      for (let offset = 0; offset < bytes.length; offset += CHUNK_SIZE) {
+        const slice = bytes.slice(offset, offset + CHUNK_SIZE);
+        await device.transferOut(outEndpoint.endpointNumber, slice);
+      }
+      await device.releaseInterface(claimedIface.interfaceNumber).catch(() => {});
+      await device.close().catch(() => {});
+      const msg = `Printed ${totalStickerCount} label(s) via USB OTG / WebUSB.`;
+      setBridgeStatus({ type: 'success', text: msg });
+      onToast('success', 'USB Printed!', msg);
+      return true;
+    } catch (err) {
+      if (interactive) {
+        const errMsg = err instanceof Error ? err.message : 'USB access denied';
+        const hint = `WebUSB Error: ${errMsg}. On Android, plug TVS LP 46 via OTG and select it in Chrome; on desktop, use Print Bridge or Shop LAN URL.`;
+        setBridgeStatus({ type: 'error', text: hint });
+        onToast('error', 'WebUSB Failed', hint);
+      }
+      return false;
+    }
+  };
+
   const handleWebUsbPrint = async () => {
     const zpl = buildBplzPayload();
     if (!zpl) {
       onToast('info', 'No Stickers', 'Please add at least one product sticker to print.');
       return;
     }
-    const navUsb = (navigator as unknown as { usb?: { requestDevice: (opts: { filters: Array<Record<string, number>> }) => Promise<any> } }).usb;
-    if (!navUsb) {
-      const errText = 'WebUSB is not supported in this browser. Use Direct Print (TVS) with the local bridge.';
-      setBridgeStatus({ type: 'error', text: errText });
-      onToast('error', 'WebUSB Unsupported', errText);
+    await sendViaWebUsb(zpl, true);
+  };
+
+  const handleRawBtPrint = () => {
+    const zpl = buildBplzPayload();
+    if (!zpl) {
+      onToast('info', 'No Stickers', 'Please add at least one product sticker to print.');
       return;
     }
-    try {
-      const device = await navUsb.requestDevice({ filters: [] });
-      await device.open();
-      if (!device.configuration) {
-        await device.selectConfiguration(1);
-      }
-      const iface = device.configuration.interfaces[0];
-      await device.claimInterface(iface.interfaceNumber);
-      const outEndpoint = iface.alternate.endpoints.find((ep: { direction: string }) => ep.direction === 'out');
-      if (!outEndpoint) {
-        throw new Error('No USB OUT endpoint found on printer.');
-      }
-      const bytes = new TextEncoder().encode(zpl);
-      await device.transferOut(outEndpoint.endpointNumber, bytes);
-      await device.releaseInterface(iface.interfaceNumber).catch(() => {});
-      await device.close().catch(() => {});
-      const msg = `Printed ${totalStickerCount} label(s) directly via WebUSB.`;
-      setBridgeStatus({ type: 'success', text: msg });
-      onToast('success', 'USB Printed!', msg);
-    } catch (err) {
-      const errMsg = err instanceof Error ? err.message : 'USB access denied';
-      const hint = `WebUSB Error: ${errMsg}. On macOS/Windows when the OS driver claims USB, use Direct Print (TVS) with the local bridge.`;
-      setBridgeStatus({ type: 'error', text: hint });
-      onToast('error', 'WebUSB Failed', hint);
-    }
+    const b64 = btoa(unescape(encodeURIComponent(zpl)));
+    window.location.href = `rawbt:base64,${b64}`;
   };
 
   const handleDirectBplzPrint = async () => {
@@ -434,7 +496,20 @@ export const BarcodeGeneratorModal: React.FC<BarcodeGeneratorModalProps> = ({
       return;
     }
     setBridgeStatus(null);
-    const endpoints = ['http://localhost:4646/print-bplz', 'http://127.0.0.1:4646/print-bplz'];
+    const cleanBridgeUrl = (calibration.bridgeUrl || 'http://localhost:4646').trim().replace(/\/+$/, '');
+    const isAndroid = /Android/i.test(navigator.userAgent);
+    const isDefaultLocal = /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/i.test(cleanBridgeUrl);
+
+    // On Android mobile with USB OTG, prefer native WebUSB first when no LAN Bridge URL is set
+    if (isAndroid && isDefaultLocal) {
+      const usbOk = await sendViaWebUsb(zpl, true);
+      if (usbOk) return;
+    }
+
+    const endpoints = isDefaultLocal
+      ? ['http://localhost:4646/print-bplz', 'http://127.0.0.1:4646/print-bplz']
+      : [`${cleanBridgeUrl}/print-bplz`];
+
     for (const url of endpoints) {
       try {
         const res = await fetch(url, {
@@ -451,18 +526,18 @@ export const BarcodeGeneratorModal: React.FC<BarcodeGeneratorModalProps> = ({
         onToast('success', 'Printed Directly!', msg);
         return;
       } catch {
-        // Fallback to top-level form POST below when Chrome blocks HTTPS -> localhost fetch
+        // Fallback to top-level form POST below when Chrome blocks HTTPS -> bridge fetch
       }
     }
 
-    if (submitFormToBridge(zpl)) {
-      const msg = `Sent ${totalStickerCount} label(s) via popup bridge (localhost:4646).`;
+    if (submitFormToBridge(zpl, cleanBridgeUrl)) {
+      const msg = `Sent ${totalStickerCount} label(s) via popup bridge (${cleanBridgeUrl}).`;
       setBridgeStatus({ type: 'success', text: msg });
       onToast('success', 'Sent to Printer Bridge', msg);
       return;
     }
 
-    const errText = 'Popup blocked! Allow popups for this site or allow Local Network Access in Chrome, and ensure the print bridge is running.';
+    const errText = `Popup blocked or bridge offline at ${cleanBridgeUrl}. On Android USB OTG, use "USB Direct"; on laptops, set Shop LAN Bridge URL or run Win Bridge Setup.`;
     setBridgeStatus({ type: 'error', text: errText });
     onToast('error', 'Popup Blocked', errText);
   };
@@ -965,9 +1040,17 @@ export const BarcodeGeneratorModal: React.FC<BarcodeGeneratorModalProps> = ({
                   type="button"
                   onClick={handleWebUsbPrint}
                   className="px-2.5 py-1.5 bg-[#0369A1] hover:bg-[#075985] text-white rounded-lg text-[11px] font-bold cursor-pointer"
-                  title="Send raw BPLZ directly over Chrome WebUSB (no bridge server needed)"
+                  title="Print directly over USB OTG on Android Chrome (no bridge or localhost needed)"
                 >
-                  USB Direct
+                  USB Direct (Android OTG)
+                </button>
+                <button
+                  type="button"
+                  onClick={handleRawBtPrint}
+                  className="px-2.5 py-1.5 bg-[#7C3AED] hover:bg-[#6D28D9] text-white rounded-lg text-[11px] font-bold cursor-pointer"
+                  title="Send BPLZ labels to RawBT app on Android (USB OTG or Bluetooth)"
+                >
+                  RawBT (Android)
                 </button>
                 <button
                   type="button"
@@ -1081,6 +1164,18 @@ export const BarcodeGeneratorModal: React.FC<BarcodeGeneratorModalProps> = ({
                   />
                   <span>Rotate 90° (Fix Sideways)</span>
                 </label>
+              </div>
+              <div className="col-span-2 sm:col-span-6">
+                <label className="block text-[10px] font-bold text-[#78350F] mb-0.5">
+                  Print Bridge URL (use Shop LAN IP like http://192.168.1.15:4646 to print from any phone/laptop on Wi-Fi)
+                </label>
+                <input
+                  type="text"
+                  value={calibration.bridgeUrl}
+                  onChange={(e) => updateCalibration({ bridgeUrl: e.target.value })}
+                  placeholder="http://localhost:4646"
+                  className="w-full px-2.5 py-1 text-xs font-mono font-bold bg-white border border-[#FCD34D] rounded-lg"
+                />
               </div>
             </div>
 
