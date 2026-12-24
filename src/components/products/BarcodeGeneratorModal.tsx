@@ -303,6 +303,9 @@ export const BarcodeGeneratorModal: React.FC<BarcodeGeneratorModalProps> = ({
         `;
         gridStyles = `display: block; width: ${cal.labelHeightMm}mm;`;
         rowStyles = `
+          position: absolute;
+          top: 0;
+          left: 0;
           display: grid;
           grid-template-columns: ${cal.labelWidthMm}mm ${cal.labelWidthMm}mm;
           column-gap: ${cal.columnGapMm}mm;
@@ -310,8 +313,6 @@ export const BarcodeGeneratorModal: React.FC<BarcodeGeneratorModalProps> = ({
           height: ${cal.labelHeightMm}mm;
           transform-origin: top left;
           transform: translate(${cal.labelHeightMm + cal.offsetXmm}mm, ${cal.offsetYmm}mm) rotate(90deg);
-          page-break-inside: avoid;
-          break-inside: avoid;
         `;
       } else {
         pageStyles = `
@@ -390,11 +391,18 @@ export const BarcodeGeneratorModal: React.FC<BarcodeGeneratorModalProps> = ({
       const rows: string[] = [];
       for (let i = 0; i < list.length; i += 2) {
         const isLastRow = i + 2 >= list.length;
+        const pageBreakStyle = isLastRow ? '' : 'page-break-after: always; break-after: page;';
         const leftCard = renderStickerCard(list[i]);
         const rightCard = list[i + 1] ? renderStickerCard(list[i + 1]) : '<div></div>';
-        rows.push(
-          `<div class="label-row" style="${rowStyles}${isLastRow ? '' : 'page-break-after: always; break-after: page;'}">${leftCard}${rightCard}</div>`
-        );
+        if (cal.rotate90) {
+          rows.push(
+            `<div class="label-row-wrap" style="position: relative; width: ${cal.labelHeightMm}mm; height: ${total2UpWidthMm}mm; page-break-inside: avoid; break-inside: avoid; ${pageBreakStyle}"><div class="label-row" style="${rowStyles}">${leftCard}${rightCard}</div></div>`
+          );
+        } else {
+          rows.push(
+            `<div class="label-row" style="${rowStyles}${pageBreakStyle}">${leftCard}${rightCard}</div>`
+          );
+        }
       }
       stickersHtml = rows.join('');
     } else if (layoutToUse === 'Thermal-50x25') {
