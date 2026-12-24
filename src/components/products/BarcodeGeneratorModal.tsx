@@ -340,6 +340,64 @@ export const BarcodeGeneratorModal: React.FC<BarcodeGeneratorModalProps> = ({
     return cmds.join('');
   };
 
+  const submitFormToBridge = (zpl: string): boolean => {
+    const win = window.open('', 'tvs_print_win', 'width=360,height=180');
+    if (!win) return false;
+    const form = document.createElement('form');
+    form.method = 'POST';
+    form.action = 'http://localhost:4646/print-form';
+    form.target = 'tvs_print_win';
+    const input = document.createElement('input');
+    input.type = 'hidden';
+    input.name = 'zpl';
+    input.value = zpl;
+    form.appendChild(input);
+    document.body.appendChild(form);
+    form.submit();
+    document.body.removeChild(form);
+    return true;
+  };
+
+  const handleWebUsbPrint = async () => {
+    const zpl = buildBplzPayload();
+    if (!zpl) {
+      onToast('info', 'No Stickers', 'Please add at least one product sticker to print.');
+      return;
+    }
+    const navUsb = (navigator as unknown as { usb?: { requestDevice: (opts: { filters: Array<Record<string, number>> }) => Promise<any> } }).usb;
+    if (!navUsb) {
+      const errText = 'WebUSB is not supported in this browser. Use Direct Print (TVS) with the local bridge.';
+      setBridgeStatus({ type: 'error', text: errText });
+      onToast('error', 'WebUSB Unsupported', errText);
+      return;
+    }
+    try {
+      const device = await navUsb.requestDevice({ filters: [] });
+      await device.open();
+      if (!device.configuration) {
+        await device.selectConfiguration(1);
+      }
+      const iface = device.configuration.interfaces[0];
+      await device.claimInterface(iface.interfaceNumber);
+      const outEndpoint = iface.alternate.endpoints.find((ep: { direction: string }) => ep.direction === 'out');
+      if (!outEndpoint) {
+        throw new Error('No USB OUT endpoint found on printer.');
+      }
+      const bytes = new TextEncoder().encode(zpl);
+      await device.transferOut(outEndpoint.endpointNumber, bytes);
+      await device.releaseInterface(iface.interfaceNumber).catch(() => {});
+      await device.close().catch(() => {});
+      const msg = `Printed ${totalStickerCount} label(s) directly via WebUSB.`;
+      setBridgeStatus({ type: 'success', text: msg });
+      onToast('success', 'USB Printed!', msg);
+    } catch (err) {
+      const errMsg = err instanceof Error ? err.message : 'USB access denied';
+      const hint = `WebUSB Error: ${errMsg}. On macOS/Windows when the OS driver claims USB, use Direct Print (TVS) with the local bridge.`;
+      setBridgeStatus({ type: 'error', text: hint });
+      onToast('error', 'WebUSB Failed', hint);
+    }
+  };
+
   const handleDirectBplzPrint = async () => {
     const zpl = buildBplzPayload();
     if (!zpl) {
@@ -348,7 +406,6 @@ export const BarcodeGeneratorModal: React.FC<BarcodeGeneratorModalProps> = ({
     }
     setBridgeStatus(null);
     const endpoints = ['http://localhost:4646/print-bplz', 'http://127.0.0.1:4646/print-bplz'];
-    let lastError = '';
     for (const url of endpoints) {
       try {
         const res = await fetch(url, {
@@ -358,20 +415,27 @@ export const BarcodeGeneratorModal: React.FC<BarcodeGeneratorModalProps> = ({
         });
         const data = await res.json();
         if (!res.ok || !data.ok) {
-          lastError = data.error || 'Bridge error';
           continue;
         }
         const msg = `Sent ${totalStickerCount} label(s) to ${data.printer || 'TVSE LP 46 Dlite'}.`;
         setBridgeStatus({ type: 'success', text: msg });
         onToast('success', 'Printed Directly!', msg);
         return;
-      } catch (err) {
-        lastError = err instanceof Error ? err.message : 'Connection blocked or bridge offline';
+      } catch {
+        // Fallback to top-level form POST below when Chrome blocks HTTPS -> localhost fetch
       }
     }
-    const errText = `Direct Print couldn't reach localhost:4646 (${lastError}). Ensure "npm run print-bridge" is running and allow Local Network Access in Chrome if prompted.`;
+
+    if (submitFormToBridge(zpl)) {
+      const msg = `Sent ${totalStickerCount} label(s) via popup bridge (localhost:4646).`;
+      setBridgeStatus({ type: 'success', text: msg });
+      onToast('success', 'Sent to Printer Bridge', msg);
+      return;
+    }
+
+    const errText = 'Popup blocked! Allow popups for this site or allow Local Network Access in Chrome, and ensure the print bridge is running.';
     setBridgeStatus({ type: 'error', text: errText });
-    onToast('error', 'Direct Print Blocked / Offline', errText);
+    onToast('error', 'Popup Blocked', errText);
   };
 
   // Print Barcode Stickers via dedicated print window (reusable helper)
@@ -846,6 +910,14 @@ export const BarcodeGeneratorModal: React.FC<BarcodeGeneratorModalProps> = ({
                   className="px-2.5 py-1.5 bg-white hover:bg-[#FEF3C7] text-[#92400E] border border-[#FCD34D] rounded-lg text-[11px] font-bold cursor-pointer"
                 >
                   Reset Defaults
+                </button>
+                <button
+                  type="button"
+                  onClick={handleWebUsbPrint}
+                  className="px-2.5 py-1.5 bg-[#0369A1] hover:bg-[#075985] text-white rounded-lg text-[11px] font-bold cursor-pointer"
+                  title="Send raw BPLZ directly over Chrome WebUSB (no bridge server needed)"
+                >
+                  USB Direct
                 </button>
                 <button
                   type="button"

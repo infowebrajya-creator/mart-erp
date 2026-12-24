@@ -89,7 +89,8 @@ const server = http.createServer(async (req, res) => {
     return;
   }
 
-  if (req.method === 'POST' && req.url === '/print-bplz') {
+  if (req.method === 'POST' && (req.url === '/print-bplz' || req.url === '/print-form')) {
+    const isForm = req.url === '/print-form';
     let body = '';
     req.on('data', (chunk) => {
       body += chunk.toString();
@@ -97,18 +98,42 @@ const server = http.createServer(async (req, res) => {
     });
     req.on('end', async () => {
       try {
-        const parsed = JSON.parse(body || '{}');
-        const zpl = String(parsed.zpl || '');
+        let zpl = '';
+        let reqPrinter = '';
+        if (isForm) {
+          const params = new URLSearchParams(body);
+          zpl = String(params.get('zpl') || '');
+          reqPrinter = String(params.get('printer') || '');
+        } else {
+          const parsed = JSON.parse(body || '{}');
+          zpl = String(parsed.zpl || '');
+          reqPrinter = String(parsed.printer || '');
+        }
         if (!zpl.trim()) {
+          if (isForm) {
+            res.writeHead(400, { 'Content-Type': 'text/html' });
+            res.end('<p>Missing label data.</p>');
+            return;
+          }
           res.writeHead(400, { 'Content-Type': 'application/json' });
           res.end(JSON.stringify({ ok: false, error: 'Missing zpl payload' }));
           return;
         }
-        const printer = parsed.printer || (await detectDefaultPrinter());
+        const printer = reqPrinter || (await detectDefaultPrinter());
         const result = await sendRawToPrinter(zpl, printer);
+        if (isForm) {
+          res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
+          res.end(`<!doctype html><html><body style="font-family:system-ui;padding:24px;text-align:center;"><h3>Sent to ${printer || 'Printer'}</h3><p>${result}</p><script>setTimeout(function(){window.close();},350);</script></body></html>`);
+          return;
+        }
         res.writeHead(200, { 'Content-Type': 'application/json' });
         res.end(JSON.stringify({ ok: true, printer, result }));
       } catch (err) {
+        if (isForm) {
+          res.writeHead(500, { 'Content-Type': 'text/html; charset=utf-8' });
+          res.end(`<h3>Print Error</h3><pre>${err?.message || 'Print failed'}</pre>`);
+          return;
+        }
         res.writeHead(500, { 'Content-Type': 'application/json' });
         res.end(JSON.stringify({ ok: false, error: err?.message || 'Print failed' }));
       }
