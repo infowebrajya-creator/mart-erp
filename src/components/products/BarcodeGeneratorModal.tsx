@@ -113,6 +113,7 @@ export const BarcodeGeneratorModal: React.FC<BarcodeGeneratorModalProps> = ({
     return 'Thermal-100x25-2Up';
   });
   const [showCalibration, setShowCalibration] = useState(false);
+  const [bridgeStatus, setBridgeStatus] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
   const [calibration, setCalibration] = useState<ThermalCalibration>(() => {
     try {
       const raw = localStorage.getItem(LABEL_CALIBRATION_STORAGE_KEY);
@@ -345,24 +346,32 @@ export const BarcodeGeneratorModal: React.FC<BarcodeGeneratorModalProps> = ({
       onToast('info', 'No Stickers', 'Please add at least one product sticker to print.');
       return;
     }
-    try {
-      const res = await fetch('http://127.0.0.1:4646/print-bplz', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ zpl }),
-      });
-      const data = await res.json();
-      if (!res.ok || !data.ok) {
-        throw new Error(data.error || 'Bridge error');
+    setBridgeStatus(null);
+    const endpoints = ['http://localhost:4646/print-bplz', 'http://127.0.0.1:4646/print-bplz'];
+    let lastError = '';
+    for (const url of endpoints) {
+      try {
+        const res = await fetch(url, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ zpl }),
+        });
+        const data = await res.json();
+        if (!res.ok || !data.ok) {
+          lastError = data.error || 'Bridge error';
+          continue;
+        }
+        const msg = `Sent ${totalStickerCount} label(s) to ${data.printer || 'TVSE LP 46 Dlite'}.`;
+        setBridgeStatus({ type: 'success', text: msg });
+        onToast('success', 'Printed Directly!', msg);
+        return;
+      } catch (err) {
+        lastError = err instanceof Error ? err.message : 'Connection blocked or bridge offline';
       }
-      onToast('success', 'Printed Directly!', `Sent ${totalStickerCount} label(s) to ${data.printer || 'TVSE LP 46 Dlite'}.`);
-    } catch {
-      onToast(
-        'info',
-        'Print Bridge Not Running',
-        'Run "npm run print-bridge" in terminal for 1-click USB printing, or use Download BPLZ (.prn).'
-      );
     }
+    const errText = `Direct Print couldn't reach localhost:4646 (${lastError}). Ensure "npm run print-bridge" is running and allow Local Network Access in Chrome if prompted.`;
+    setBridgeStatus({ type: 'error', text: errText });
+    onToast('error', 'Direct Print Blocked / Offline', errText);
   };
 
   // Print Barcode Stickers via dedicated print window (reusable helper)
@@ -810,6 +819,15 @@ export const BarcodeGeneratorModal: React.FC<BarcodeGeneratorModalProps> = ({
         </div>
 
         {/* TVS LP 46 Dlite Thermal Calibration Panel */}
+        {bridgeStatus && (
+          <div className={`px-3 py-2 rounded-lg text-xs font-bold border ${
+            bridgeStatus.type === 'success'
+              ? 'bg-emerald-50 text-[#15803D] border-emerald-200'
+              : 'bg-red-50 text-[#DC2626] border-red-200'
+          }`}>
+            {bridgeStatus.text}
+          </div>
+        )}
         {showCalibration && (
           <div className="p-3.5 bg-[#FFFBEB] border border-[#FDE68A] rounded-xl space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
