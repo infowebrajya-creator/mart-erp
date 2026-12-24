@@ -335,13 +335,14 @@ export const BarcodeGeneratorModal: React.FC<BarcodeGeneratorModalProps> = ({
           zpl += `^FO${calcAlignedX(colLeft, title, titleFontDots)},${curY}^A0N,${titleFontDots},${titleFontDots}^FD${title}^FS\n`;
           curY += titleFontDots + 4;
         }
-        const estBarcodeW = Math.min(wDots - 40, Math.max(180, code.length * 22 + 44));
+        const exactModules = encodeCode128(code).totalWidth;
+        const estBarcodeW = Math.min(wDots - 40, Math.max(140, exactModules * 2));
         const barcodeX = contentPrefs.textAlign === 'left'
           ? colLeft + 24
           : contentPrefs.textAlign === 'right'
           ? colLeft + Math.max(20, wDots - 24 - estBarcodeW)
           : colLeft + Math.max(20, Math.round((wDots - estBarcodeW) / 2));
-        zpl += `^FO${barcodeX},${curY}^BY2,2,${barcodeDots}^BCN,${barcodeDots},${showCodeText ? 'Y' : 'N'},N,N^FD${code}^FS\n`;
+        zpl += `^FO${barcodeX},${curY}^BY2,2,${barcodeDots}^BCN,${barcodeDots},${showCodeText ? 'Y' : 'N'},N,N,A^FD${code}^FS\n`;
         curY += barcodeDots + (showCodeText ? 30 : 10);
 
         const priceParts = [
