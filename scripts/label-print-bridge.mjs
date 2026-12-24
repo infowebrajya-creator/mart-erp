@@ -5,7 +5,6 @@ import os from 'node:os';
 import path from 'node:path';
 
 const PORT = Number(process.env.PRINT_BRIDGE_PORT || 4646);
-const HOST = '127.0.0.1';
 
 function detectDefaultPrinter() {
   return new Promise((resolve) => {
@@ -65,15 +64,17 @@ function sendRawToPrinter(zpl, printerName) {
   });
 }
 
-function setCorsHeaders(res) {
-  res.setHeader('Access-Control-Allow-Origin', '*');
+function setCorsHeaders(req, res) {
+  const origin = req.headers.origin;
+  res.setHeader('Access-Control-Allow-Origin', origin || '*');
+  res.setHeader('Vary', 'Origin');
   res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
-  res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
+  res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Access-Control-Request-Private-Network');
   res.setHeader('Access-Control-Allow-Private-Network', 'true');
 }
 
 const server = http.createServer(async (req, res) => {
-  setCorsHeaders(res);
+  setCorsHeaders(req, res);
 
   if (req.method === 'OPTIONS') {
     res.writeHead(204);
@@ -119,9 +120,9 @@ const server = http.createServer(async (req, res) => {
   res.end(JSON.stringify({ ok: false, error: 'Not found' }));
 });
 
-server.listen(PORT, HOST, async () => {
+server.listen(PORT, async () => {
   const printer = await detectDefaultPrinter();
-  console.log(`[WebRajya Print Bridge] Listening on http://${HOST}:${PORT}`);
+  console.log(`[WebRajya Print Bridge] Listening on http://localhost:${PORT} (IPv4 + IPv6)`);
   console.log(`[WebRajya Print Bridge] Detected thermal printer: ${printer || '(system default)'}`);
 });
 
