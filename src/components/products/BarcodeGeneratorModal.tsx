@@ -207,6 +207,78 @@ export const BarcodeGeneratorModal: React.FC<BarcodeGeneratorModalProps> = ({
     return `${totalStickerCount} Labels (${pages} Pages)`;
   }, [selectedLayout, totalStickerCount]);
 
+  const buildBplzPayload = (itemsToBuild: StickerItem[] = stickerItems, layoutToUse: StickerLayout = selectedLayout): string => {
+    const list: Product[] = [];
+    itemsToBuild.forEach((item) => {
+      for (let i = 0; i < item.count; i++) list.push(item.product);
+    });
+    if (list.length === 0) return '';
+
+    const dpmm = 8; // 203 DPI ≈ 8 dots/mm
+    const wDots = Math.round(calibration.labelWidthMm * dpmm);
+    const gDots = Math.round(calibration.columnGapMm * dpmm);
+    const hDots = Math.round(calibration.labelHeightMm * dpmm);
+    const xOff = Math.round(calibration.offsetXmm * dpmm);
+    const yOff = Math.round(calibration.offsetYmm * dpmm);
+    const totalDots = layoutToUse === 'Thermal-100x25-2Up' ? wDots * 2 + gDots : wDots;
+    const cmds: string[] = [];
+    const step = layoutToUse === 'Thermal-100x25-2Up' ? 2 : 1;
+
+    for (let i = 0; i < list.length; i += step) {
+      const pair = step === 2 ? [list[i], list[i + 1]].filter(Boolean) : [list[i]];
+      let zpl = `^XA\n^PW${totalDots}\n^LL${hDots}\n^MD15\n`;
+      pair.forEach((p, colIdx) => {
+        const baseX = colIdx * (wDots + gDots) + xOff + 16;
+        const baseY = yOff + 10;
+        const code = (p.barcode && p.barcode.trim()) || p.sku;
+        const title = (p.name || '').slice(0, 22).replace(/[\^~]/g, '');
+        if (showShopName) {
+          zpl += `^FO${baseX},${baseY}^A0N,16,16^FD${(shopProfile.shopName || 'WEBRAJYA').slice(0, 22)}^FS\n`;
+        }
+        if (showProductName) {
+          zpl += `^FO${baseX},${baseY + 20}^A0N,18,18^FD${title}^FS\n`;
+        }
+        zpl += `^FO${baseX},${baseY + 44}^BY2,2,54^BCN,54,${showCodeText ? 'Y' : 'N'},N,N^FD${code}^FS\n`;
+        const priceLine = [
+          showMrp ? `MRP:${p.mrp.toFixed(0)}` : '',
+          showSalePrice ? `OUR:${p.saleRate.toFixed(0)}` : '',
+        ].filter(Boolean).join('  ');
+        if (priceLine) {
+          zpl += `^FO${baseX},${baseY + 126}^A0N,20,20^FD${priceLine}^FS\n`;
+        }
+      });
+      zpl += `^XZ\n`;
+      cmds.push(zpl);
+    }
+    return cmds.join('');
+  };
+
+  const handleDirectBplzPrint = async () => {
+    const zpl = buildBplzPayload();
+    if (!zpl) {
+      onToast('info', 'No Stickers', 'Please add at least one product sticker to print.');
+      return;
+    }
+    try {
+      const res = await fetch('http://127.0.0.1:4646/print-bplz', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ zpl }),
+      });
+      const data = await res.json();
+      if (!res.ok || !data.ok) {
+        throw new Error(data.error || 'Bridge error');
+      }
+      onToast('success', 'Printed Directly!', `Sent ${totalStickerCount} label(s) to ${data.printer || 'TVSE LP 46 Dlite'}.`);
+    } catch {
+      onToast(
+        'info',
+        'Print Bridge Not Running',
+        'Run "npm run print-bridge" in terminal for 1-click USB printing, or use Download BPLZ (.prn).'
+      );
+    }
+  };
+
   // Print Barcode Stickers via dedicated print window (reusable helper)
   const executePrint = (
     itemsToPrint: StickerItem[] = stickerItems,
@@ -640,6 +712,15 @@ export const BarcodeGeneratorModal: React.FC<BarcodeGeneratorModalProps> = ({
             </button>
             <button
               type="button"
+              onClick={handleDirectBplzPrint}
+              disabled={flatStickers.length === 0}
+              className="px-3.5 py-2 bg-[#0F172A] hover:bg-[#1E293B] disabled:opacity-50 text-white rounded-lg text-xs font-bold flex items-center gap-1.5 shadow-xs transition-colors cursor-pointer"
+              title="Print directly to connected TVSE LP 46 Dlite via local Print Bridge (bypasses Chrome dialog)"
+            >
+              <Printer className="w-3.5 h-3.5 text-emerald-400" /> Direct Print (TVS)
+            </button>
+            <button
+              type="button"
               onClick={handlePrint}
               disabled={flatStickers.length === 0}
               className="px-4 py-2 bg-[#2563EB] hover:bg-[#1D4ED8] disabled:opacity-50 text-white rounded-lg text-xs font-bold flex items-center gap-2 shadow-xs transition-colors cursor-pointer"
@@ -672,50 +753,12 @@ export const BarcodeGeneratorModal: React.FC<BarcodeGeneratorModalProps> = ({
                 <button
                   type="button"
                   onClick={() => {
-                    const list: Product[] = [];
-                    stickerItems.forEach((item) => {
-                      for (let i = 0; i < item.count; i++) list.push(item.product);
-                    });
-                    if (list.length === 0) {
+                    const payload = buildBplzPayload();
+                    if (!payload) {
                       onToast('info', 'No Stickers', 'Add at least 1 product to generate BPLZ.');
                       return;
                     }
-                    const dpmm = 8; // 203 DPI ≈ 8 dots/mm
-                    const wDots = Math.round(calibration.labelWidthMm * dpmm);
-                    const gDots = Math.round(calibration.columnGapMm * dpmm);
-                    const hDots = Math.round(calibration.labelHeightMm * dpmm);
-                    const xOff = Math.round(calibration.offsetXmm * dpmm);
-                    const yOff = Math.round(calibration.offsetYmm * dpmm);
-                    const totalDots = selectedLayout === 'Thermal-100x25-2Up' ? wDots * 2 + gDots : wDots;
-                    const cmds: string[] = [];
-                    const step = selectedLayout === 'Thermal-100x25-2Up' ? 2 : 1;
-                    for (let i = 0; i < list.length; i += step) {
-                      const pair = step === 2 ? [list[i], list[i + 1]].filter(Boolean) : [list[i]];
-                      let zpl = `^XA\n^PW${totalDots}\n^LL${hDots}\n^MD15\n`;
-                      pair.forEach((p, colIdx) => {
-                        const baseX = colIdx * (wDots + gDots) + xOff + 12;
-                        const baseY = yOff + 8;
-                        const code = (p.barcode && p.barcode.trim()) || p.sku;
-                        const title = (p.name || '').slice(0, 22).replace(/[\^~]/g, '');
-                        if (showShopName) {
-                          zpl += `^FO${baseX},${baseY}^A0N,16,16^FD${(shopProfile.shopName || 'WEBRAJYA').slice(0, 22)}^FS\n`;
-                        }
-                        if (showProductName) {
-                          zpl += `^FO${baseX},${baseY + 18}^A0N,18,18^FD${title}^FS\n`;
-                        }
-                        zpl += `^FO${baseX},${baseY + 42}^BY2,2,54^BCN,54,${showCodeText ? 'Y' : 'N'},N,N^FD${code}^FS\n`;
-                        const priceLine = [
-                          showMrp ? `MRP:${p.mrp.toFixed(0)}` : '',
-                          showSalePrice ? `OUR:${p.saleRate.toFixed(0)}` : '',
-                        ].filter(Boolean).join('  ');
-                        if (priceLine) {
-                          zpl += `^FO${baseX},${baseY + 122}^A0N,20,20^FD${priceLine}^FS\n`;
-                        }
-                      });
-                      zpl += `^XZ\n`;
-                      cmds.push(zpl);
-                    }
-                    const blob = new Blob([cmds.join('')], { type: 'text/plain;charset=utf-8' });
+                    const blob = new Blob([payload], { type: 'text/plain;charset=utf-8' });
                     const url = URL.createObjectURL(blob);
                     const a = document.createElement('a');
                     a.href = url;

@@ -9,6 +9,7 @@
     "build": "tsc -b && vite build",
     "lint": "oxlint",
     "preview": "vite preview",
+    "print-bridge": "node scripts/label-print-bridge.mjs",
     "test": "tsx scripts/comprehensiveFeatureCheck.ts && tsx scripts/preHandoverAudit.ts && tsx scripts/verifyRealtimeMultiDeviceSync.ts && tsx scripts/verifyStockIntegrity.ts && tsx scripts/verifySerialAndHardware.ts && tsx scripts/verifyAiConciseness.ts",
     "electron:dev": "electron .",
     "dist:win": "npm run build && electron-builder --win nsis --x64",
