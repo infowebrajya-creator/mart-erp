@@ -9,6 +9,29 @@ export interface AppNotification {
 
 export const APP_NOTIFICATIONS: AppNotification[] = [
   {
+    id: 'upd_2026_12_24_v2_1',
+    version: 'v2.1',
+    date: '24 Dec 2026',
+    title: 'Unified Khata (Udhar + Wallet) & Instant 0ms Balance Sync',
+    type: 'update',
+    items: [
+      'Khata Due (Udhar) and Wallet (Advance) now auto-adjust into one unified balance — excess payments automatically become Wallet advance, and credit purchases automatically use Wallet balance first.',
+      'Customer Khata balance now updates immediately in Invoicing as soon as a bill is saved or returned — no need to open the Khata tab first.',
+    ],
+  },
+  {
+    id: 'upd_2026_12_24_v2_0',
+    version: 'v2.0',
+    date: '24 Dec 2026',
+    title: 'Customer Auto-Update, Red Payment Highlight & Live Stock Qty in Excel',
+    type: 'update',
+    items: [
+      'Customer Name, Mobile, GSTIN, and Address edited during billing now automatically update the saved Customer record on invoice save.',
+      'Selected Full Cash, Full UPI, or Khata button now highlights in red.',
+      'Pre-filled 6-Column Quick Stock Excel now fetches current Stock Qty from the product database, with Set Final Qty / Add (+ Qty) upload modes.',
+    ],
+  },
+  {
     id: 'upd_2026_12_21_v1_9',
     version: 'v1.9',
     date: '21 Dec 2026',

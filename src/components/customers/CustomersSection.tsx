@@ -642,15 +642,26 @@ export const CustomersSection: React.FC<CustomersSectionProps> = ({ onToast }) =
                         {cust.address ? <div className="truncate text-[11px]">{cust.address}</div> : <span className="italic text-[11px]">-</span>}
                       </td>
                       <td className="p-3 text-right font-mono">
-                        <div className={`text-sm font-black ${hasDue ? 'text-red-600' : 'text-emerald-700'}`}>
-                          {formatCurrency(cust.creditBalance || 0)}
-                        </div>
-                        {hasDue && <span className="text-[9px] font-bold uppercase text-red-500 bg-red-50 px-1.5 py-0.2 rounded">Payment Due</span>}
-                        {(cust.walletBalance || 0) > 0 && (
-                          <div className="text-[10px] font-bold text-[#1D4ED8] bg-[#EFF6FF] border border-[#BFDBFE] px-1.5 py-0.5 rounded mt-0.5 inline-block">
-                            Wallet: {formatCurrency(cust.walletBalance || 0)}
-                          </div>
-                        )}
+                        {(() => {
+                          const netBal = Number(((cust.walletBalance || 0) - (cust.creditBalance || 0)).toFixed(2));
+                          if (netBal < 0) {
+                            return (
+                              <>
+                                <div className="text-sm font-black text-red-600">{formatCurrency(Math.abs(netBal))}</div>
+                                <span className="text-[9px] font-bold uppercase text-red-500 bg-red-50 px-1.5 py-0.2 rounded">Due (Udhar)</span>
+                              </>
+                            );
+                          }
+                          if (netBal > 0) {
+                            return (
+                              <>
+                                <div className="text-sm font-black text-[#15803D]">{formatCurrency(netBal)}</div>
+                                <span className="text-[9px] font-bold uppercase text-[#15803D] bg-emerald-50 px-1.5 py-0.2 rounded">Wallet (Advance)</span>
+                              </>
+                            );
+                          }
+                          return <div className="text-sm font-black text-emerald-700">{formatCurrency(0)}</div>;
+                        })()}
                       </td>
                       <td className="p-3 text-center">
                         <div className="flex items-center justify-center gap-1.5">
@@ -847,39 +858,41 @@ export const CustomersSection: React.FC<CustomersSectionProps> = ({ onToast }) =
             </div>
 
             <div className="p-3 rounded-xl bg-white border border-[#DFE6F1] space-y-2">
-              <div className="flex items-center justify-between">
-                <div>
-                  <div className="text-[10px] uppercase text-[#64748B] font-bold">Total Due</div>
-                  <div className={`text-lg font-black font-mono ${(selectedCustomer.creditBalance || 0) > 0 ? 'text-[#DC2626]' : 'text-[#15803D]'}`}>
-                    {formatCurrency(selectedCustomer.creditBalance || 0)}
+              {(() => {
+                const netBal = Number(((selectedCustomer.walletBalance || 0) - (selectedCustomer.creditBalance || 0)).toFixed(2));
+                const isDue = netBal < 0;
+                const isAdvance = netBal > 0;
+                return (
+                  <div className="flex items-center justify-between gap-2">
+                    <div>
+                      <div className="text-[10px] uppercase text-[#64748B] font-bold">
+                        {isAdvance ? 'Wallet (Advance)' : isDue ? 'Total Due (Udhar)' : 'Khata Balance'}
+                      </div>
+                      <div className={`text-lg font-black font-mono ${isDue ? 'text-[#DC2626]' : 'text-[#15803D]'}`}>
+                        {formatCurrency(Math.abs(netBal))}
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-1.5">
+                      {isDue && (
+                        <button
+                          type="button"
+                          onClick={() => handleOpenPayment(selectedCustomer)}
+                          className="px-3 py-1.5 rounded-lg bg-[#2161E8] hover:bg-[#174FC5] text-white text-xs font-extrabold cursor-pointer"
+                        >
+                          Pay
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => handleSendWhatsAppStatement(selectedCustomer)}
+                        className="px-2.5 py-1.5 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 text-xs font-extrabold cursor-pointer flex items-center gap-1"
+                      >
+                        <Share2 className="w-3 h-3" /> Remind
+                      </button>
+                    </div>
                   </div>
-                </div>
-                {(selectedCustomer.creditBalance || 0) > 0 && (
-                  <button
-                    type="button"
-                    onClick={() => handleOpenPayment(selectedCustomer)}
-                    className="px-3 py-1.5 rounded-lg bg-[#2161E8] hover:bg-[#174FC5] text-white text-xs font-extrabold cursor-pointer"
-                  >
-                    Pay
-                  </button>
-                )}
-              </div>
-
-              <div className="flex items-center justify-between pt-2 border-t border-[#E2E8F0]">
-                <div>
-                  <div className="text-[10px] uppercase text-[#64748B] font-bold">Wallet Balance</div>
-                  <div className="text-sm font-black font-mono text-[#1D4ED8]">
-                    {formatCurrency(selectedCustomer.walletBalance || 0)}
-                  </div>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => handleSendWhatsAppStatement(selectedCustomer)}
-                  className="px-2.5 py-1.5 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 text-xs font-extrabold cursor-pointer flex items-center gap-1"
-                >
-                  <Share2 className="w-3 h-3" /> Remind
-                </button>
-              </div>
+                );
+              })()}
               {(selectedCustomer.creditBalance || 0) > 0 && (selectedCustomer.walletBalance || 0) > 0 && (
                 <button
                   type="button"

@@ -3,7 +3,7 @@ import type { Invoice, InvoiceItem, PaymentMode, StockMovement, AuditLog } from 
 import { db } from '../lib/db';
 import { getSupabaseClient } from '../lib/supabase';
 import { calculateNextInvoiceNumber } from '../utils/formatters';
-import { useCustomerStore, toSupabaseCustomerPayload } from './useCustomerStore';
+import { useCustomerStore, toSupabaseCustomerPayload, netCustomerBalances } from './useCustomerStore';
 import { useProductStore } from './useProductStore';
 import { useBatchStore } from './useBatchStore';
 import { useAuthStore } from './useAuthStore';
@@ -604,7 +604,7 @@ export const useSalesStore = create<SalesState>((set, get) => ({
           touchedCustomerId = existingCust.id;
           let newCreditBalance = existingCust.creditBalance || 0;
           let newWalletBalance = existingCust.walletBalance || 0;
-          if (invoiceData.paymentMode === 'credit') {
+          if (invoiceData.paymentMode === 'credit' || (invoiceData.balanceAmount || 0) > 0) {
             const dueToAdd = invoiceData.balanceAmount > 0 ? invoiceData.balanceAmount : invoiceData.netPayable;
             newCreditBalance += dueToAdd;
           }
@@ -612,34 +612,42 @@ export const useSalesStore = create<SalesState>((set, get) => ({
             newWalletBalance = Math.max(0, newWalletBalance - Number(invoiceData.walletUsed || 0));
           }
           if ((invoiceData.walletAdded || 0) > 0) {
-            const extraAmount = Number(invoiceData.walletAdded || 0);
-            const settledFromExtra = Math.min(newCreditBalance, extraAmount);
-            newCreditBalance = Number((newCreditBalance - settledFromExtra).toFixed(2));
-            const remainderToWallet = Number((extraAmount - settledFromExtra).toFixed(2));
-            newWalletBalance = Number((newWalletBalance + remainderToWallet).toFixed(2));
+            newWalletBalance = Number((newWalletBalance + Number(invoiceData.walletAdded || 0)).toFixed(2));
           }
+          const netted = netCustomerBalances(newCreditBalance, newWalletBalance);
+          const updatedAtIso = now.toISOString();
           await db.customers.update(existingCust.id, {
-            creditBalance: newCreditBalance,
-            walletBalance: newWalletBalance,
-            updatedAt: now.toISOString(),
+            creditBalance: netted.creditBalance,
+            walletBalance: netted.walletBalance,
+            updatedAt: updatedAtIso,
+          });
+          useCustomerStore.getState().syncCustomerInMemory({
+            ...existingCust,
+            creditBalance: netted.creditBalance,
+            walletBalance: netted.walletBalance,
+            updatedAt: updatedAtIso,
           });
         } else {
           touchedCustomerId = 'cust_' + Date.now() + '_' + Math.random().toString(36).substring(2, 6);
           const dueToAdd = invoiceData.paymentMode === 'credit'
             ? (invoiceData.balanceAmount > 0 ? invoiceData.balanceAmount : invoiceData.netPayable)
-            : 0;
-          await db.customers.put({
+            : Math.max(0, Number(invoiceData.balanceAmount || 0));
+          const netted = netCustomerBalances(dueToAdd, Number(invoiceData.walletAdded || 0));
+          const createdAtIso = now.toISOString();
+          const newCustRecord = {
             id: touchedCustomerId,
             name: custName || `Client (${cleanMobile})`,
             mobile: cleanMobile,
             gstin: invoiceData.customerGstin?.trim() || undefined,
             address: invoiceData.customerAddress?.trim() || undefined,
-            creditBalance: dueToAdd,
-            walletBalance: Number(invoiceData.walletAdded || 0),
+            creditBalance: netted.creditBalance,
+            walletBalance: netted.walletBalance,
             isActive: true,
-            createdAt: now.toISOString(),
-            updatedAt: now.toISOString()
-          });
+            createdAt: createdAtIso,
+            updatedAt: createdAtIso
+          };
+          await db.customers.put(newCustRecord);
+          useCustomerStore.getState().syncCustomerInMemory(newCustRecord);
         }
       }
 
@@ -963,10 +971,18 @@ export const useSalesStore = create<SalesState>((set, get) => ({
       if (originalInvoice.paymentMode === 'credit' && originalInvoice.customerMobile) {
         const customer = await db.customers.where('mobile').equals(originalInvoice.customerMobile).first();
         if (customer && customer.creditBalance) {
-          const newCreditBalance = Math.max(0, customer.creditBalance - roundedNet);
+          const netted = netCustomerBalances(Math.max(0, customer.creditBalance - roundedNet), customer.walletBalance || 0);
+          const updatedAtIso = now.toISOString();
           await db.customers.update(customer.id, {
-            creditBalance: newCreditBalance,
-            updatedAt: now.toISOString()
+            creditBalance: netted.creditBalance,
+            walletBalance: netted.walletBalance,
+            updatedAt: updatedAtIso
+          });
+          useCustomerStore.getState().syncCustomerInMemory({
+            ...customer,
+            creditBalance: netted.creditBalance,
+            walletBalance: netted.walletBalance,
+            updatedAt: updatedAtIso
           });
         }
       }

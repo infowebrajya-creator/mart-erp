@@ -17,6 +17,20 @@ interface CustomerState {
   findOrCreateCustomer: (name: string, mobile?: string, gstin?: string, address?: string) => Promise<Customer | null>;
   recordCustomerPayment: (customerId: string, amount: number, paymentMode: 'cash' | 'upi', notes?: string) => Promise<void>;
   settleDueWithWallet: (customerId: string) => Promise<number>;
+  syncCustomerInMemory: (customer: Customer) => void;
+}
+
+export function netCustomerBalances(creditBalance: number, walletBalance: number): {
+  creditBalance: number;
+  walletBalance: number;
+} {
+  const due = Math.max(0, Number(creditBalance || 0));
+  const wallet = Math.max(0, Number(walletBalance || 0));
+  const net = Number((wallet - due).toFixed(2));
+  if (net >= 0) {
+    return { creditBalance: 0, walletBalance: net };
+  }
+  return { creditBalance: Number(Math.abs(net).toFixed(2)), walletBalance: 0 };
 }
 
 let customerRealtimeSubscribed = false;
@@ -37,6 +51,9 @@ export function toSupabaseCustomerPayload(cust: Partial<Customer>) {
 }
 
 export function mapRemoteCustomerToLocal(row: any): Customer {
+  const rawDue = Number(row.credit_balance || 0);
+  const rawWallet = Number(row.wallet_balance || 0);
+  const netted = netCustomerBalances(rawDue, rawWallet);
   return {
     id: String(row.id),
     name: row.name || 'Unnamed Client',
@@ -47,8 +64,8 @@ export function mapRemoteCustomerToLocal(row: any): Customer {
     state: '',
     pincode: '',
     gstin: row.gstin || '',
-    creditBalance: Number(row.credit_balance || 0),
-    walletBalance: Number(row.wallet_balance || 0),
+    creditBalance: netted.creditBalance,
+    walletBalance: netted.walletBalance,
     creditLimit: 0,
     notes: '',
     isActive: true,
@@ -406,12 +423,25 @@ export const useCustomerStore = create<CustomerState>((set, get) => ({
     }
 
     if (existing) {
-      // Update missing details if provided
+      // Update modified details if provided on invoice
       let needsUpdate = false;
       const updates: Partial<Customer> = {};
-      if (!existing.mobile && cleanMobile) { updates.mobile = cleanMobile; needsUpdate = true; }
-      if (!existing.gstin && gstin.trim()) { updates.gstin = gstin.trim(); needsUpdate = true; }
-      if (!existing.address && address.trim()) { updates.address = address.trim(); needsUpdate = true; }
+      if (cleanName && cleanName.toLowerCase() !== 'cash customer' && cleanName !== existing.name) {
+        updates.name = cleanName;
+        needsUpdate = true;
+      }
+      if (cleanMobile && cleanMobile !== (existing.mobile || '').trim()) {
+        updates.mobile = cleanMobile;
+        needsUpdate = true;
+      }
+      if (gstin.trim() && gstin.trim() !== (existing.gstin || '').trim()) {
+        updates.gstin = gstin.trim();
+        needsUpdate = true;
+      }
+      if (address.trim() && address.trim() !== (existing.address || '').trim()) {
+        updates.address = address.trim();
+        needsUpdate = true;
+      }
       if (needsUpdate) {
         await get().updateCustomer(existing.id, updates);
         return { ...existing, ...updates };
@@ -430,13 +460,30 @@ export const useCustomerStore = create<CustomerState>((set, get) => ({
     });
   },
 
+  syncCustomerInMemory: (customer) => {
+    const netted = netCustomerBalances(customer.creditBalance || 0, customer.walletBalance || 0);
+    const normalized: Customer = { ...customer, ...netted };
+    set((state) => {
+      const exists = state.customers.some((c) => c.id === normalized.id);
+      const next = exists
+        ? state.customers.map((c) => (c.id === normalized.id ? normalized : c))
+        : [normalized, ...state.customers];
+      return { customers: next };
+    });
+  },
+
   recordCustomerPayment: async (customerId, amount, paymentMode, notes = '') => {
     const existing = await db.customers.get(customerId);
     if (!existing) return;
 
     const prevBalance = existing.creditBalance || 0;
-    const newBalance = Math.max(0, prevBalance - amount);
-    await get().updateCustomer(customerId, { creditBalance: newBalance });
+    const prevWallet = existing.walletBalance || 0;
+    // Net payment against Udhar first; any excess automatically goes into Wallet (Advance)
+    const netted = netCustomerBalances(prevBalance, prevWallet + Math.max(0, amount));
+    await get().updateCustomer(customerId, {
+      creditBalance: netted.creditBalance,
+      walletBalance: netted.walletBalance,
+    });
 
     // Record Audit Log Entry for Khata reconciliation
     await db.auditLogs.put({
@@ -449,7 +496,9 @@ export const useCustomerStore = create<CustomerState>((set, get) => ({
         amountReceived: amount,
         paymentMode,
         previousBalance: prevBalance,
-        newBalance,
+        previousWallet: prevWallet,
+        newBalance: netted.creditBalance,
+        newWallet: netted.walletBalance,
         notes
       },
       createdAt: new Date().toISOString()

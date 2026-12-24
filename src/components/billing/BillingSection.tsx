@@ -916,6 +916,26 @@ export const BillingSection: React.FC<BillingSectionProps> = ({ isActiveTab = tr
     }
   };
 
+  const syncEditedCustomerDetails = async () => {
+    const cleanName = customerName.trim();
+    const cleanMobile = customerMobile.trim();
+    const cleanGstin = customerGstin.trim();
+    const cleanAddr = customerAddress.trim();
+    if (!cleanName || cleanName.toLowerCase() === 'cash customer') return;
+    if (selectedKhataCustomer) {
+      const updates: Record<string, string> = {};
+      if (cleanName !== selectedKhataCustomer.name) updates.name = cleanName;
+      if (cleanMobile && cleanMobile !== (selectedKhataCustomer.mobile || '').trim()) updates.mobile = cleanMobile;
+      if (cleanGstin && cleanGstin !== (selectedKhataCustomer.gstin || '').trim()) updates.gstin = cleanGstin;
+      if (cleanAddr && cleanAddr !== (selectedKhataCustomer.address || '').trim()) updates.address = cleanAddr;
+      if (Object.keys(updates).length > 0) {
+        await useCustomerStore.getState().updateCustomer(selectedKhataCustomer.id, updates).catch(() => {});
+      }
+    } else if (cleanMobile.replace(/\D/g, '').length >= 10) {
+      await findOrCreateCustomer(cleanName, cleanMobile, cleanGstin || undefined, cleanAddr || undefined).catch(() => {});
+    }
+  };
+
   const handleConfirmSaveBill = async (
     receivedAmount: number,
     shouldPrint: boolean,
@@ -946,6 +966,7 @@ export const BillingSection: React.FC<BillingSectionProps> = ({ isActiveTab = tr
 
 
     try {
+      await syncEditedCustomerDetails();
       const inv = await createCompletedInvoice({
         customerName: customerName.trim() || 'Cash Customer',
         customerMobile: customerMobile.trim() || '',
@@ -1057,6 +1078,7 @@ export const BillingSection: React.FC<BillingSectionProps> = ({ isActiveTab = tr
     setIsSubmitting(true);
 
     try {
+      await syncEditedCustomerDetails();
       const inv = await createCompletedInvoice({
         customerName: customerName.trim() || 'Cash Customer',
         customerMobile: customerMobile.trim() || '',
@@ -1130,6 +1152,7 @@ export const BillingSection: React.FC<BillingSectionProps> = ({ isActiveTab = tr
     setIsSubmitting(true);
 
     try {
+      await syncEditedCustomerDetails();
       const inv = await createCompletedInvoice({
         customerName: customerName.trim() || 'Cash Customer',
         customerMobile: customerMobile.trim() || '',
@@ -1817,28 +1840,25 @@ export const BillingSection: React.FC<BillingSectionProps> = ({ isActiveTab = tr
         </div>
       </div>
 
-      {/* Selected Customer Khata Balance Strip (Due & Wallet) */}
-      {selectedKhataCustomer && (availableDueBalance > 0 || availableWalletBalance > 0) && (
-        <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-1.5 bg-[#F8FAFC] border border-[#D8E1EC] rounded-[9px] text-xs shrink-0">
-          <div className="flex flex-wrap items-center gap-2.5">
-            <span className="font-bold text-[#0F172A]">
-              Khata ({selectedKhataCustomer.name}):
-            </span>
-            <span className={`font-mono font-black px-2 py-0.5 rounded border ${
-              availableDueBalance > 0
-                ? 'bg-red-50 text-[#DC2626] border-red-200'
-                : 'bg-slate-100 text-[#64748B] border-slate-200'
-            }`}>
-              Due (Udhar): ₹{availableDueBalance.toFixed(2)}
-            </span>
-            <span className={`font-mono font-black px-2 py-0.5 rounded border ${
-              availableWalletBalance > 0
-                ? 'bg-emerald-50 text-[#15803D] border-emerald-200'
-                : 'bg-slate-100 text-[#64748B] border-slate-200'
-            }`}>
-              Wallet: ₹{availableWalletBalance.toFixed(2)}
-            </span>
-          </div>
+      {/* Selected Customer Unified Khata Balance Strip (Due / Wallet auto-netted) */}
+      {selectedKhataCustomer && (availableDueBalance > 0 || availableWalletBalance > 0) && (() => {
+        const netWalletMinusDue = Number((availableWalletBalance - availableDueBalance).toFixed(2));
+        const isAdvance = netWalletMinusDue > 0;
+        const displayAmt = Math.abs(netWalletMinusDue);
+        return (
+          <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-1.5 bg-[#F8FAFC] border border-[#D8E1EC] rounded-[9px] text-xs shrink-0">
+            <div className="flex flex-wrap items-center gap-2.5">
+              <span className="font-bold text-[#0F172A]">
+                Khata ({selectedKhataCustomer.name}):
+              </span>
+              <span className={`font-mono font-black px-2.5 py-0.5 rounded border ${
+                isAdvance
+                  ? 'bg-emerald-50 text-[#15803D] border-emerald-200'
+                  : 'bg-red-50 text-[#DC2626] border-red-200'
+              }`}>
+                {isAdvance ? `Wallet (Advance): ₹${displayAmt.toFixed(2)}` : `Due (Udhar): ₹${displayAmt.toFixed(2)}`}
+              </span>
+            </div>
           {availableDueBalance > 0 && availableWalletBalance > 0 && (
             <button
               type="button"
@@ -1854,7 +1874,8 @@ export const BillingSection: React.FC<BillingSectionProps> = ({ isActiveTab = tr
             </button>
           )}
         </div>
-      )}
+        );
+      })()}
 
       {/* Prominent Barcode / Search Fast Add Form */}
       <form onSubmit={handleAddFastItem} className={`grid grid-cols-12 lg:grid-cols-[minmax(0,56fr)_minmax(0,10fr)_minmax(0,10fr)_minmax(0,12fr)_minmax(0,12fr)] gap-2 border rounded-[10px] p-2.5 items-center shrink-0 transition-colors ${
@@ -2649,42 +2670,76 @@ export const BillingSection: React.FC<BillingSectionProps> = ({ isActiveTab = tr
             <div className="border border-[#DFE6F1] rounded-[8px] bg-[#F8FAFC] p-2.5 space-y-2">
               {/* 1-Tap Payment Mode Selector */}
               <div className="grid grid-cols-3 gap-1.5">
-                <button
-                  type="button"
-                  disabled={items.length === 0}
-                  onClick={() => {
-                    setCashTenderedInput(String(finalPayableAfterWallet));
-                    setOnlineTenderedInput('0');
-                    setPaymentMode('cash');
-                  }}
-                  className="py-1.5 rounded-lg border border-emerald-300 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 text-[11px] font-extrabold cursor-pointer disabled:opacity-50 transition-colors"
-                >
-                  Full Cash
-                </button>
-                <button
-                  type="button"
-                  disabled={items.length === 0}
-                  onClick={() => {
-                    setOnlineTenderedInput(String(finalPayableAfterWallet));
-                    setCashTenderedInput('0');
-                    setPaymentMode('upi');
-                  }}
-                  className="py-1.5 rounded-lg border border-violet-300 bg-violet-50 hover:bg-violet-100 text-violet-800 text-[11px] font-extrabold cursor-pointer disabled:opacity-50 transition-colors"
-                >
-                  Full UPI
-                </button>
-                <button
-                  type="button"
-                  disabled={items.length === 0}
-                  onClick={() => {
-                    setCashTenderedInput('0');
-                    setOnlineTenderedInput('0');
-                    setPaymentMode('credit');
-                  }}
-                  className="py-1.5 rounded-lg border border-amber-300 bg-amber-50 hover:bg-amber-100 text-amber-800 text-[11px] font-extrabold cursor-pointer disabled:opacity-50 transition-colors"
-                >
-                  Khata
-                </button>
+                {(() => {
+                  const isFullCashSelected =
+                    items.length > 0 &&
+                    effectiveCashPaid >= finalPayableAfterWallet - 0.01 &&
+                    effectiveOnlinePaid === 0 &&
+                    finalPayableAfterWallet > 0;
+                  const isFullUpiSelected =
+                    items.length > 0 &&
+                    effectiveOnlinePaid >= finalPayableAfterWallet - 0.01 &&
+                    effectiveCashPaid === 0 &&
+                    finalPayableAfterWallet > 0;
+                  const isKhataSelected =
+                    items.length > 0 &&
+                    creditDueAmount > 0.05 &&
+                    effectiveCashPaid === 0 &&
+                    effectiveOnlinePaid === 0;
+
+                  return (
+                    <>
+                      <button
+                        type="button"
+                        disabled={items.length === 0}
+                        onClick={() => {
+                          setCashTenderedInput(String(finalPayableAfterWallet));
+                          setOnlineTenderedInput('0');
+                          setPaymentMode('cash');
+                        }}
+                        className={`py-1.5 rounded-lg border text-[11px] font-extrabold cursor-pointer disabled:opacity-50 transition-colors ${
+                          isFullCashSelected
+                            ? 'bg-[#DC2626] text-white border-[#B91C1C] shadow-xs'
+                            : 'border-emerald-300 bg-emerald-50 hover:bg-emerald-100 text-emerald-800'
+                        }`}
+                      >
+                        Full Cash
+                      </button>
+                      <button
+                        type="button"
+                        disabled={items.length === 0}
+                        onClick={() => {
+                          setOnlineTenderedInput(String(finalPayableAfterWallet));
+                          setCashTenderedInput('0');
+                          setPaymentMode('upi');
+                        }}
+                        className={`py-1.5 rounded-lg border text-[11px] font-extrabold cursor-pointer disabled:opacity-50 transition-colors ${
+                          isFullUpiSelected
+                            ? 'bg-[#DC2626] text-white border-[#B91C1C] shadow-xs'
+                            : 'border-violet-300 bg-violet-50 hover:bg-violet-100 text-violet-800'
+                        }`}
+                      >
+                        Full UPI
+                      </button>
+                      <button
+                        type="button"
+                        disabled={items.length === 0}
+                        onClick={() => {
+                          setCashTenderedInput('0');
+                          setOnlineTenderedInput('0');
+                          setPaymentMode('credit');
+                        }}
+                        className={`py-1.5 rounded-lg border text-[11px] font-extrabold cursor-pointer disabled:opacity-50 transition-colors ${
+                          isKhataSelected
+                            ? 'bg-[#DC2626] text-white border-[#B91C1C] shadow-xs'
+                            : 'border-amber-300 bg-amber-50 hover:bg-amber-100 text-amber-800'
+                        }`}
+                      >
+                        Khata
+                      </button>
+                    </>
+                  );
+                })()}
               </div>
 
               {/* Cash Row */}

@@ -351,7 +351,7 @@ export function downloadQuickStockExpiryTemplateXlsx(
           Number((p.mrp || 0).toFixed(2)),
           Number((p.purchaseRate || 0).toFixed(2)),
           Number((p.saleRate || 0).toFixed(2)),
-          0,
+          Number(p.stockQty || 0),
           '',
         ]);
       });

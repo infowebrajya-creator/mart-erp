@@ -25,6 +25,7 @@ export const QuickStockExcelModal: React.FC<QuickStockExcelModalProps> = ({
 
   const [rows, setRows] = useState<QuickStockExcelRow[]>([]);
   const [fileName, setFileName] = useState('');
+  const [stockUpdateMode, setStockUpdateMode] = useState<'set' | 'add'>('set');
   const [isProcessing, setIsProcessing] = useState(false);
 
   const matchedRows = useMemo(() => rows.filter((r) => r.status === 'matched'), [rows]);
@@ -75,8 +76,14 @@ export const QuickStockExcelModal: React.FC<QuickStockExcelModalProps> = ({
           });
         }
 
-        if (row.stockQty > 0) {
-          await adjustStock(prod.id, row.stockQty, `Quick Stock Excel (${fileName || 'Upload'})`);
+        const currentStock = Number(prod.stockQty || 0);
+        const delta =
+          stockUpdateMode === 'set'
+            ? Number((row.stockQty - currentStock).toFixed(3))
+            : Number(row.stockQty || 0);
+
+        if (delta !== 0) {
+          await adjustStock(prod.id, delta, `Quick Stock Excel (${fileName || 'Upload'})`);
         }
 
         if (row.expiryDate || (row.mrp !== undefined && row.mrp !== prod.mrp)) {
@@ -86,7 +93,7 @@ export const QuickStockExcelModal: React.FC<QuickStockExcelModalProps> = ({
             mrp: nextMrp,
             purchasePrice: nextPurchase,
             salePrice: nextSale,
-            stockQty: Math.max(0, row.stockQty),
+            stockQty: Math.max(0, stockUpdateMode === 'set' ? row.stockQty : currentStock + row.stockQty),
             expiryDate: row.expiryDate,
             isActive: true,
           });
@@ -162,7 +169,7 @@ export const QuickStockExcelModal: React.FC<QuickStockExcelModalProps> = ({
         {/* Step 2: Preview Table */}
         {rows.length > 0 && (
           <div className="space-y-2">
-            <div className="flex items-center justify-between text-xs font-bold">
+            <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-bold">
               <div className="flex items-center gap-3">
                 <span className="text-emerald-700 flex items-center gap-1">
                   <CheckCircle2 className="w-4 h-4" /> Matched: {matchedRows.length}
@@ -173,16 +180,38 @@ export const QuickStockExcelModal: React.FC<QuickStockExcelModalProps> = ({
                   </span>
                 )}
               </div>
-              <button
-                type="button"
-                onClick={() => {
-                  setRows([]);
-                  setFileName('');
-                }}
-                className="text-slate-500 hover:text-slate-800 underline cursor-pointer"
-              >
-                Clear
-              </button>
+              <div className="flex items-center gap-2">
+                <div className="inline-flex bg-slate-100 p-0.5 rounded-lg border border-slate-200 text-[11px]">
+                  <button
+                    type="button"
+                    onClick={() => setStockUpdateMode('set')}
+                    className={`px-2.5 py-1 rounded-md font-extrabold cursor-pointer ${
+                      stockUpdateMode === 'set' ? 'bg-[#2563EB] text-white' : 'text-slate-600'
+                    }`}
+                  >
+                    Set Final Qty
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setStockUpdateMode('add')}
+                    className={`px-2.5 py-1 rounded-md font-extrabold cursor-pointer ${
+                      stockUpdateMode === 'add' ? 'bg-[#059669] text-white' : 'text-slate-600'
+                    }`}
+                  >
+                    Add (+ Qty)
+                  </button>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setRows([]);
+                    setFileName('');
+                  }}
+                  className="text-slate-500 hover:text-slate-800 underline cursor-pointer"
+                >
+                  Clear
+                </button>
+              </div>
             </div>
 
             <div className="max-h-72 overflow-auto border border-[#CBD5E1] rounded-xl">
@@ -195,7 +224,9 @@ export const QuickStockExcelModal: React.FC<QuickStockExcelModalProps> = ({
                     <th className="px-2.5 py-2 border-b border-[#CBD5E1] text-right">MRP</th>
                     <th className="px-2.5 py-2 border-b border-[#CBD5E1] text-right">Purchase</th>
                     <th className="px-2.5 py-2 border-b border-[#CBD5E1] text-right">Selling</th>
-                    <th className="px-2.5 py-2 border-b border-[#CBD5E1] text-right">+ Stock Qty</th>
+                    <th className="px-2.5 py-2 border-b border-[#CBD5E1] text-right">
+                      {stockUpdateMode === 'set' ? 'Stock (Old → New)' : '+ Stock Qty'}
+                    </th>
                     <th className="px-2.5 py-2 border-b border-[#CBD5E1]">Expiry Date</th>
                     <th className="px-2.5 py-2 border-b border-[#CBD5E1]">Status</th>
                   </tr>
@@ -212,7 +243,11 @@ export const QuickStockExcelModal: React.FC<QuickStockExcelModalProps> = ({
                       <td className="px-2.5 py-1.5 text-right font-mono">{r.purchaseRate !== undefined ? `₹${r.purchaseRate}` : '-'}</td>
                       <td className="px-2.5 py-1.5 text-right font-mono">{r.saleRate !== undefined ? `₹${r.saleRate}` : '-'}</td>
                       <td className="px-2.5 py-1.5 text-right font-mono font-black text-emerald-700">
-                        {r.stockQty > 0 ? `+${r.stockQty}` : r.stockQty}
+                        {r.matchedProduct && stockUpdateMode === 'set'
+                          ? `${r.matchedProduct.stockQty} → ${r.stockQty}`
+                          : r.stockQty > 0
+                          ? `+${r.stockQty}`
+                          : r.stockQty}
                       </td>
                       <td className="px-2.5 py-1.5 font-mono">{r.expiryDate || '-'}</td>
                       <td className="px-2.5 py-1.5">
