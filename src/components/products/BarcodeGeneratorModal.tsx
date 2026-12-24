@@ -7,6 +7,7 @@ import { Modal } from '../common/Modal';
 import { Product, ShopProfile } from '../../types';
 import { encodeCode128 } from '../../utils/barcode128';
 import { formatCurrency } from '../../utils/formatters';
+import { downloadWindowsBridgeInstaller } from '../../utils/printBridgeInstaller';
 
 export type StickerLayout = 'A4-24' | 'A4-40' | 'Thermal-50x25' | 'Thermal-100x25-2Up';
 
@@ -951,6 +952,17 @@ export const BarcodeGeneratorModal: React.FC<BarcodeGeneratorModalProps> = ({
                 </button>
                 <button
                   type="button"
+                  onClick={() => {
+                    downloadWindowsBridgeInstaller();
+                    onToast('success', 'Windows Bridge Installer Downloaded', 'Double-click WebRajya-Print-Bridge-Setup.bat on your Windows PC.');
+                  }}
+                  className="px-2.5 py-1.5 bg-[#047857] hover:bg-[#065F46] text-white rounded-lg text-[11px] font-bold cursor-pointer"
+                  title="Download 1-click Windows Print Bridge installer (.bat) for client laptops"
+                >
+                  Win Bridge Setup (.bat)
+                </button>
+                <button
+                  type="button"
                   onClick={handleWebUsbPrint}
                   className="px-2.5 py-1.5 bg-[#0369A1] hover:bg-[#075985] text-white rounded-lg text-[11px] font-bold cursor-pointer"
                   title="Send raw BPLZ directly over Chrome WebUSB (no bridge server needed)"
@@ -1073,10 +1085,10 @@ export const BarcodeGeneratorModal: React.FC<BarcodeGeneratorModalProps> = ({
             </div>
 
             <div className="p-2.5 bg-white/90 border border-[#FDE68A] rounded-lg text-[11px] text-[#78350F] space-y-1">
-              <div className="font-extrabold text-[#92400E]">TVS LP 46 Dlite Setup Checklist (to stop blank/about:blank prints):</div>
-              <div>1. <strong>Printer Gap Sensor:</strong> Hold the <strong>FEED</strong> button on TVS LP 46 Dlite until it feeds 2–3 labels to calibrate the 2-Up gap.</div>
-              <div>2. <strong>Windows Printer Preferences:</strong> Set Paper/Stock size to <strong className="font-mono">{selectedLayout === 'Thermal-100x25-2Up' ? `${(calibration.labelWidthMm * 2 + calibration.columnGapMm).toFixed(0)}mm × ${calibration.labelHeightMm.toFixed(0)}mm` : `${calibration.labelWidthMm.toFixed(0)}mm × ${calibration.labelHeightMm.toFixed(0)}mm`}</strong> (Portrait, Darkness 15).</div>
-              <div>3. <strong>Chrome Print Dialog:</strong> Set <strong>Margins → None</strong> and <strong>UNCHECK "Headers and footers"</strong> (this removes <code>about:blank</code> and timestamp).</div>
+              <div className="font-extrabold text-[#92400E]">TVS LP 46 Dlite Setup Checklist (for Client Windows PCs):</div>
+              <div>1. <strong>1-Click Bridge Install:</strong> Click <strong>Win Bridge Setup (.bat)</strong> above, double-click it on the Windows PC (installs <a href="https://nodejs.org/" target="_blank" rel="noreferrer" className="underline font-bold">Node.js</a> if missing), and allow popups.</div>
+              <div>2. <strong>Windows Printer:</strong> Set Driver to <strong>SNBC TVSE LP46 Dlite BPLZ</strong>, Paper to <strong className="font-mono">{selectedLayout === 'Thermal-100x25-2Up' ? `${(calibration.labelWidthMm * 2 + calibration.columnGapMm).toFixed(0)}mm × ${calibration.labelHeightMm.toFixed(0)}mm` : `${calibration.labelWidthMm.toFixed(0)}mm × ${calibration.labelHeightMm.toFixed(0)}mm`}</strong>, and check <strong>Sharing → Share this printer</strong>.</div>
+              <div>3. <strong>Browser Print Fallback:</strong> Set <strong>Margins → None</strong> and <strong>UNCHECK "Headers and footers"</strong>.</div>
             </div>
           </div>
         )}
