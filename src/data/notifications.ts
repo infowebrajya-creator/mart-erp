@@ -9,6 +9,17 @@ export interface AppNotification {
 
 export const APP_NOTIFICATIONS: AppNotification[] = [
   {
+    id: 'upd_2026_12_24_v2_2',
+    version: 'v2.2',
+    date: '24 Dec 2026',
+    title: 'TVS LP 46 Dlite Label Printer Calibration & 2-Up Row Alignment',
+    type: 'update',
+    items: [
+      'Added "Calibrate Printer" in Label Centre with saved Label Width, Height, 2-Up Center Gap, X/Y Offset, and 203 DPI Crisp Barcode mode.',
+      'Fixed 2-Up thermal roll printing to group stickers into exact per-row pages and added a 1-Row Calibration Test Print + TVS LP 46 Dlite setup checklist.',
+    ],
+  },
+  {
     id: 'upd_2026_12_24_v2_1',
     version: 'v2.1',
     date: '24 Dec 2026',

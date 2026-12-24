@@ -11,6 +11,25 @@ import { formatCurrency } from '../../utils/formatters';
 export type StickerLayout = 'A4-24' | 'A4-40' | 'Thermal-50x25' | 'Thermal-100x25-2Up';
 
 const LABEL_LAYOUT_STORAGE_KEY = 'webrajya_label_layout';
+const LABEL_CALIBRATION_STORAGE_KEY = 'webrajya_label_calibration';
+
+interface ThermalCalibration {
+  labelWidthMm: number;
+  labelHeightMm: number;
+  columnGapMm: number;
+  offsetXmm: number;
+  offsetYmm: number;
+  boldThermal: boolean;
+}
+
+const DEFAULT_THERMAL_CALIBRATION: ThermalCalibration = {
+  labelWidthMm: 50,
+  labelHeightMm: 25,
+  columnGapMm: 2,
+  offsetXmm: 0,
+  offsetYmm: 0,
+  boldThermal: true,
+};
 
 interface StickerItem {
   product: Product;
@@ -44,8 +63,28 @@ export const BarcodeGeneratorModal: React.FC<BarcodeGeneratorModalProps> = ({
         return saved;
       }
     } catch {}
-    return 'Thermal-50x25';
+    return 'Thermal-100x25-2Up';
   });
+  const [showCalibration, setShowCalibration] = useState(false);
+  const [calibration, setCalibration] = useState<ThermalCalibration>(() => {
+    try {
+      const raw = localStorage.getItem(LABEL_CALIBRATION_STORAGE_KEY);
+      if (raw) {
+        return { ...DEFAULT_THERMAL_CALIBRATION, ...JSON.parse(raw) };
+      }
+    } catch {}
+    return DEFAULT_THERMAL_CALIBRATION;
+  });
+
+  const updateCalibration = (patch: Partial<ThermalCalibration>) => {
+    setCalibration((prev) => {
+      const next = { ...prev, ...patch };
+      try {
+        localStorage.setItem(LABEL_CALIBRATION_STORAGE_KEY, JSON.stringify(next));
+      } catch {}
+      return next;
+    });
+  };
   const [searchQuery, setSearchQuery] = useState('');
   const [stickerItems, setStickerItems] = useState<StickerItem[]>(() => {
     if (initialProduct) {
@@ -167,13 +206,39 @@ export const BarcodeGeneratorModal: React.FC<BarcodeGeneratorModalProps> = ({
   }, [selectedLayout, totalStickerCount]);
 
   // Print Barcode Stickers via dedicated print window (reusable helper)
-  const executePrint = (itemsToPrint: StickerItem[] = stickerItems, layoutToUse: StickerLayout = selectedLayout) => {
-    const list: Product[] = [];
-    itemsToPrint.forEach(item => {
-      for (let i = 0; i < item.count; i++) {
-        list.push(item.product);
-      }
-    });
+  const executePrint = (
+    itemsToPrint: StickerItem[] = stickerItems,
+    layoutToUse: StickerLayout = selectedLayout,
+    isCalibrationTest = false
+  ) => {
+    let list: Product[] = [];
+    if (isCalibrationTest) {
+      const sampleProd: Product = itemsToPrint[0]?.product || {
+        id: 'cal_test',
+        name: 'TVS LP46 CALIBRATION',
+        sku: 'CAL-TEST-01',
+        barcode: '8901234567890',
+        category: 'TEST',
+        mrp: 100,
+        purchaseRate: 70,
+        saleRate: 90,
+        gstRate: 0,
+        stockQty: 1,
+        unit: 'Pcs',
+        lowStockThreshold: 1,
+        isActive: true,
+        createdAt: '',
+        updatedAt: '',
+      };
+      const testCount = layoutToUse === 'Thermal-100x25-2Up' ? 2 : 1;
+      list = Array.from({ length: testCount }, () => sampleProd);
+    } else {
+      itemsToPrint.forEach(item => {
+        for (let i = 0; i < item.count; i++) {
+          list.push(item.product);
+        }
+      });
+    }
 
     if (list.length === 0) {
       onToast('info', 'No Stickers', 'Please add at least one product sticker to print.');
@@ -186,9 +251,12 @@ export const BarcodeGeneratorModal: React.FC<BarcodeGeneratorModalProps> = ({
       return;
     }
 
+    const cal = calibration;
+    const total2UpWidthMm = Number((cal.labelWidthMm * 2 + cal.columnGapMm).toFixed(2));
     let pageStyles = '';
     let gridStyles = '';
     let stickerStyles = '';
+    let rowStyles = '';
 
     if (layoutToUse === 'A4-24') {
       // 3 cols x 8 rows on A4 (70mm x 37mm per label)
@@ -225,36 +293,49 @@ export const BarcodeGeneratorModal: React.FC<BarcodeGeneratorModalProps> = ({
         page-break-inside: avoid;
       `;
     } else if (layoutToUse === 'Thermal-100x25-2Up') {
-      // TVS 2-Up Thermal Roll (100mm x 25mm row = two 50mm x 25mm labels side-by-side)
-      pageStyles = `@page { size: 100mm 25mm; margin: 0; }`;
-      gridStyles = `
+      // TVS LP 46 Dlite 2-Up Thermal Roll (two calibrated labels per row + center gap)
+      pageStyles = `
+        @page { size: ${total2UpWidthMm}mm ${cal.labelHeightMm}mm; margin: 0 !important; }
+        html, body { width: ${total2UpWidthMm}mm; margin: 0 !important; padding: 0 !important; }
+      `;
+      gridStyles = `display: block; width: ${total2UpWidthMm}mm;`;
+      rowStyles = `
         display: grid;
-        grid-template-columns: 50mm 50mm;
-        grid-auto-rows: 25mm;
-        gap: 0;
-        width: 100mm;
+        grid-template-columns: ${cal.labelWidthMm}mm ${cal.labelWidthMm}mm;
+        column-gap: ${cal.columnGapMm}mm;
+        width: ${total2UpWidthMm}mm;
+        height: ${cal.labelHeightMm}mm;
+        transform: translate(${cal.offsetXmm}mm, ${cal.offsetYmm}mm);
+        page-break-inside: avoid;
+        break-inside: avoid;
       `;
       stickerStyles = `
-        width: 50mm;
-        height: 25mm;
+        width: ${cal.labelWidthMm}mm;
+        height: ${cal.labelHeightMm}mm;
         box-sizing: border-box;
-        padding: 1.5mm 2mm;
+        padding: 1.2mm 1.8mm;
         page-break-inside: avoid;
+        break-inside: avoid;
       `;
     } else {
-      // Direct Thermal Roll (50mm x 25mm 1-Up)
-      pageStyles = `@page { size: 50mm 25mm; margin: 0; }`;
-      gridStyles = `display: block; width: 50mm;`;
+      // Direct Thermal Roll (50mm x 25mm 1-Up calibrated)
+      pageStyles = `
+        @page { size: ${cal.labelWidthMm}mm ${cal.labelHeightMm}mm; margin: 0 !important; }
+        html, body { width: ${cal.labelWidthMm}mm; margin: 0 !important; padding: 0 !important; }
+      `;
+      gridStyles = `display: block; width: ${cal.labelWidthMm}mm;`;
       stickerStyles = `
-        width: 50mm;
-        height: 25mm;
+        width: ${cal.labelWidthMm}mm;
+        height: ${cal.labelHeightMm}mm;
         box-sizing: border-box;
-        padding: 1.5mm 2mm;
-        page-break-after: always;
+        padding: 1.2mm 1.8mm;
+        transform: translate(${cal.offsetXmm}mm, ${cal.offsetYmm}mm);
+        page-break-inside: avoid;
+        break-inside: avoid;
       `;
     }
 
-    const stickersHtml = list.map(prod => {
+    const renderStickerCard = (prod: Product, extraCardStyle = '') => {
       const barcodeValue = (prod.barcode && prod.barcode.trim()) || prod.sku;
       const encoded = encodeCode128(barcodeValue);
       const svgBars = encoded.bars.map(b => 
@@ -262,12 +343,13 @@ export const BarcodeGeneratorModal: React.FC<BarcodeGeneratorModalProps> = ({
       ).join('');
 
       return `
-        <div class="sticker-card" style="${stickerStyles}">
-          ${showShopName ? `<div class="store-name">${shopProfile.shopName || 'WEBRAJYA'}</div>` : ''}
+        <div class="sticker-card ${isCalibrationTest ? 'cal-test-border' : ''}" style="${stickerStyles}${extraCardStyle}">
+          ${isCalibrationTest ? `<div class="cal-meta">${cal.labelWidthMm}×${cal.labelHeightMm} Gap:${cal.columnGapMm} X:${cal.offsetXmm} Y:${cal.offsetYmm}</div>` : ''}
+          ${showShopName && !isCalibrationTest ? `<div class="store-name">${shopProfile.shopName || 'WEBRAJYA'}</div>` : ''}
           ${showProductName ? `<div class="product-name">${prod.name}</div>` : ''}
           
           <div class="barcode-wrapper">
-            <svg viewBox="0 0 ${encoded.totalWidth} 32" preserveAspectRatio="none" style="width: 100%; height: 26px; display: block;">
+            <svg viewBox="0 0 ${encoded.totalWidth} 32" preserveAspectRatio="none" ${cal.boldThermal ? 'shape-rendering="crispEdges"' : ''} style="width: 100%; height: 24px; display: block;">
               ${svgBars}
             </svg>
           </div>
@@ -280,7 +362,28 @@ export const BarcodeGeneratorModal: React.FC<BarcodeGeneratorModalProps> = ({
           </div>
         </div>
       `;
-    }).join('');
+    };
+
+    let stickersHtml = '';
+    if (layoutToUse === 'Thermal-100x25-2Up') {
+      const rows: string[] = [];
+      for (let i = 0; i < list.length; i += 2) {
+        const isLastRow = i + 2 >= list.length;
+        const leftCard = renderStickerCard(list[i]);
+        const rightCard = list[i + 1] ? renderStickerCard(list[i + 1]) : '<div></div>';
+        rows.push(
+          `<div class="label-row" style="${rowStyles}${isLastRow ? '' : 'page-break-after: always; break-after: page;'}">${leftCard}${rightCard}</div>`
+        );
+      }
+      stickersHtml = rows.join('');
+    } else if (layoutToUse === 'Thermal-50x25') {
+      stickersHtml = list.map((prod, idx) => {
+        const isLast = idx === list.length - 1;
+        return renderStickerCard(prod, isLast ? '' : 'page-break-after: always; break-after: page;');
+      }).join('');
+    } else {
+      stickersHtml = list.map(prod => renderStickerCard(prod)).join('');
+    }
 
     const fullHtml = `
       <!DOCTYPE html>
@@ -358,9 +461,19 @@ export const BarcodeGeneratorModal: React.FC<BarcodeGeneratorModalProps> = ({
             font-weight: 900;
             color: #000;
           }
+          .cal-meta {
+            font-size: 6.5px;
+            font-family: monospace;
+            font-weight: 800;
+            color: #000;
+            line-height: 1;
+          }
           @media print {
             .sticker-card {
               border: none !important;
+            }
+            .sticker-card.cal-test-border {
+              border: 0.35mm solid #000 !important;
             }
           }
         </style>
@@ -486,6 +599,18 @@ export const BarcodeGeneratorModal: React.FC<BarcodeGeneratorModalProps> = ({
             </span>
             <button
               type="button"
+              onClick={() => setShowCalibration((v) => !v)}
+              className={`px-3 py-2 rounded-lg text-xs font-bold flex items-center gap-1.5 border transition-colors cursor-pointer ${
+                showCalibration
+                  ? 'bg-[#0F172A] text-white border-[#0F172A]'
+                  : 'bg-white hover:bg-[#F8FAFC] text-[#172B4D] border-[#CBD5E1]'
+              }`}
+              title="Calibrate TVS LP 46 Dlite width, height, 2-up gap & X/Y offset"
+            >
+              <Sliders className="w-3.5 h-3.5" /> Calibrate Printer
+            </button>
+            <button
+              type="button"
               onClick={handlePrint}
               disabled={flatStickers.length === 0}
               className="px-4 py-2 bg-[#2563EB] hover:bg-[#1D4ED8] disabled:opacity-50 text-white rounded-lg text-xs font-bold flex items-center gap-2 shadow-xs transition-colors cursor-pointer"
@@ -494,6 +619,119 @@ export const BarcodeGeneratorModal: React.FC<BarcodeGeneratorModalProps> = ({
             </button>
           </div>
         </div>
+
+        {/* TVS LP 46 Dlite Thermal Calibration Panel */}
+        {showCalibration && (
+          <div className="p-3.5 bg-[#FFFBEB] border border-[#FDE68A] rounded-xl space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h4 className="text-xs font-extrabold text-[#92400E] uppercase tracking-wider flex items-center gap-1.5">
+                  <Sliders className="w-3.5 h-3.5" /> TVS LP 46 Dlite Calibration ({selectedLayout === 'Thermal-100x25-2Up' ? '2-Up Roll' : selectedLayout === 'Thermal-50x25' ? '1-Up Roll' : selectedLayout})
+                </h4>
+                <p className="text-[11px] text-[#78350F] mt-0.5">
+                  Total row paper width: <strong className="font-mono">{selectedLayout === 'Thermal-100x25-2Up' ? (calibration.labelWidthMm * 2 + calibration.columnGapMm).toFixed(1) : calibration.labelWidthMm.toFixed(1)}mm × {calibration.labelHeightMm.toFixed(1)}mm</strong>
+                </p>
+              </div>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => updateCalibration(DEFAULT_THERMAL_CALIBRATION)}
+                  className="px-2.5 py-1.5 bg-white hover:bg-[#FEF3C7] text-[#92400E] border border-[#FCD34D] rounded-lg text-[11px] font-bold cursor-pointer"
+                >
+                  Reset Defaults
+                </button>
+                <button
+                  type="button"
+                  onClick={() => executePrint(stickerItems, selectedLayout, true)}
+                  className="px-3 py-1.5 bg-[#D97706] hover:bg-[#B45309] text-white rounded-lg text-[11px] font-extrabold flex items-center gap-1.5 shadow-2xs cursor-pointer"
+                >
+                  <Printer className="w-3.5 h-3.5" /> Print 1-Row Test
+                </button>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 sm:grid-cols-6 gap-2.5">
+              <div>
+                <label className="block text-[10px] font-bold text-[#78350F] mb-0.5">Label Width (mm)</label>
+                <input
+                  type="number"
+                  step="0.5"
+                  min="25"
+                  max="100"
+                  value={calibration.labelWidthMm}
+                  onChange={(e) => updateCalibration({ labelWidthMm: Math.max(25, Number(e.target.value) || 50) })}
+                  className="w-full px-2 py-1 text-xs font-mono font-bold bg-white border border-[#FCD34D] rounded-lg"
+                />
+              </div>
+              <div>
+                <label className="block text-[10px] font-bold text-[#78350F] mb-0.5">Label Height (mm)</label>
+                <input
+                  type="number"
+                  step="0.5"
+                  min="15"
+                  max="100"
+                  value={calibration.labelHeightMm}
+                  onChange={(e) => updateCalibration({ labelHeightMm: Math.max(15, Number(e.target.value) || 25) })}
+                  className="w-full px-2 py-1 text-xs font-mono font-bold bg-white border border-[#FCD34D] rounded-lg"
+                />
+              </div>
+              <div>
+                <label className="block text-[10px] font-bold text-[#78350F] mb-0.5">2-Up Gap (mm)</label>
+                <input
+                  type="number"
+                  step="0.5"
+                  min="0"
+                  max="15"
+                  value={calibration.columnGapMm}
+                  onChange={(e) => updateCalibration({ columnGapMm: Math.max(0, Number(e.target.value) || 0) })}
+                  className="w-full px-2 py-1 text-xs font-mono font-bold bg-white border border-[#FCD34D] rounded-lg"
+                />
+              </div>
+              <div>
+                <label className="block text-[10px] font-bold text-[#78350F] mb-0.5">X Offset (mm)</label>
+                <input
+                  type="number"
+                  step="0.5"
+                  min="-15"
+                  max="15"
+                  value={calibration.offsetXmm}
+                  onChange={(e) => updateCalibration({ offsetXmm: Number(e.target.value) || 0 })}
+                  className="w-full px-2 py-1 text-xs font-mono font-bold bg-white border border-[#FCD34D] rounded-lg"
+                />
+              </div>
+              <div>
+                <label className="block text-[10px] font-bold text-[#78350F] mb-0.5">Y Offset (mm)</label>
+                <input
+                  type="number"
+                  step="0.5"
+                  min="-15"
+                  max="15"
+                  value={calibration.offsetYmm}
+                  onChange={(e) => updateCalibration({ offsetYmm: Number(e.target.value) || 0 })}
+                  className="w-full px-2 py-1 text-xs font-mono font-bold bg-white border border-[#FCD34D] rounded-lg"
+                />
+              </div>
+              <div className="flex items-end pb-1">
+                <label className="flex items-center gap-1.5 text-[11px] font-bold text-[#78350F] cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={calibration.boldThermal}
+                    onChange={(e) => updateCalibration({ boldThermal: e.target.checked })}
+                    className="w-3.5 h-3.5 accent-[#D97706] rounded cursor-pointer"
+                  />
+                  <span>203 DPI Crisp Bars</span>
+                </label>
+              </div>
+            </div>
+
+            <div className="p-2.5 bg-white/90 border border-[#FDE68A] rounded-lg text-[11px] text-[#78350F] space-y-1">
+              <div className="font-extrabold text-[#92400E]">TVS LP 46 Dlite Setup Checklist (to stop blank/about:blank prints):</div>
+              <div>1. <strong>Printer Gap Sensor:</strong> Hold the <strong>FEED</strong> button on TVS LP 46 Dlite until it feeds 2–3 labels to calibrate the 2-Up gap.</div>
+              <div>2. <strong>Windows Printer Preferences:</strong> Set Paper/Stock size to <strong className="font-mono">{selectedLayout === 'Thermal-100x25-2Up' ? `${(calibration.labelWidthMm * 2 + calibration.columnGapMm).toFixed(0)}mm × ${calibration.labelHeightMm.toFixed(0)}mm` : `${calibration.labelWidthMm.toFixed(0)}mm × ${calibration.labelHeightMm.toFixed(0)}mm`}</strong> (Portrait, Darkness 15).</div>
+              <div>3. <strong>Chrome Print Dialog:</strong> Set <strong>Margins → None</strong> and <strong>UNCHECK "Headers and footers"</strong> (this removes <code>about:blank</code> and timestamp).</div>
+            </div>
+          </div>
+        )}
 
         {/* Quick Presets Banner */}
         <div className="flex flex-wrap items-center justify-between gap-2.5 p-2.5 bg-gradient-to-r from-blue-50 via-indigo-50 to-emerald-50 border border-blue-200/80 rounded-xl shadow-2xs">
