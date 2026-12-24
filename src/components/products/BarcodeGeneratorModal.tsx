@@ -317,7 +317,7 @@ export const BarcodeGeneratorModal: React.FC<BarcodeGeneratorModalProps> = ({
       let zpl = `^XA\n^PW${totalDots}\n^LL${hDots}\n^MD15\n`;
       pair.forEach((p, colIdx) => {
         const colLeft = colIdx * (wDots + gDots) + xOff;
-        let curY = yOff + 10;
+        let curY = yOff + 20;
         const code = (p.barcode && p.barcode.trim()) || p.sku;
         const cleanTitle = (p.name || '').slice(0, 22).replace(/[\^~]/g, '');
         const unitSuffix = contentPrefs.showUnit && p.unit ? ` (${p.unit})` : '';
@@ -335,7 +335,10 @@ export const BarcodeGeneratorModal: React.FC<BarcodeGeneratorModalProps> = ({
           zpl += `^FO${calcAlignedX(colLeft, title, titleFontDots)},${curY}^A0N,${titleFontDots},${titleFontDots}^FD${title}^FS\n`;
           curY += titleFontDots + 4;
         }
-        const exactModules = encodeCode128(code).totalWidth;
+        const isNumericSubsetC = /^\d{4,}$/.test(code);
+        const exactModules = isNumericSubsetC
+          ? Math.ceil(code.length / 2) * 11 + 35 + (code.length % 2 === 1 ? 11 : 0)
+          : encodeCode128(code).totalWidth;
         const estBarcodeW = Math.min(wDots - 40, Math.max(140, exactModules * 2));
         const barcodeX = contentPrefs.textAlign === 'left'
           ? colLeft + 24
