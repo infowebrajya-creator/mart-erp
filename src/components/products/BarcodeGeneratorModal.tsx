@@ -29,7 +29,7 @@ interface LabelContentPrefs {
   mrpPrefix: string;
   salePrefix: string;
   titleSize: 'sm' | 'md' | 'lg';
-  priceSize: 'sm' | 'md' | 'lg';
+  priceSize: 'xs' | 'sm' | 'md' | 'lg' | 'xl';
   barcodeHeightPx: number;
   textAlign: 'left' | 'center' | 'right';
   priceLayout: 'inline' | 'stacked';
@@ -290,7 +290,16 @@ export const BarcodeGeneratorModal: React.FC<BarcodeGeneratorModalProps> = ({
     const step = layoutToUse === 'Thermal-100x25-2Up' ? 2 : 1;
 
     const titleFontDots = contentPrefs.titleSize === 'sm' ? 15 : contentPrefs.titleSize === 'lg' ? 20 : 17;
-    const priceFontDots = contentPrefs.priceSize === 'sm' ? 16 : contentPrefs.priceSize === 'lg' ? 22 : 19;
+    const priceFontDots =
+      contentPrefs.priceSize === 'xs'
+        ? 14
+        : contentPrefs.priceSize === 'sm'
+        ? 16
+        : contentPrefs.priceSize === 'lg'
+        ? 23
+        : contentPrefs.priceSize === 'xl'
+        ? 28
+        : 19;
     const barcodeDots = Math.min(48, Math.max(28, Math.round(contentPrefs.barcodeHeightPx * 1.9)));
 
     const calcAlignedX = (colLeft: number, text: string, fontDots: number): number => {
@@ -751,7 +760,17 @@ export const BarcodeGeneratorModal: React.FC<BarcodeGeneratorModalProps> = ({
             text-decoration: line-through;
           }
           .sale {
-            font-size: ${contentPrefs.priceSize === 'sm' ? '8.5px' : contentPrefs.priceSize === 'lg' ? '12px' : '10px'};
+            font-size: ${
+              contentPrefs.priceSize === 'xs'
+                ? '7.5px'
+                : contentPrefs.priceSize === 'sm'
+                ? '8.5px'
+                : contentPrefs.priceSize === 'lg'
+                ? '12px'
+                : contentPrefs.priceSize === 'xl'
+                ? '14px'
+                : '10px'
+            };
             font-weight: 900;
             color: #000;
           }
@@ -1236,12 +1255,14 @@ export const BarcodeGeneratorModal: React.FC<BarcodeGeneratorModalProps> = ({
                   <label className="block font-bold text-[#64748B] mb-0.5">Price Size</label>
                   <select
                     value={contentPrefs.priceSize}
-                    onChange={e => updateContentPrefs({ priceSize: e.target.value as 'sm' | 'md' | 'lg' })}
+                    onChange={e => updateContentPrefs({ priceSize: e.target.value as 'xs' | 'sm' | 'md' | 'lg' | 'xl' })}
                     className="w-full px-2 py-1 border border-[#D8E1EC] rounded-md text-xs font-semibold bg-white"
                   >
+                    <option value="xs">Extra Small</option>
                     <option value="sm">Small</option>
                     <option value="md">Medium</option>
                     <option value="lg">Large</option>
+                    <option value="xl">Extra Large</option>
                   </select>
                 </div>
                 <div>
@@ -1453,10 +1474,14 @@ export const BarcodeGeneratorModal: React.FC<BarcodeGeneratorModalProps> = ({
                         ? 'text-[11px]'
                         : 'text-[9px]';
                     const priceCls =
-                      contentPrefs.priceSize === 'sm'
+                      contentPrefs.priceSize === 'xs'
+                        ? 'text-[8px]'
+                        : contentPrefs.priceSize === 'sm'
                         ? 'text-[9px]'
                         : contentPrefs.priceSize === 'lg'
                         ? 'text-[12px]'
+                        : contentPrefs.priceSize === 'xl'
+                        ? 'text-[14px]'
                         : 'text-[10px]';
 
                     return (
