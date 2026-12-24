@@ -11,7 +11,7 @@ function detectDefaultPrinter() {
     if (process.platform === 'win32') {
       execFile(
         'powershell',
-        ['-NoProfile', '-Command', "(Get-Printer | Where-Object { $_.Name -match 'LP\\s*46|TVS|SNBC|890105' } | Select-Object -First 1 -ExpandProperty Name)"],
+        ['-NoProfile', '-Command', "(Get-Printer | Where-Object { $_.Name -match 'LP\\s*46|TVS|SNBC|890105' -or $_.DriverName -match 'LP\\s*46|TVS|SNBC' } | Select-Object -First 1 | ForEach-Object { if ($_.ShareName) { $_.ShareName } else { $_.Name } })"],
         { timeout: 4000 },
         (err, stdout) => {
           resolve(err ? '' : stdout.trim());
@@ -35,8 +35,8 @@ function sendRawToPrinter(zpl, printerName) {
     if (process.platform === 'win32') {
       const tmpFile = path.join(os.tmpdir(), `webrajya-bplz-${Date.now()}.prn`);
       fs.writeFileSync(tmpFile, zpl, 'utf8');
-      const target = printerName || 'TVS LP 46 Dlite';
-      const psScript = `$bytes = [System.IO.File]::ReadAllBytes('${tmpFile.replace(/'/g, "''")}'); $p = Get-Printer -Name '${target.replace(/'/g, "''")}' -ErrorAction SilentlyContinue; if (-not $p) { throw 'Printer not found' }; $tmp = '${tmpFile.replace(/'/g, "''")}'; cmd /c "print /D:\\\\localhost\\${target.replace(/"/g, '')} \\"$tmp\\""`;
+      const target = (printerName || 'TVS LP 46 Dlite').replace(/"/g, '');
+      const psScript = `$tmp = '${tmpFile.replace(/'/g, "''")}'; cmd /c "copy /b \\"$tmp\\" \\"\\\\localhost\\${target}\\""`;
       execFile('powershell', ['-NoProfile', '-Command', psScript], { timeout: 8000 }, (err, stdout, stderr) => {
         try { fs.unlinkSync(tmpFile); } catch { }
         if (err) return reject(new Error(stderr || err.message));
