@@ -1,7 +1,7 @@
 import React, { useState, useMemo, useRef } from 'react';
 import { 
   Printer, X, Tag, Search, Plus, Trash2, CheckCircle2, 
-  Settings2, Copy, Sliders, LayoutGrid, Check, Sparkles
+  Settings2, Copy, Sliders, LayoutGrid, Check
 } from 'lucide-react';
 import { Modal } from '../common/Modal';
 import { Product, ShopProfile } from '../../types';
@@ -12,6 +12,51 @@ export type StickerLayout = 'A4-24' | 'A4-40' | 'Thermal-50x25' | 'Thermal-100x2
 
 const LABEL_LAYOUT_STORAGE_KEY = 'webrajya_label_layout';
 const LABEL_CALIBRATION_STORAGE_KEY = 'webrajya_label_calibration';
+const LABEL_CONTENT_PREFS_KEY = 'webrajya_label_content_prefs';
+
+interface LabelContentPrefs {
+  showShopName: boolean;
+  showProductName: boolean;
+  showMrp: boolean;
+  showSalePrice: boolean;
+  showCodeText: boolean;
+  showUnit: boolean;
+  showPkdDate: boolean;
+  showExpiry: boolean;
+  customExpiry: string;
+  showSavings: boolean;
+  customFooter: string;
+  mrpPrefix: string;
+  salePrefix: string;
+  titleSize: 'sm' | 'md' | 'lg';
+  priceSize: 'sm' | 'md' | 'lg';
+  barcodeHeightPx: number;
+  textAlign: 'left' | 'center' | 'right';
+  priceLayout: 'inline' | 'stacked';
+  showBorder: boolean;
+}
+
+const DEFAULT_LABEL_CONTENT_PREFS: LabelContentPrefs = {
+  showShopName: true,
+  showProductName: true,
+  showMrp: true,
+  showSalePrice: true,
+  showCodeText: true,
+  showUnit: false,
+  showPkdDate: false,
+  showExpiry: false,
+  customExpiry: '',
+  showSavings: false,
+  customFooter: '',
+  mrpPrefix: 'MRP:',
+  salePrefix: 'OUR:',
+  titleSize: 'md',
+  priceSize: 'md',
+  barcodeHeightPx: 24,
+  textAlign: 'center',
+  priceLayout: 'inline',
+  showBorder: false,
+};
 
 interface ThermalCalibration {
   labelWidthMm: number;
@@ -102,12 +147,30 @@ export const BarcodeGeneratorModal: React.FC<BarcodeGeneratorModalProps> = ({
     } catch {}
   };
 
-  // Display toggles
-  const [showShopName, setShowShopName] = useState(true);
-  const [showProductName, setShowProductName] = useState(true);
-  const [showMrp, setShowMrp] = useState(true);
-  const [showSalePrice, setShowSalePrice] = useState(true);
-  const [showCodeText, setShowCodeText] = useState(true);
+  // Label content & style customization (persisted)
+  const [contentPrefs, setContentPrefs] = useState<LabelContentPrefs>(() => {
+    try {
+      const raw = localStorage.getItem(LABEL_CONTENT_PREFS_KEY);
+      if (raw) return { ...DEFAULT_LABEL_CONTENT_PREFS, ...JSON.parse(raw) };
+    } catch {}
+    return DEFAULT_LABEL_CONTENT_PREFS;
+  });
+
+  const updateContentPrefs = (patch: Partial<LabelContentPrefs>) => {
+    setContentPrefs((prev) => {
+      const next = { ...prev, ...patch };
+      try {
+        localStorage.setItem(LABEL_CONTENT_PREFS_KEY, JSON.stringify(next));
+      } catch {}
+      return next;
+    });
+  };
+
+  const showShopName = contentPrefs.showShopName;
+  const showProductName = contentPrefs.showProductName;
+  const showMrp = contentPrefs.showMrp;
+  const showSalePrice = contentPrefs.showSalePrice;
+  const showCodeText = contentPrefs.showCodeText;
 
   // Sync if initialProduct or modal open state changes (never auto-select all products)
   React.useEffect(() => {
@@ -224,27 +287,50 @@ export const BarcodeGeneratorModal: React.FC<BarcodeGeneratorModalProps> = ({
     const cmds: string[] = [];
     const step = layoutToUse === 'Thermal-100x25-2Up' ? 2 : 1;
 
+    const titleFontDots = contentPrefs.titleSize === 'sm' ? 15 : contentPrefs.titleSize === 'lg' ? 21 : 18;
+    const priceFontDots = contentPrefs.priceSize === 'sm' ? 16 : contentPrefs.priceSize === 'lg' ? 24 : 20;
+    const barcodeDots = Math.round(contentPrefs.barcodeHeightPx * 2.2);
+
     for (let i = 0; i < list.length; i += step) {
       const pair = step === 2 ? [list[i], list[i + 1]].filter(Boolean) : [list[i]];
       let zpl = `^XA\n^PW${totalDots}\n^LL${hDots}\n^MD15\n`;
       pair.forEach((p, colIdx) => {
-        const baseX = colIdx * (wDots + gDots) + xOff + 16;
-        const baseY = yOff + 10;
+        const baseX = colIdx * (wDots + gDots) + xOff + 14;
+        let curY = yOff + 8;
         const code = (p.barcode && p.barcode.trim()) || p.sku;
-        const title = (p.name || '').slice(0, 22).replace(/[\^~]/g, '');
+        const cleanTitle = (p.name || '').slice(0, 22).replace(/[\^~]/g, '');
+        const unitSuffix = contentPrefs.showUnit && p.unit ? ` (${p.unit})` : '';
+        const title = `${cleanTitle}${unitSuffix}`.slice(0, 24);
+        if (contentPrefs.showBorder) {
+          zpl += `^FO${colIdx * (wDots + gDots) + xOff + 4},${yOff + 4}^GB${wDots - 8},${hDots - 8},2^FS\n`;
+        }
         if (showShopName) {
-          zpl += `^FO${baseX},${baseY}^A0N,16,16^FD${(shopProfile.shopName || 'WEBRAJYA').slice(0, 22)}^FS\n`;
+          zpl += `^FO${baseX},${curY}^A0N,15,15^FD${(shopProfile.shopName || 'WEBRAJYA').slice(0, 24)}^FS\n`;
+          curY += 18;
         }
         if (showProductName) {
-          zpl += `^FO${baseX},${baseY + 20}^A0N,18,18^FD${title}^FS\n`;
+          zpl += `^FO${baseX},${curY}^A0N,${titleFontDots},${titleFontDots}^FD${title}^FS\n`;
+          curY += titleFontDots + 4;
         }
-        zpl += `^FO${baseX},${baseY + 44}^BY2,2,54^BCN,54,${showCodeText ? 'Y' : 'N'},N,N^FD${code}^FS\n`;
-        const priceLine = [
-          showMrp ? `MRP:${p.mrp.toFixed(0)}` : '',
-          showSalePrice ? `OUR:${p.saleRate.toFixed(0)}` : '',
-        ].filter(Boolean).join('  ');
-        if (priceLine) {
-          zpl += `^FO${baseX},${baseY + 126}^A0N,20,20^FD${priceLine}^FS\n`;
+        zpl += `^FO${baseX},${curY}^BY2,2,${barcodeDots}^BCN,${barcodeDots},${showCodeText ? 'Y' : 'N'},N,N^FD${code}^FS\n`;
+        curY += barcodeDots + (showCodeText ? 22 : 6);
+        const priceParts = [
+          showMrp ? `${contentPrefs.mrpPrefix}${p.mrp.toFixed(0)}` : '',
+          showSalePrice ? `${contentPrefs.salePrefix}${p.saleRate.toFixed(0)}` : '',
+          contentPrefs.showSavings && p.mrp > p.saleRate ? `SAVE:${(p.mrp - p.saleRate).toFixed(0)}` : '',
+        ].filter(Boolean);
+        if (priceParts.length > 0) {
+          zpl += `^FO${baseX},${curY}^A0N,${priceFontDots},${priceFontDots}^FD${priceParts.join(' ')}^FS\n`;
+          curY += priceFontDots + 2;
+        }
+        const expVal = contentPrefs.customExpiry.trim();
+        const metaParts = [
+          contentPrefs.showPkdDate ? `PKD:${new Date().toLocaleDateString('en-IN', { day: '2-digit', month: '2-digit', year: '2-digit' })}` : '',
+          contentPrefs.showExpiry && expVal ? `EXP:${expVal}` : '',
+          contentPrefs.customFooter.trim() ? contentPrefs.customFooter.trim().slice(0, 20) : '',
+        ].filter(Boolean);
+        if (metaParts.length > 0) {
+          zpl += `^FO${baseX},${curY}^A0N,14,14^FD${metaParts.join(' ')}^FS\n`;
         }
       });
       zpl += `^XZ\n`;
@@ -435,25 +521,34 @@ export const BarcodeGeneratorModal: React.FC<BarcodeGeneratorModalProps> = ({
       const svgBars = encoded.bars.map(b => 
         `<rect x="${b.x}" y="0" width="${b.width}" height="32" fill="#000" />`
       ).join('');
+      const savingsAmt = Math.max(0, Number((prod.mrp - prod.saleRate).toFixed(2)));
+      const todayStr = new Date().toLocaleDateString('en-IN', { day: '2-digit', month: '2-digit', year: '2-digit' });
+      const metaLine = [
+        contentPrefs.showPkdDate ? `PKD: ${todayStr}` : '',
+        contentPrefs.showExpiry && contentPrefs.customExpiry.trim() ? `EXP: ${contentPrefs.customExpiry.trim()}` : '',
+        contentPrefs.customFooter.trim() ? contentPrefs.customFooter.trim() : '',
+      ].filter(Boolean).join(' | ');
 
       return `
-        <div class="sticker-card ${isCalibrationTest ? 'cal-test-border' : ''}" style="${stickerStyles}${extraCardStyle}">
+        <div class="sticker-card ${isCalibrationTest ? 'cal-test-border' : ''} ${contentPrefs.showBorder ? 'print-border' : ''}" style="${stickerStyles}${extraCardStyle}">
           ${isCalibrationTest ? `<div class="cal-meta">${cal.labelWidthMm}×${cal.labelHeightMm} Gap:${cal.columnGapMm} X:${cal.offsetXmm} Y:${cal.offsetYmm}</div>` : ''}
           ${showShopName && !isCalibrationTest ? `<div class="store-name">${shopProfile.shopName || 'WEBRAJYA'}</div>` : ''}
-          ${showProductName ? `<div class="product-name">${prod.name}</div>` : ''}
+          ${showProductName ? `<div class="product-name">${prod.name}${contentPrefs.showUnit && prod.unit ? ` (${prod.unit})` : ''}</div>` : ''}
           
           <div class="barcode-wrapper">
-            <svg viewBox="0 0 ${encoded.totalWidth} 32" preserveAspectRatio="none" ${cal.boldThermal ? 'shape-rendering="crispEdges"' : ''} style="width: 100%; height: 24px; display: block;">
+            <svg viewBox="0 0 ${encoded.totalWidth} 32" preserveAspectRatio="none" ${cal.boldThermal ? 'shape-rendering="crispEdges"' : ''} style="width: 100%; height: ${contentPrefs.barcodeHeightPx}px; display: block;">
               ${svgBars}
             </svg>
           </div>
 
           ${showCodeText ? `<div class="barcode-text font-mono">${barcodeValue}</div>` : ''}
 
-          <div class="price-row">
-            ${showMrp ? `<span class="mrp">MRP: ₹${prod.mrp.toFixed(2)}</span>` : ''}
-            ${showSalePrice ? `<span class="sale">OUR: ₹${prod.saleRate.toFixed(2)}</span>` : ''}
+          <div class="price-row ${contentPrefs.priceLayout === 'stacked' ? 'stacked' : ''}">
+            ${showMrp ? `<span class="mrp">${contentPrefs.mrpPrefix ? `${contentPrefs.mrpPrefix} ` : ''}₹${prod.mrp.toFixed(2)}</span>` : ''}
+            ${showSalePrice ? `<span class="sale">${contentPrefs.salePrefix ? `${contentPrefs.salePrefix} ` : ''}₹${prod.saleRate.toFixed(2)}</span>` : ''}
+            ${contentPrefs.showSavings && savingsAmt > 0 ? `<span class="save-badge">Save ₹${savingsAmt.toFixed(0)}</span>` : ''}
           </div>
+          ${metaLine ? `<div class="meta-line">${metaLine}</div>` : ''}
         </div>
       `;
     };
@@ -507,8 +602,8 @@ export const BarcodeGeneratorModal: React.FC<BarcodeGeneratorModalProps> = ({
             display: flex;
             flex-direction: column;
             justify-content: space-between;
-            align-items: center;
-            text-align: center;
+            align-items: ${contentPrefs.textAlign === 'left' ? 'flex-start' : contentPrefs.textAlign === 'right' ? 'flex-end' : 'center'};
+            text-align: ${contentPrefs.textAlign};
             overflow: hidden;
             background: #fff;
           }
@@ -524,7 +619,7 @@ export const BarcodeGeneratorModal: React.FC<BarcodeGeneratorModalProps> = ({
             width: 100%;
           }
           .product-name {
-            font-size: 9px;
+            font-size: ${contentPrefs.titleSize === 'sm' ? '7.5px' : contentPrefs.titleSize === 'lg' ? '10.5px' : '9px'};
             font-weight: 700;
             line-height: 1.1;
             max-height: 19px;
@@ -543,14 +638,20 @@ export const BarcodeGeneratorModal: React.FC<BarcodeGeneratorModalProps> = ({
             font-weight: 600;
             line-height: 1;
             letter-spacing: 1px;
+            width: 100%;
           }
           .price-row {
             display: flex;
-            justify-content: center;
+            justify-content: ${contentPrefs.textAlign === 'left' ? 'flex-start' : contentPrefs.textAlign === 'right' ? 'flex-end' : 'center'};
             align-items: baseline;
-            gap: 6px;
+            gap: 5px;
             width: 100%;
             margin-top: 1px;
+          }
+          .price-row.stacked {
+            flex-direction: column;
+            align-items: ${contentPrefs.textAlign === 'left' ? 'flex-start' : contentPrefs.textAlign === 'right' ? 'flex-end' : 'center'};
+            gap: 0px;
           }
           .mrp {
             font-size: 8px;
@@ -558,9 +659,24 @@ export const BarcodeGeneratorModal: React.FC<BarcodeGeneratorModalProps> = ({
             text-decoration: line-through;
           }
           .sale {
-            font-size: 10px;
+            font-size: ${contentPrefs.priceSize === 'sm' ? '8.5px' : contentPrefs.priceSize === 'lg' ? '12px' : '10px'};
             font-weight: 900;
             color: #000;
+          }
+          .save-badge {
+            font-size: 7px;
+            font-weight: 800;
+            border: 0.25mm solid #000;
+            padding: 0 2px;
+          }
+          .meta-line {
+            font-size: 6.5px;
+            font-weight: 700;
+            color: #222;
+            width: 100%;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
           }
           .cal-meta {
             font-size: 6.5px;
@@ -573,8 +689,9 @@ export const BarcodeGeneratorModal: React.FC<BarcodeGeneratorModalProps> = ({
             .sticker-card {
               border: none !important;
             }
+            .sticker-card.print-border,
             .sticker-card.cal-test-border {
-              border: 0.35mm solid #000 !important;
+              border: 0.3mm solid #000 !important;
             }
           }
         </style>
@@ -601,44 +718,6 @@ export const BarcodeGeneratorModal: React.FC<BarcodeGeneratorModalProps> = ({
 
   const handlePrint = () => {
     executePrint(stickerItems, selectedLayout);
-  };
-
-  // 1-Click Load All Catalog Products (1 Label Each) with smart 1-page layout auto-selection
-  const handleLoadAllProducts = (autoPrint = false) => {
-    const activeProducts = products.filter(p => p.isActive !== false);
-    if (activeProducts.length === 0) {
-      onToast('info', 'No Products', 'Your product catalog has no active products.');
-      return;
-    }
-
-    let layoutToUse: StickerLayout = selectedLayout;
-    if (selectedLayout !== 'Thermal-50x25') {
-      if (activeProducts.length <= 24) {
-        layoutToUse = 'A4-24';
-        setSelectedLayout('A4-24');
-      } else if (activeProducts.length <= 40) {
-        layoutToUse = 'A4-40';
-        setSelectedLayout('A4-40');
-      }
-    }
-
-    const items: StickerItem[] = activeProducts.map(prod => ({
-      product: prod,
-      count: 1
-    }));
-
-    setStickerItems(items);
-    onToast(
-      'success',
-      'All Products Loaded',
-      `Queued 1 label each for ${activeProducts.length} product(s)${activeProducts.length <= (layoutToUse === 'A4-40' ? 40 : 24) ? ' (fits 1 page)' : ''}.`
-    );
-
-    if (autoPrint) {
-      setTimeout(() => {
-        executePrint(items, layoutToUse);
-      }, 150);
-    }
   };
 
   return (
@@ -874,64 +953,31 @@ export const BarcodeGeneratorModal: React.FC<BarcodeGeneratorModalProps> = ({
           </div>
         )}
 
-        {/* Quick Presets Banner */}
-        <div className="flex flex-wrap items-center justify-between gap-2.5 p-2.5 bg-gradient-to-r from-blue-50 via-indigo-50 to-emerald-50 border border-blue-200/80 rounded-xl shadow-2xs">
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="text-xs font-black text-[#1E3A8A] flex items-center gap-1.5 shrink-0">
-              <Sparkles className="w-4 h-4 text-amber-500" /> 1-Click Options:
-            </span>
-            <button
-              type="button"
-              onClick={() => handleLoadAllProducts(false)}
-              className="px-3 py-1.5 bg-white hover:bg-blue-50 text-[#1D4ED8] border border-blue-300 rounded-lg text-xs font-bold flex items-center gap-1.5 transition-all shadow-2xs hover:shadow-xs active:scale-95 cursor-pointer"
-              title="Add 1 label for each product in your catalog into the sheet"
-            >
-              <LayoutGrid className="w-3.5 h-3.5 text-blue-600" />
-              <span>All Products (1 Label Each)</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => handleLoadAllProducts(true)}
-              className="px-3.5 py-1.5 bg-[#16A34A] hover:bg-[#15803D] text-white rounded-lg text-xs font-black flex items-center gap-1.5 transition-all shadow-xs hover:shadow-md active:scale-95 cursor-pointer"
-              title="1-Click: Load 1 label per product and open print window immediately"
-            >
-              <Printer className="w-3.5 h-3.5 text-white" />
-              <span>1-Click Print All (1 Page Sheet)</span>
-            </button>
-          </div>
-
-          <div className="flex items-center gap-2">
-            {stickerItems.length > 0 && (
-              <button
-                type="button"
-                onClick={() => {
-                  setStickerItems([]);
-                  onToast('info', 'Queue Cleared', 'Removed all items from sticker queue.');
-                }}
-                className="text-xs text-[#64748B] hover:text-red-600 font-bold flex items-center gap-1 px-2.5 py-1 rounded-lg hover:bg-white/60 transition-colors cursor-pointer"
-                title="Clear all queued items"
-              >
-                <Trash2 className="w-3.5 h-3.5" /> Clear Queue
-              </button>
-            )}
-          </div>
-        </div>
-
         {/* Content Columns: Configuration & Products vs Live Preview */}
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
           {/* Left Column (5 Cols): Product Picker & Display Switches */}
           <div className="lg:col-span-5 space-y-3">
-            {/* Display Switches */}
-            <div className="p-3 bg-white border border-[#D8E1EC] rounded-xl shadow-xs space-y-2">
-              <span className="text-[11px] font-extrabold text-[#172B4D] uppercase tracking-wider block">
-                Label Content Options
-              </span>
-              <div className="grid grid-cols-2 gap-2 text-xs font-semibold text-[#172B4D]">
+            {/* Display & Style Customization */}
+            <div className="p-3 bg-white border border-[#D8E1EC] rounded-xl shadow-xs space-y-2.5">
+              <div className="flex items-center justify-between">
+                <span className="text-[11px] font-extrabold text-[#172B4D] uppercase tracking-wider">
+                  Label Content & Style
+                </span>
+                <button
+                  type="button"
+                  onClick={() => updateContentPrefs(DEFAULT_LABEL_CONTENT_PREFS)}
+                  className="text-[10px] font-bold text-[#2563EB] hover:underline cursor-pointer"
+                >
+                  Reset Style
+                </button>
+              </div>
+
+              <div className="grid grid-cols-2 gap-1.5 text-xs font-semibold text-[#172B4D]">
                 <label className="flex items-center gap-1.5 cursor-pointer">
                   <input
                     type="checkbox"
-                    checked={showShopName}
-                    onChange={e => setShowShopName(e.target.checked)}
+                    checked={contentPrefs.showShopName}
+                    onChange={e => updateContentPrefs({ showShopName: e.target.checked })}
                     className="w-3.5 h-3.5 text-[#2563EB] rounded cursor-pointer"
                   />
                   <span>Shop Name</span>
@@ -939,8 +985,8 @@ export const BarcodeGeneratorModal: React.FC<BarcodeGeneratorModalProps> = ({
                 <label className="flex items-center gap-1.5 cursor-pointer">
                   <input
                     type="checkbox"
-                    checked={showProductName}
-                    onChange={e => setShowProductName(e.target.checked)}
+                    checked={contentPrefs.showProductName}
+                    onChange={e => updateContentPrefs({ showProductName: e.target.checked })}
                     className="w-3.5 h-3.5 text-[#2563EB] rounded cursor-pointer"
                   />
                   <span>Product Title</span>
@@ -948,8 +994,8 @@ export const BarcodeGeneratorModal: React.FC<BarcodeGeneratorModalProps> = ({
                 <label className="flex items-center gap-1.5 cursor-pointer">
                   <input
                     type="checkbox"
-                    checked={showMrp}
-                    onChange={e => setShowMrp(e.target.checked)}
+                    checked={contentPrefs.showMrp}
+                    onChange={e => updateContentPrefs({ showMrp: e.target.checked })}
                     className="w-3.5 h-3.5 text-[#2563EB] rounded cursor-pointer"
                   />
                   <span>MRP Strike-off</span>
@@ -957,21 +1003,170 @@ export const BarcodeGeneratorModal: React.FC<BarcodeGeneratorModalProps> = ({
                 <label className="flex items-center gap-1.5 cursor-pointer">
                   <input
                     type="checkbox"
-                    checked={showSalePrice}
-                    onChange={e => setShowSalePrice(e.target.checked)}
+                    checked={contentPrefs.showSalePrice}
+                    onChange={e => updateContentPrefs({ showSalePrice: e.target.checked })}
                     className="w-3.5 h-3.5 text-[#2563EB] rounded cursor-pointer"
                   />
                   <span>Selling Price</span>
                 </label>
-                <label className="flex items-center gap-1.5 cursor-pointer col-span-2">
+                <label className="flex items-center gap-1.5 cursor-pointer">
                   <input
                     type="checkbox"
-                    checked={showCodeText}
-                    onChange={e => setShowCodeText(e.target.checked)}
+                    checked={contentPrefs.showCodeText}
+                    onChange={e => updateContentPrefs({ showCodeText: e.target.checked })}
                     className="w-3.5 h-3.5 text-[#2563EB] rounded cursor-pointer"
                   />
-                  <span>Barcode Text / SKU Code</span>
+                  <span>Barcode / SKU</span>
                 </label>
+                <label className="flex items-center gap-1.5 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={contentPrefs.showUnit}
+                    onChange={e => updateContentPrefs({ showUnit: e.target.checked })}
+                    className="w-3.5 h-3.5 text-[#2563EB] rounded cursor-pointer"
+                  />
+                  <span>Pack / Unit</span>
+                </label>
+                <label className="flex items-center gap-1.5 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={contentPrefs.showPkdDate}
+                    onChange={e => updateContentPrefs({ showPkdDate: e.target.checked })}
+                    className="w-3.5 h-3.5 text-[#2563EB] rounded cursor-pointer"
+                  />
+                  <span>PKD Date</span>
+                </label>
+                <label className="flex items-center gap-1.5 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={contentPrefs.showExpiry}
+                    onChange={e => updateContentPrefs({ showExpiry: e.target.checked })}
+                    className="w-3.5 h-3.5 text-[#2563EB] rounded cursor-pointer"
+                  />
+                  <span>Expiry Date</span>
+                </label>
+                <label className="flex items-center gap-1.5 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={contentPrefs.showSavings}
+                    onChange={e => updateContentPrefs({ showSavings: e.target.checked })}
+                    className="w-3.5 h-3.5 text-[#2563EB] rounded cursor-pointer"
+                  />
+                  <span>Save ₹ Badge</span>
+                </label>
+                <label className="flex items-center gap-1.5 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={contentPrefs.showBorder}
+                    onChange={e => updateContentPrefs({ showBorder: e.target.checked })}
+                    className="w-3.5 h-3.5 text-[#2563EB] rounded cursor-pointer"
+                  />
+                  <span>Print Border</span>
+                </label>
+              </div>
+
+              {/* Typography, Barcode & Prefix Controls */}
+              <div className="pt-2 border-t border-[#E2E8F0] grid grid-cols-2 gap-2 text-[11px]">
+                <div>
+                  <label className="block font-bold text-[#64748B] mb-0.5">MRP Prefix</label>
+                  <input
+                    type="text"
+                    value={contentPrefs.mrpPrefix}
+                    onChange={e => updateContentPrefs({ mrpPrefix: e.target.value })}
+                    placeholder="MRP:"
+                    className="w-full px-2 py-1 border border-[#D8E1EC] rounded-md text-xs font-semibold"
+                  />
+                </div>
+                <div>
+                  <label className="block font-bold text-[#64748B] mb-0.5">Sale Prefix</label>
+                  <input
+                    type="text"
+                    value={contentPrefs.salePrefix}
+                    onChange={e => updateContentPrefs({ salePrefix: e.target.value })}
+                    placeholder="OUR:"
+                    className="w-full px-2 py-1 border border-[#D8E1EC] rounded-md text-xs font-semibold"
+                  />
+                </div>
+                <div>
+                  <label className="block font-bold text-[#64748B] mb-0.5">Title Size</label>
+                  <select
+                    value={contentPrefs.titleSize}
+                    onChange={e => updateContentPrefs({ titleSize: e.target.value as 'sm' | 'md' | 'lg' })}
+                    className="w-full px-2 py-1 border border-[#D8E1EC] rounded-md text-xs font-semibold bg-white"
+                  >
+                    <option value="sm">Small</option>
+                    <option value="md">Medium</option>
+                    <option value="lg">Large</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="block font-bold text-[#64748B] mb-0.5">Price Size</label>
+                  <select
+                    value={contentPrefs.priceSize}
+                    onChange={e => updateContentPrefs({ priceSize: e.target.value as 'sm' | 'md' | 'lg' })}
+                    className="w-full px-2 py-1 border border-[#D8E1EC] rounded-md text-xs font-semibold bg-white"
+                  >
+                    <option value="sm">Small</option>
+                    <option value="md">Medium</option>
+                    <option value="lg">Large</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="block font-bold text-[#64748B] mb-0.5">Alignment</label>
+                  <select
+                    value={contentPrefs.textAlign}
+                    onChange={e => updateContentPrefs({ textAlign: e.target.value as 'left' | 'center' | 'right' })}
+                    className="w-full px-2 py-1 border border-[#D8E1EC] rounded-md text-xs font-semibold bg-white"
+                  >
+                    <option value="left">Left</option>
+                    <option value="center">Center</option>
+                    <option value="right">Right</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="block font-bold text-[#64748B] mb-0.5">Price Style</label>
+                  <select
+                    value={contentPrefs.priceLayout}
+                    onChange={e => updateContentPrefs({ priceLayout: e.target.value as 'inline' | 'stacked' })}
+                    className="w-full px-2 py-1 border border-[#D8E1EC] rounded-md text-xs font-semibold bg-white"
+                  >
+                    <option value="inline">Side-by-Side</option>
+                    <option value="stacked">Stacked</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="block font-bold text-[#64748B] mb-0.5">Barcode Height ({contentPrefs.barcodeHeightPx}px)</label>
+                  <input
+                    type="range"
+                    min={16}
+                    max={34}
+                    value={contentPrefs.barcodeHeightPx}
+                    onChange={e => updateContentPrefs({ barcodeHeightPx: Number(e.target.value) })}
+                    className="w-full accent-[#2563EB] cursor-pointer"
+                  />
+                </div>
+                <div>
+                  <label className="block font-bold text-[#64748B] mb-0.5">Custom Footer</label>
+                  <input
+                    type="text"
+                    value={contentPrefs.customFooter}
+                    onChange={e => updateContentPrefs({ customFooter: e.target.value })}
+                    placeholder="e.g. THANK YOU"
+                    className="w-full px-2 py-1 border border-[#D8E1EC] rounded-md text-xs font-semibold"
+                  />
+                </div>
+                {contentPrefs.showExpiry && (
+                  <div className="col-span-2">
+                    <label className="block font-bold text-[#64748B] mb-0.5">Expiry / Best Before Text</label>
+                    <input
+                      type="text"
+                      value={contentPrefs.customExpiry}
+                      onChange={e => updateContentPrefs({ customExpiry: e.target.value })}
+                      placeholder="e.g. 12/2027 or 6 Months"
+                      className="w-full px-2 py-1 border border-[#D8E1EC] rounded-md text-xs font-semibold"
+                    />
+                  </div>
+                )}
               </div>
             </div>
 
@@ -1016,7 +1211,21 @@ export const BarcodeGeneratorModal: React.FC<BarcodeGeneratorModalProps> = ({
             <div className="bg-white border border-[#D8E1EC] rounded-xl overflow-hidden shadow-xs">
               <div className="p-2.5 bg-[#F5F9FF] border-b border-[#D8E1EC] flex items-center justify-between">
                 <span className="text-xs font-bold text-[#172B4D]">Queue Products ({stickerItems.length})</span>
-                <span className="text-[11px] text-[#64748B]">Copies per item</span>
+                <div className="flex items-center gap-2">
+                  {stickerItems.length > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setStickerItems([]);
+                        onToast('info', 'Queue Cleared', 'Removed all items from sticker queue.');
+                      }}
+                      className="text-[11px] text-red-600 hover:underline font-bold cursor-pointer"
+                    >
+                      Clear
+                    </button>
+                  )}
+                  <span className="text-[11px] text-[#64748B]">Copies per item</span>
+                </div>
               </div>
 
               <div className="max-h-60 overflow-y-auto divide-y divide-[#E2E8F0]">
@@ -1089,10 +1298,38 @@ export const BarcodeGeneratorModal: React.FC<BarcodeGeneratorModalProps> = ({
                   {flatStickers.slice(0, 18).map((prod, idx) => {
                     const code = (prod.barcode && prod.barcode.trim()) || prod.sku;
                     const encoded = encodeCode128(code);
+                    const savingsAmt = Math.max(0, Number((prod.mrp - prod.saleRate).toFixed(2)));
+                    const todayStr = new Date().toLocaleDateString('en-IN', { day: '2-digit', month: '2-digit', year: '2-digit' });
+                    const metaLine = [
+                      contentPrefs.showPkdDate ? `PKD: ${todayStr}` : '',
+                      contentPrefs.showExpiry && contentPrefs.customExpiry.trim() ? `EXP: ${contentPrefs.customExpiry.trim()}` : '',
+                      contentPrefs.customFooter.trim() ? contentPrefs.customFooter.trim() : '',
+                    ].filter(Boolean).join(' | ');
+                    const alignCls =
+                      contentPrefs.textAlign === 'left'
+                        ? 'items-start text-left'
+                        : contentPrefs.textAlign === 'right'
+                        ? 'items-end text-right'
+                        : 'items-center text-center';
+                    const titleCls =
+                      contentPrefs.titleSize === 'sm'
+                        ? 'text-[8px]'
+                        : contentPrefs.titleSize === 'lg'
+                        ? 'text-[11px]'
+                        : 'text-[9px]';
+                    const priceCls =
+                      contentPrefs.priceSize === 'sm'
+                        ? 'text-[9px]'
+                        : contentPrefs.priceSize === 'lg'
+                        ? 'text-[12px]'
+                        : 'text-[10px]';
+
                     return (
                       <div 
                         key={idx} 
-                        className="border border-dashed border-[#CBD5E1] p-2 rounded flex flex-col justify-between items-center text-center bg-white shadow-2xs min-h-[90px]"
+                        className={`p-2 rounded flex flex-col justify-between bg-white shadow-2xs min-h-[90px] ${alignCls} ${
+                          contentPrefs.showBorder ? 'border border-[#0F172A]' : 'border border-dashed border-[#CBD5E1]'
+                        }`}
                       >
                         {showShopName && (
                           <div className="text-[8px] font-extrabold uppercase text-[#172B4D] truncate w-full">
@@ -1100,8 +1337,8 @@ export const BarcodeGeneratorModal: React.FC<BarcodeGeneratorModalProps> = ({
                           </div>
                         )}
                         {showProductName && (
-                          <div className="text-[9px] font-bold text-[#172B4D] truncate w-full leading-tight">
-                            {prod.name}
+                          <div className={`${titleCls} font-bold text-[#172B4D] truncate w-full leading-tight`}>
+                            {prod.name}{contentPrefs.showUnit && prod.unit ? ` (${prod.unit})` : ''}
                           </div>
                         )}
 
@@ -1109,7 +1346,8 @@ export const BarcodeGeneratorModal: React.FC<BarcodeGeneratorModalProps> = ({
                           <svg 
                             viewBox={`0 0 ${encoded.totalWidth} 32`} 
                             preserveAspectRatio="none" 
-                            className="w-full h-6 block"
+                            className="w-full block"
+                            style={{ height: `${contentPrefs.barcodeHeightPx}px` }}
                           >
                             {encoded.bars.map((b, bi) => (
                               <rect key={bi} x={b.x} y="0" width={b.width} height="32" fill="#000" />
@@ -1118,23 +1356,39 @@ export const BarcodeGeneratorModal: React.FC<BarcodeGeneratorModalProps> = ({
                         </div>
 
                         {showCodeText && (
-                          <div className="text-[8px] font-mono font-bold text-[#64748B] tracking-wider">
+                          <div className="text-[8px] font-mono font-bold text-[#64748B] tracking-wider w-full">
                             {code}
                           </div>
                         )}
 
-                        <div className="flex items-baseline justify-center gap-1.5 w-full mt-0.5">
+                        <div
+                          className={`flex gap-1 w-full mt-0.5 ${
+                            contentPrefs.priceLayout === 'stacked'
+                              ? `flex-col ${contentPrefs.textAlign === 'left' ? 'items-start' : contentPrefs.textAlign === 'right' ? 'items-end' : 'items-center'}`
+                              : `items-baseline ${contentPrefs.textAlign === 'left' ? 'justify-start' : contentPrefs.textAlign === 'right' ? 'justify-end' : 'justify-center'}`
+                          }`}
+                        >
                           {showMrp && (
                             <span className="text-[8px] line-through text-[#94A3B8]">
-                              ₹{prod.mrp}
+                              {contentPrefs.mrpPrefix ? `${contentPrefs.mrpPrefix} ` : ''}₹{prod.mrp}
                             </span>
                           )}
                           {showSalePrice && (
-                            <span className="text-[10px] font-black text-[#172B4D]">
-                              ₹{prod.saleRate}
+                            <span className={`${priceCls} font-black text-[#172B4D]`}>
+                              {contentPrefs.salePrefix ? `${contentPrefs.salePrefix} ` : ''}₹{prod.saleRate}
+                            </span>
+                          )}
+                          {contentPrefs.showSavings && savingsAmt > 0 && (
+                            <span className="text-[7px] font-extrabold border border-[#0F172A] px-1 rounded-xs text-[#0F172A]">
+                              Save ₹{savingsAmt.toFixed(0)}
                             </span>
                           )}
                         </div>
+                        {metaLine && (
+                          <div className="text-[7px] font-bold text-[#475569] truncate w-full mt-0.5">
+                            {metaLine}
+                          </div>
+                        )}
                       </div>
                     );
                   })}

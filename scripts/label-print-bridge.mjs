@@ -39,7 +39,7 @@ function sendRawToPrinter(zpl, printerName) {
       const target = printerName || 'TVS LP 46 Dlite';
       const psScript = `$bytes = [System.IO.File]::ReadAllBytes('${tmpFile.replace(/'/g, "''")}'); $p = Get-Printer -Name '${target.replace(/'/g, "''")}' -ErrorAction SilentlyContinue; if (-not $p) { throw 'Printer not found' }; $tmp = '${tmpFile.replace(/'/g, "''")}'; cmd /c "print /D:\\\\localhost\\${target.replace(/"/g, '')} \\"$tmp\\""`;
       execFile('powershell', ['-NoProfile', '-Command', psScript], { timeout: 8000 }, (err, stdout, stderr) => {
-        try { fs.unlinkSync(tmpFile); } catch {}
+        try { fs.unlinkSync(tmpFile); } catch { }
         if (err) return reject(new Error(stderr || err.message));
         resolve(stdout.trim() || 'Sent');
       });
@@ -124,3 +124,4 @@ server.listen(PORT, HOST, async () => {
   console.log(`[WebRajya Print Bridge] Listening on http://${HOST}:${PORT}`);
   console.log(`[WebRajya Print Bridge] Detected thermal printer: ${printer || '(system default)'}`);
 });
+
