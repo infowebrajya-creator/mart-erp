@@ -20,6 +20,7 @@ interface ThermalCalibration {
   offsetXmm: number;
   offsetYmm: number;
   boldThermal: boolean;
+  rotate90: boolean;
 }
 
 const DEFAULT_THERMAL_CALIBRATION: ThermalCalibration = {
@@ -29,6 +30,7 @@ const DEFAULT_THERMAL_CALIBRATION: ThermalCalibration = {
   offsetXmm: 0,
   offsetYmm: 0,
   boldThermal: true,
+  rotate90: false,
 };
 
 interface StickerItem {
@@ -294,21 +296,40 @@ export const BarcodeGeneratorModal: React.FC<BarcodeGeneratorModalProps> = ({
       `;
     } else if (layoutToUse === 'Thermal-100x25-2Up') {
       // TVS LP 46 Dlite 2-Up Thermal Roll (two calibrated labels per row + center gap)
-      pageStyles = `
-        @page { size: ${total2UpWidthMm}mm ${cal.labelHeightMm}mm; margin: 0 !important; }
-        html, body { width: ${total2UpWidthMm}mm; margin: 0 !important; padding: 0 !important; }
-      `;
-      gridStyles = `display: block; width: ${total2UpWidthMm}mm;`;
-      rowStyles = `
-        display: grid;
-        grid-template-columns: ${cal.labelWidthMm}mm ${cal.labelWidthMm}mm;
-        column-gap: ${cal.columnGapMm}mm;
-        width: ${total2UpWidthMm}mm;
-        height: ${cal.labelHeightMm}mm;
-        transform: translate(${cal.offsetXmm}mm, ${cal.offsetYmm}mm);
-        page-break-inside: avoid;
-        break-inside: avoid;
-      `;
+      if (cal.rotate90) {
+        pageStyles = `
+          @page { size: ${cal.labelHeightMm}mm ${total2UpWidthMm}mm; margin: 0 !important; }
+          html, body { width: ${cal.labelHeightMm}mm; margin: 0 !important; padding: 0 !important; }
+        `;
+        gridStyles = `display: block; width: ${cal.labelHeightMm}mm;`;
+        rowStyles = `
+          display: grid;
+          grid-template-columns: ${cal.labelWidthMm}mm ${cal.labelWidthMm}mm;
+          column-gap: ${cal.columnGapMm}mm;
+          width: ${total2UpWidthMm}mm;
+          height: ${cal.labelHeightMm}mm;
+          transform-origin: top left;
+          transform: translate(${cal.labelHeightMm + cal.offsetXmm}mm, ${cal.offsetYmm}mm) rotate(90deg);
+          page-break-inside: avoid;
+          break-inside: avoid;
+        `;
+      } else {
+        pageStyles = `
+          @page { size: ${total2UpWidthMm}mm ${cal.labelHeightMm}mm; margin: 0 !important; }
+          html, body { width: ${total2UpWidthMm}mm; margin: 0 !important; padding: 0 !important; }
+        `;
+        gridStyles = `display: block; width: ${total2UpWidthMm}mm;`;
+        rowStyles = `
+          display: grid;
+          grid-template-columns: ${cal.labelWidthMm}mm ${cal.labelWidthMm}mm;
+          column-gap: ${cal.columnGapMm}mm;
+          width: ${total2UpWidthMm}mm;
+          height: ${cal.labelHeightMm}mm;
+          transform: translate(${cal.offsetXmm}mm, ${cal.offsetYmm}mm);
+          page-break-inside: avoid;
+          break-inside: avoid;
+        `;
+      }
       stickerStyles = `
         width: ${cal.labelWidthMm}mm;
         height: ${cal.labelHeightMm}mm;
@@ -642,6 +663,66 @@ export const BarcodeGeneratorModal: React.FC<BarcodeGeneratorModalProps> = ({
                 </button>
                 <button
                   type="button"
+                  onClick={() => {
+                    const list: Product[] = [];
+                    stickerItems.forEach((item) => {
+                      for (let i = 0; i < item.count; i++) list.push(item.product);
+                    });
+                    if (list.length === 0) {
+                      onToast('info', 'No Stickers', 'Add at least 1 product to generate BPLZ.');
+                      return;
+                    }
+                    const dpmm = 8; // 203 DPI ≈ 8 dots/mm
+                    const wDots = Math.round(calibration.labelWidthMm * dpmm);
+                    const gDots = Math.round(calibration.columnGapMm * dpmm);
+                    const hDots = Math.round(calibration.labelHeightMm * dpmm);
+                    const xOff = Math.round(calibration.offsetXmm * dpmm);
+                    const yOff = Math.round(calibration.offsetYmm * dpmm);
+                    const totalDots = selectedLayout === 'Thermal-100x25-2Up' ? wDots * 2 + gDots : wDots;
+                    const cmds: string[] = [];
+                    const step = selectedLayout === 'Thermal-100x25-2Up' ? 2 : 1;
+                    for (let i = 0; i < list.length; i += step) {
+                      const pair = step === 2 ? [list[i], list[i + 1]].filter(Boolean) : [list[i]];
+                      let zpl = `^XA\n^PW${totalDots}\n^LL${hDots}\n^MD15\n`;
+                      pair.forEach((p, colIdx) => {
+                        const baseX = colIdx * (wDots + gDots) + xOff + 12;
+                        const baseY = yOff + 8;
+                        const code = (p.barcode && p.barcode.trim()) || p.sku;
+                        const title = (p.name || '').slice(0, 22).replace(/[\^~]/g, '');
+                        if (showShopName) {
+                          zpl += `^FO${baseX},${baseY}^A0N,16,16^FD${(shopProfile.shopName || 'WEBRAJYA').slice(0, 22)}^FS\n`;
+                        }
+                        if (showProductName) {
+                          zpl += `^FO${baseX},${baseY + 18}^A0N,18,18^FD${title}^FS\n`;
+                        }
+                        zpl += `^FO${baseX},${baseY + 42}^BY2,2,54^BCN,54,${showCodeText ? 'Y' : 'N'},N,N^FD${code}^FS\n`;
+                        const priceLine = [
+                          showMrp ? `MRP:${p.mrp.toFixed(0)}` : '',
+                          showSalePrice ? `OUR:${p.saleRate.toFixed(0)}` : '',
+                        ].filter(Boolean).join('  ');
+                        if (priceLine) {
+                          zpl += `^FO${baseX},${baseY + 122}^A0N,20,20^FD${priceLine}^FS\n`;
+                        }
+                      });
+                      zpl += `^XZ\n`;
+                      cmds.push(zpl);
+                    }
+                    const blob = new Blob([cmds.join('')], { type: 'text/plain;charset=utf-8' });
+                    const url = URL.createObjectURL(blob);
+                    const a = document.createElement('a');
+                    a.href = url;
+                    a.download = 'tvs-lp46-bplz-labels.prn';
+                    a.click();
+                    URL.revokeObjectURL(url);
+                    onToast('success', 'BPLZ File Downloaded', 'Send tvs-lp46-bplz-labels.prn directly to TVSE LP 46 Dlite.');
+                  }}
+                  className="px-2.5 py-1.5 bg-[#0F172A] hover:bg-[#1E293B] text-white rounded-lg text-[11px] font-bold cursor-pointer"
+                  title="Download raw 203 DPI BPLZ/ZPL file for TVS LP 46 Dlite (bypasses Chrome print scaling)"
+                >
+                  Download BPLZ (.prn)
+                </button>
+                <button
+                  type="button"
                   onClick={() => executePrint(stickerItems, selectedLayout, true)}
                   className="px-3 py-1.5 bg-[#D97706] hover:bg-[#B45309] text-white rounded-lg text-[11px] font-extrabold flex items-center gap-1.5 shadow-2xs cursor-pointer"
                 >
@@ -711,7 +792,7 @@ export const BarcodeGeneratorModal: React.FC<BarcodeGeneratorModalProps> = ({
                   className="w-full px-2 py-1 text-xs font-mono font-bold bg-white border border-[#FCD34D] rounded-lg"
                 />
               </div>
-              <div className="flex items-end pb-1">
+              <div className="flex flex-col gap-1 justify-end pb-0.5">
                 <label className="flex items-center gap-1.5 text-[11px] font-bold text-[#78350F] cursor-pointer">
                   <input
                     type="checkbox"
@@ -720,6 +801,15 @@ export const BarcodeGeneratorModal: React.FC<BarcodeGeneratorModalProps> = ({
                     className="w-3.5 h-3.5 accent-[#D97706] rounded cursor-pointer"
                   />
                   <span>203 DPI Crisp Bars</span>
+                </label>
+                <label className="flex items-center gap-1.5 text-[11px] font-bold text-[#78350F] cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={calibration.rotate90}
+                    onChange={(e) => updateCalibration({ rotate90: e.target.checked })}
+                    className="w-3.5 h-3.5 accent-[#D97706] rounded cursor-pointer"
+                  />
+                  <span>Rotate 90° (Fix Sideways)</span>
                 </label>
               </div>
             </div>
