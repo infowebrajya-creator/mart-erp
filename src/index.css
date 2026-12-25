@@ -90,6 +90,10 @@
   -webkit-overflow-scrolling: touch;
 }
 
+button, a, select, input {
+  touch-action: manipulation;
+}
+
 /* Custom Scrollbar for Dense Tables */
 ::-webkit-scrollbar {
   width: 6px;

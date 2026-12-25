@@ -1067,22 +1067,26 @@ export const BarcodeGeneratorModal: React.FC<BarcodeGeneratorModalProps> = ({
                 >
                   Win Bridge Setup (.bat)
                 </button>
-                <button
-                  type="button"
-                  onClick={handleWebUsbPrint}
-                  className="px-2.5 py-1.5 bg-[#0369A1] hover:bg-[#075985] text-white rounded-lg text-[11px] font-bold cursor-pointer"
-                  title="Print directly over USB OTG on Android Chrome (no bridge or localhost needed)"
-                >
-                  USB Direct (Android OTG)
-                </button>
-                <button
-                  type="button"
-                  onClick={handleRawBtPrint}
-                  className="px-2.5 py-1.5 bg-[#7C3AED] hover:bg-[#6D28D9] text-white rounded-lg text-[11px] font-bold cursor-pointer"
-                  title="Send BPLZ labels to RawBT app on Android (USB OTG or Bluetooth)"
-                >
-                  RawBT (Android)
-                </button>
+                {!/iPhone|iPad|iPod/i.test(navigator.userAgent) && (
+                  <>
+                    <button
+                      type="button"
+                      onClick={handleWebUsbPrint}
+                      className="px-2.5 py-1.5 bg-[#0369A1] hover:bg-[#075985] text-white rounded-lg text-[11px] font-bold cursor-pointer"
+                      title="Print directly over USB OTG on Android Chrome (no bridge or localhost needed)"
+                    >
+                      USB Direct (Android OTG)
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleRawBtPrint}
+                      className="px-2.5 py-1.5 bg-[#7C3AED] hover:bg-[#6D28D9] text-white rounded-lg text-[11px] font-bold cursor-pointer"
+                      title="Send BPLZ labels to RawBT app on Android (USB OTG or Bluetooth)"
+                    >
+                      RawBT (Android)
+                    </button>
+                  </>
+                )}
                 <button
                   type="button"
                   onClick={() => {

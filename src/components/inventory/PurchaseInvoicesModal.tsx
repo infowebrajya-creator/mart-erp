@@ -98,8 +98,8 @@ export const PurchaseInvoicesModal: React.FC<PurchaseInvoicesModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4 bg-black/70 backdrop-blur-xs font-sans text-[#172B4D] animate-in fade-in duration-200">
-      <div className="bg-white rounded-2xl w-full max-w-3xl max-h-[85vh] flex flex-col shadow-2xl overflow-hidden border border-[#D8E1EC]">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-0 sm:p-4 bg-black/70 backdrop-blur-xs font-sans text-[#172B4D] animate-in fade-in duration-200">
+      <div className="bg-white w-screen h-[100dvh] max-h-[100dvh] rounded-none border-0 sm:w-full sm:h-auto sm:max-w-3xl sm:max-h-[85vh] sm:rounded-2xl sm:border border-[#D8E1EC] flex flex-col shadow-2xl overflow-hidden">
         {/* Header */}
         <div className="p-3 sm:p-4 bg-[#F5F9FF] border-b border-[#D8E1EC] flex items-center justify-between shrink-0">
           <div className="flex items-center gap-2">

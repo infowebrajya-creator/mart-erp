@@ -587,7 +587,7 @@ export const SalesSection: React.FC<SalesSectionProps> = ({ onToast, onNavigateT
           </div>
         </div>
 
-        {/* 1. MOBILE INVOICE CARDS VIEW (Visible on mobile < 768px) */}
+        {/* 1. MOBILE INVOICE CARDS VIEW (< 768px; tablets >= 768px use Desktop layout) */}
         <div className="md:hidden flex-1 overflow-y-auto space-y-2.5 pb-20">
           {filteredInvoices.length === 0 ? (
             <div className="py-12 text-center text-[#64748B]">
@@ -738,7 +738,7 @@ export const SalesSection: React.FC<SalesSectionProps> = ({ onToast, onNavigateT
           )}
         </div>
 
-        {/* 2. DESKTOP DENSE TABLE VIEW (Visible on >= 768px) */}
+        {/* 2. DESKTOP & TABLET DENSE TABLE VIEW (>= 768px) */}
         <div className="hidden md:block flex-1 overflow-x-auto overflow-y-auto bg-white rounded-lg border border-[#E2E8F0]">
           <table className="w-full text-left border-collapse text-xs">
             <thead className="bg-[#F8FAFC] text-[#475569] font-medium sticky top-0 border-b border-[#E2E8F0] text-[11px] z-10">

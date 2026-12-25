@@ -648,7 +648,7 @@ export const ProductsSection: React.FC<ProductsSectionProps> = ({
 
       {/* Main Content Area: Responsive Mobile Cards + Desktop Dense Table */}
       <div className="flex-1 min-h-0 flex flex-col">
-        {/* 1. MOBILE PRODUCT CARDS VIEW (Visible on mobile screens < 768px) */}
+        {/* 1. MOBILE PRODUCT CARDS VIEW (< 768px; tablets >= 768px use Desktop layout) */}
         <div className="md:hidden flex-1 overflow-y-auto space-y-2.5 pb-20">
           {filteredProducts.length === 0 ? (
             <div className="bg-white border border-[#D8E1EC] rounded-2xl p-8 text-center text-[#64748B] shadow-xs">
@@ -789,7 +789,7 @@ export const ProductsSection: React.FC<ProductsSectionProps> = ({
           )}
         </div>
 
-        {/* 2. DESKTOP DENSE TABLE VIEW (Visible on screens >= 768px) */}
+        {/* 2. DESKTOP & TABLET DENSE TABLE VIEW (>= 768px) */}
         <div className="hidden md:flex flex-1 bg-white border border-[#D8E1EC] rounded-xl overflow-hidden flex-col min-h-0 shadow-sm">
           <div className="overflow-x-auto overflow-y-auto flex-1">
             <table className="w-full text-left border-collapse text-xs">

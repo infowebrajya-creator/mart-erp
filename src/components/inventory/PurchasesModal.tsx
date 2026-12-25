@@ -144,8 +144,8 @@ export const PurchasesModal: React.FC<PurchasesModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-xs p-2 sm:p-4">
-      <div className="bg-white rounded-2xl border border-[#D8E1EC] shadow-2xl w-full max-w-5xl max-h-[92vh] flex flex-col overflow-hidden">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-xs p-0 sm:p-4">
+      <div className="bg-white w-screen h-[100dvh] max-h-[100dvh] rounded-none border-0 sm:w-full sm:h-auto sm:max-w-5xl sm:max-h-[92vh] sm:rounded-2xl sm:border border-[#D8E1EC] shadow-2xl flex flex-col overflow-hidden">
         {/* Header */}
         <div className="px-5 py-3.5 bg-[#10213F] text-white flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2.5">
