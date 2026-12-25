@@ -28,6 +28,8 @@ import { useDeviceTier } from '../../utils/useDeviceTier';
 import { useBarcodeGun } from '../../hooks/useBarcodeGun';
 const MobileBillingView = lazy(() => import('./MobileBillingView').then(m => ({ default: m.MobileBillingView })));
 import { ClassicBillingLayout } from './ClassicBillingLayout';
+import { CompactBillingLayout } from './CompactBillingLayout';
+import { useBillingTheme } from '../../hooks/useBillingTheme';
 import type { BillingLayoutProps } from './billingLayoutTypes';
 import type { Product, ProductBatch, Invoice, InvoiceType, Customer } from '../../types';
 import { formatCurrency, matchesProductFreeText, scoreProductSearchMatch } from '../../utils/formatters';
@@ -47,6 +49,7 @@ interface BillingSectionProps {
 }
 
 export const BillingSection: React.FC<BillingSectionProps> = ({ isActiveTab = true, onToast, onOpenAddProductModal, onOpenSyncModal }) => {
+  const [billingTheme] = useBillingTheme();
   const { 
     customerName, customerMobile, customerGstin, customerAddress, invoiceType,
     items, paymentMode, paidAmount, billDiscountAmount, billDiscountPct, freightAmount, isInterstate, notes, idempotencyKey,
@@ -1445,7 +1448,11 @@ export const BillingSection: React.FC<BillingSectionProps> = ({ isActiveTab = tr
 
   return (
     <>
-      <ClassicBillingLayout {...layoutProps} />
+      {billingTheme === 'compact' ? (
+        <CompactBillingLayout {...layoutProps} />
+      ) : (
+        <ClassicBillingLayout {...layoutProps} />
+      )}
 
             {/* Modals */}
       <ProductPickerModal

@@ -28,6 +28,7 @@ import { PaperSize, PrintEngine, BillingSettings, SilentPrintMode } from '../../
 import { checkLocalBridgeHealth, DEFAULT_LOCAL_BRIDGE_URL } from '../../lib/silentPrintManager';
 import { PwaInstallModal } from '../common/PwaInstallModal';
 import { WINDOWS_EXE_URL } from '../../utils/constants';
+import { useBillingTheme } from '../../hooks/useBillingTheme';
 import { usePwaInstall } from '../../utils/usePwaInstall';
 import { isSoundEnabled, setSoundEnabled, playBeep, playCashChime, playError } from '../../utils/audio';
 import { 
@@ -59,7 +60,8 @@ export const SettingsSection: React.FC<SettingsSectionProps> = ({ onToast }) => 
   const { syncWithSupabase: syncProducts } = useProductStore();
   const { syncInvoicesWithSupabase: syncInvoices } = useSalesStore();
 
-  const [activeTab, setActiveTab] = useState<'general' | 'staff' | 'shop' | 'billing' | 'print' | 'hardware' | 'backup' | 'sound' | 'ai' | 'shortcuts' | null>(null);
+  const [activeTab, setActiveTab] = useState<'general' | 'appearance' | 'staff' | 'shop' | 'billing' | 'print' | 'hardware' | 'backup' | 'sound' | 'ai' | 'shortcuts' | null>(null);
+  const [billingTheme, setBillingTheme] = useBillingTheme();
   const [soundOn, setSoundOn] = useState<boolean>(() => isSoundEnabled());
   const [isSetPinModalOpen, setIsSetPinModalOpen] = useState(false);
   const [currentPinInput, setCurrentPinInput] = useState('');
@@ -745,6 +747,14 @@ export const SettingsSection: React.FC<SettingsSectionProps> = ({ onToast }) => 
       meta: 'All Toggles'
     },
     {
+      id: 'appearance' as const,
+      title: 'Appearance',
+      subtitle: 'Choose Classic or Compact desktop billing layout per device (saved in browser)',
+      icon: <Monitor className="w-5 h-5 text-[#2161E8]" />,
+      iconBg: 'bg-blue-50 text-[#2161E8] border-blue-200',
+      meta: billingTheme === 'compact' ? 'Compact' : 'Classic'
+    },
+    {
       id: 'staff' as const,
       title: 'Staff & Roles (Admin Panel)',
       subtitle: 'Add & edit Manager, Salesperson, Cashier roles and control per-user permissions',
@@ -999,6 +1009,7 @@ export const SettingsSection: React.FC<SettingsSectionProps> = ({ onToast }) => 
             <div className="flex items-center gap-2">
               <span className="text-xs font-extrabold text-[#172B4D] uppercase tracking-wider flex items-center gap-1.5">
                 {activeTab === 'general' && <><Settings className="w-4 h-4 text-[#2563EB]" /> General Settings</>}
+                {activeTab === 'appearance' && <><Monitor className="w-4 h-4 text-[#2161E8]" /> Appearance</>}
                 {activeTab === 'staff' && <><ShieldCheck className="w-4 h-4 text-[#7C3AED]" /> Staff & Roles (Admin Panel)</>}
                 {activeTab === 'shop' && <><Store className="w-4 h-4 text-[#2563EB]" /> Shop Profile</>}
                 {activeTab === 'billing' && <><Receipt className="w-4 h-4 text-[#16A34A]" /> Invoice & Tax Modes</>}
@@ -3211,6 +3222,75 @@ export const SettingsSection: React.FC<SettingsSectionProps> = ({ onToast }) => 
                   <span>Save Configuration</span>
                 </button>
               </div>
+            </div>
+          </div>
+        )}
+
+        {activeTab === 'appearance' && (
+          <div className="max-w-3xl space-y-5">
+            <div className="border-b border-[#E2E8F0] pb-2.5">
+              <h3 className="text-sm font-semibold text-[#10213F] tracking-tight">
+                Desktop Billing Appearance
+              </h3>
+              <p className="text-xs text-[#64748B] mt-0.5">
+                Choose how the desktop Invoicing screen looks on this device. Saved locally in your browser — switching applies immediately without clearing open carts.
+              </p>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <button
+                type="button"
+                onClick={() => {
+                  setBillingTheme('classic');
+                  onToast('success', 'Classic Theme Active', 'Desktop billing switched to Classic layout.');
+                }}
+                className={`text-left p-4 rounded-xl border-2 transition-all cursor-pointer space-y-2 ${
+                  billingTheme === 'classic'
+                    ? 'border-[#2161E8] bg-[#EFF6FF]/60 shadow-xs'
+                    : 'border-[#E2E8F0] bg-white hover:border-[#CBD5E1]'
+                }`}
+              >
+                <div className="flex items-center justify-between">
+                  <span className="text-sm font-semibold text-[#10213F]">Classic</span>
+                  <span className={`text-[10px] px-2 py-0.5 rounded-full font-medium ${
+                    billingTheme === 'classic'
+                      ? 'bg-[#2161E8] text-white'
+                      : 'bg-[#F1F5F9] text-[#64748B]'
+                  }`}>
+                    {billingTheme === 'classic' ? 'Active · Default' : 'Default'}
+                  </span>
+                </div>
+                <p className="text-xs text-[#64748B] leading-relaxed">
+                  The original main-branch desktop POS layout with bold typography, full Bill Summary panel, and familiar spacing.
+                </p>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  setBillingTheme('compact');
+                  onToast('success', 'Compact Theme Active', 'Desktop billing switched to Compact 1366×768 layout.');
+                }}
+                className={`text-left p-4 rounded-xl border-2 transition-all cursor-pointer space-y-2 ${
+                  billingTheme === 'compact'
+                    ? 'border-[#2161E8] bg-[#EFF6FF]/60 shadow-xs'
+                    : 'border-[#E2E8F0] bg-white hover:border-[#CBD5E1]'
+                }`}
+              >
+                <div className="flex items-center justify-between">
+                  <span className="text-sm font-semibold text-[#10213F]">Compact</span>
+                  <span className={`text-[10px] px-2 py-0.5 rounded-full font-medium ${
+                    billingTheme === 'compact'
+                      ? 'bg-[#2161E8] text-white'
+                      : 'bg-[#F1F5F9] text-[#64748B]'
+                  }`}>
+                    {billingTheme === 'compact' ? 'Active' : '1366×768'}
+                  </span>
+                </div>
+                <p className="text-xs text-[#64748B] leading-relaxed">
+                  High-density single-screen layout designed for 1366×768 laptops — dark Navy Net Payable card, compact summary bar, and only the item table scrolls.
+                </p>
+              </button>
             </div>
           </div>
         )}
