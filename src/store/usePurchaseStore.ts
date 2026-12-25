@@ -1,7 +1,7 @@
 import { create } from 'zustand';
 import type { PurchaseInvoice, PurchaseInvoiceItem, Supplier, Product, StockMovement } from '../types';
 import { db } from '../lib/db';
-import { requireOnlineSupabase } from '../lib/supabase';
+import { requireOnlineSupabase, getSupabaseClient } from '../lib/supabase';
 import { useProductStore } from './useProductStore';
 import { useBatchStore } from './useBatchStore';
 import { createSuggestedProduct } from '../lib/catalogMatcher';
@@ -41,6 +41,10 @@ interface PurchaseState {
     createdCount: number;
     totalStockAdded: number;
   }>;
+  appendItemsToPurchaseInvoice: (
+    invoiceId: string,
+    newItems: PurchaseInvoiceItem[]
+  ) => Promise<PurchaseInvoice>;
 }
 
 const STORAGE_API_KEY = 'webrajya_gemini_api_key';
@@ -400,6 +404,170 @@ export const usePurchaseStore = create<PurchaseState>((set, get) => ({
       createdCount,
       totalStockAdded
     };
+  },
+
+  appendItemsToPurchaseInvoice: async (invoiceId, newItems) => {
+    if (!newItems || newItems.length === 0) {
+      throw new Error('Add at least one item to update the invoice.');
+    }
+    const existingInv = await db.purchaseInvoices.get(invoiceId);
+    if (!existingInv) {
+      throw new Error('Purchase invoice not found.');
+    }
+
+    const now = new Date().toISOString();
+    let addedSubtotal = 0;
+    let addedGst = 0;
+    const processedNewItems: PurchaseInvoiceItem[] = [];
+    const batchTargets: {
+      productId: string;
+      mrp: number;
+      purchasePrice: number;
+      salePrice: number;
+      qtyToAdd: number;
+      previousProductStock: number;
+    }[] = [];
+    const movementsToInsert: StockMovement[] = [];
+
+    await db.transaction('rw', [db.products, db.stockMovements, db.purchaseInvoices], async () => {
+      for (const item of newItems) {
+        const totalQty = Number(item.qty || 0) + Number(item.freeQty || 0);
+        const lineSubtotal = Number(item.qty || 0) * Number(item.purchaseRate || 0);
+        const lineGst = lineSubtotal * (Number(item.gstRate || 0) / 100);
+        addedSubtotal += lineSubtotal;
+        addedGst += lineGst;
+
+        const targetProductId = item.productId;
+        if (targetProductId) {
+          const existingProd = await db.products.get(targetProductId);
+          if (existingProd) {
+            const prevStock = existingProd.stockQty;
+            const newStock = prevStock + totalQty;
+            await db.products.put({
+              ...existingProd,
+              stockQty: newStock,
+              purchaseRate: item.purchaseRate > 0 ? item.purchaseRate : existingProd.purchaseRate,
+              mrp: item.mrp > 0 ? item.mrp : existingProd.mrp,
+              saleRate: item.saleRate && item.saleRate > 0 ? item.saleRate : existingProd.saleRate,
+              updatedAt: now,
+              synced: false,
+            });
+            batchTargets.push({
+              productId: targetProductId,
+              mrp: item.mrp > 0 ? item.mrp : existingProd.mrp,
+              purchasePrice: item.purchaseRate > 0 ? item.purchaseRate : (existingProd.purchaseRate || 0),
+              salePrice: item.saleRate && item.saleRate > 0 ? item.saleRate : existingProd.saleRate,
+              qtyToAdd: totalQty,
+              previousProductStock: prevStock,
+            });
+            movementsToInsert.push({
+              id: `sm_pur_add_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`,
+              productId: targetProductId,
+              productName: existingProd.name,
+              type: 'purchase',
+              quantityChange: totalQty,
+              previousStock: prevStock,
+              newStock,
+              reason: `Purchase Edit (+Item): Bill #${existingInv.invoiceNumber} from ${existingInv.supplierName}`,
+              createdAt: now,
+            });
+          }
+        }
+
+        processedNewItems.push({
+          ...item,
+          purchaseInvoiceId: invoiceId,
+          totalAmount: Math.round((lineSubtotal + lineGst) * 100) / 100,
+        });
+      }
+
+      if (movementsToInsert.length > 0) {
+        await db.stockMovements.bulkPut(movementsToInsert);
+      }
+
+      const combinedItems = [...existingInv.items, ...processedNewItems];
+      const nextSubtotal = Math.round((Number(existingInv.subtotal || 0) + addedSubtotal) * 100) / 100;
+      const nextGst = Math.round((Number(existingInv.totalGst || 0) + addedGst) * 100) / 100;
+      const nextGrandTotal = Math.round((nextSubtotal + nextGst) * 100) / 100;
+
+      await db.purchaseInvoices.put({
+        ...existingInv,
+        items: combinedItems,
+        totalItems: combinedItems.length,
+        subtotal: nextSubtotal,
+        totalGst: nextGst,
+        grandTotal: nextGrandTotal,
+        synced: false,
+      });
+    });
+
+    for (const bt of batchTargets) {
+      await useBatchStore.getState().addOrIncrementBatchForPurchase(bt);
+    }
+    await useProductStore.getState().loadProducts(true);
+    await get().loadPurchases();
+
+    const updatedInvoice = (await db.purchaseInvoices.get(invoiceId)) || existingInv;
+    const client = getSupabaseClient();
+    if (client) {
+      try {
+        await client
+          .from('purchase_invoices')
+          .update({
+            total_items: updatedInvoice.totalItems,
+            subtotal: updatedInvoice.subtotal,
+            total_gst: updatedInvoice.totalGst,
+            grand_total: updatedInvoice.grandTotal,
+            updated_at: now,
+          })
+          .eq('id', invoiceId);
+
+        const prodsToSync = [];
+        for (const it of processedNewItems) {
+          if (it.productId) {
+            const p = await db.products.get(it.productId);
+            if (p) {
+              prodsToSync.push({
+                id: p.id,
+                sku: p.sku,
+                name: p.name,
+                barcode: p.barcode || null,
+                category: p.category,
+                mrp: p.mrp,
+                purchase_rate: p.purchaseRate,
+                sale_rate: p.saleRate,
+                stock_qty: p.stockQty,
+                stock_quantity: p.stockQty,
+                updated_at: now,
+              });
+            }
+          }
+        }
+        if (prodsToSync.length > 0) {
+          await client.from('products').upsert(prodsToSync, { onConflict: 'id' });
+        }
+        if (movementsToInsert.length > 0) {
+          await client.from('stock_movements').insert(
+            movementsToInsert.map((m) => ({
+              product_id: m.productId,
+              product_name: m.productName,
+              type: m.type,
+              quantity_change: m.quantityChange,
+              previous_stock: m.previousStock,
+              new_stock: m.newStock,
+              reason: m.reason,
+              reference_id: invoiceId,
+              created_at: now,
+            }))
+          );
+        }
+        await db.purchaseInvoices.update(invoiceId, { synced: true }).catch(() => {});
+      } catch (err) {
+        console.warn('[usePurchaseStore] appendItemsToPurchaseInvoice cloud sync note:', err);
+      }
+    }
+
+    return updatedInvoice;
   },
 
   addPurchaseFromCloud: async (purchase: PurchaseInvoice) => {

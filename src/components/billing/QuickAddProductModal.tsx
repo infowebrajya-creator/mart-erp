@@ -49,12 +49,13 @@ export const QuickAddProductModal: React.FC<QuickAddProductModalProps> = ({
     const trimmed = initialQuery.trim();
     if (isLikelyBarcodeOrCode(trimmed)) {
       setBarcode(trimmed);
+      setSku(trimmed);
       setName('');
     } else {
       setName(trimmed);
       setBarcode('');
+      setSku('');
     }
-    setSku('');
     setCategory('General Merchandise');
     setIsAddingCategory(false);
     setNewCategoryInput('');
@@ -93,7 +94,7 @@ export const QuickAddProductModal: React.FC<QuickAddProductModalProps> = ({
         if (createdCat) resolvedCategory = createdCat;
       }
       const cleanBarcode = barcode.trim().replace(/[\s\r\n\t>]+/g, '');
-      const cleanSku = sku.trim() || cleanBarcode || `SKU-${Date.now().toString(36).toUpperCase().slice(-6)}`;
+      const cleanSku = sku.trim() || cleanBarcode;
       const created = await addProduct({
         sku: cleanSku,
         barcode: cleanBarcode,

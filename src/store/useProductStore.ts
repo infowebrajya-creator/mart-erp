@@ -187,18 +187,24 @@ async function persistCategoryPrefs(customCategories: string[], hiddenCategories
         .select('id, billing_settings')
         .limit(1)
         .maybeSingle();
+      const nextBillingSettings = {
+        ...(row?.billing_settings || {}),
+        customCategories,
+        hiddenCategories,
+      };
       if (row?.id) {
-        const nextBillingSettings = {
-          ...(row.billing_settings || {}),
-          customCategories,
-          hiddenCategories,
-        };
         await client
           .from('store_settings')
-          .update({ billing_settings: nextBillingSettings })
+          .update({ billing_settings: nextBillingSettings, updated_at: new Date().toISOString() })
           .eq('id', row.id);
+      } else {
+        await client
+          .from('store_settings')
+          .insert({ billing_settings: nextBillingSettings, updated_at: new Date().toISOString() });
       }
-    } catch {}
+    } catch (err) {
+      console.warn('[useProductStore] Failed to sync category prefs to Supabase:', err);
+    }
   }
 }
 
@@ -232,6 +238,13 @@ export const useProductStore = create<ProductState>((set, get) => ({
     const next = [...current, clean];
     set({ customCategories: next });
     void persistCategoryPrefs(next, get().hiddenCategories);
+    const client = getSupabaseClient();
+    if (client) {
+      void client
+        .from('categories')
+        .upsert({ name: clean }, { onConflict: 'name' })
+        .then(() => {}, () => {});
+    }
     return clean;
   },
   renameCategory: async (oldName, newName) => {
@@ -284,7 +297,7 @@ export const useProductStore = create<ProductState>((set, get) => ({
       hiddenCategories: nextHidden,
       selectedCategory: nextSelected,
     });
-    void persistCategoryPrefs(nextCustom, nextHidden);
+    await persistCategoryPrefs(nextCustom, nextHidden);
 
     // Update all products using the old category name
     const affected = get().products.filter(
@@ -312,7 +325,7 @@ export const useProductStore = create<ProductState>((set, get) => ({
     const nextCustom = get().customCategories.filter((c) => c.toLowerCase() !== clean.toLowerCase());
     const nextHidden = Array.from(new Set([...get().hiddenCategories, clean]));
     set({ customCategories: nextCustom, hiddenCategories: nextHidden });
-    void persistCategoryPrefs(nextCustom, nextHidden);
+    await persistCategoryPrefs(nextCustom, nextHidden);
 
     // Reassign any products in the deleted category to 'Uncategorized'
     const affected = get().products.filter((p) => (p.category || '').toLowerCase() === clean.toLowerCase());
@@ -546,7 +559,7 @@ export const useProductStore = create<ProductState>((set, get) => ({
     const now = new Date().toISOString();
     const rawBarcode = (prodData.barcode || '').trim().replace(/[\s\r\n\t>]+/g, '');
     const cleanBarcode = rawBarcode || generateInternalEan13Barcode(get().products.map((p) => p.barcode));
-    const cleanSku = ((prodData.sku || '').trim() || `SKU-${Date.now().toString().slice(-6)}`).toUpperCase();
+    const cleanSku = ((prodData.sku || '').trim() || cleanBarcode).toUpperCase();
     const cleanAltBarcodes = (prodData.alternateBarcodes || [])
       .map(b => b.trim().replace(/[\s\r\n\t>]+/g, ''))
       .filter(Boolean);
@@ -1166,6 +1179,14 @@ export const useProductStore = create<ProductState>((set, get) => ({
 
     const productsToSave: Product[] = [];
     const stockMovements: StockMovement[] = [];
+    const expiryBatchesToCreate: Array<{
+      productId: string;
+      mrp: number;
+      purchaseRate: number;
+      saleRate: number;
+      stockQty: number;
+      expiryDate: string;
+    }> = [];
 
     await db.transaction('rw', db.products, db.stockMovements, async () => {
       for (const row of rowsToCommit) {
@@ -1218,6 +1239,16 @@ export const useProductStore = create<ProductState>((set, get) => ({
           }
 
           productsToSave.push(updatedProd);
+          if (row.expiryDate && (updatedProd.stockQty || 0) > 0) {
+            expiryBatchesToCreate.push({
+              productId: updatedProd.id,
+              mrp: updatedProd.mrp,
+              purchaseRate: updatedProd.purchaseRate,
+              saleRate: updatedProd.saleRate,
+              stockQty: parsed.stockQty !== undefined ? parsed.stockQty : updatedProd.stockQty,
+              expiryDate: row.expiryDate,
+            });
+          }
           updatedCount++;
         } else {
           if (mode === 'UPDATE_PRICES_ONLY') {
@@ -1248,6 +1279,16 @@ export const useProductStore = create<ProductState>((set, get) => ({
           };
 
           productsToSave.push(newProd);
+          if (row.expiryDate && newProd.stockQty > 0) {
+            expiryBatchesToCreate.push({
+              productId: newProd.id,
+              mrp: newProd.mrp,
+              purchaseRate: newProd.purchaseRate,
+              saleRate: newProd.saleRate,
+              stockQty: newProd.stockQty,
+              expiryDate: row.expiryDate,
+            });
+          }
           createdCount++;
 
           if (newProd.stockQty > 0) {
@@ -1275,6 +1316,24 @@ export const useProductStore = create<ProductState>((set, get) => ({
     });
 
     await get().loadProducts(true);
+
+    if (expiryBatchesToCreate.length > 0) {
+      try {
+        const { useBatchStore } = await import('./useBatchStore');
+        const upsertBatch = useBatchStore.getState().upsertBatch;
+        for (const b of expiryBatchesToCreate) {
+          await upsertBatch({
+            productId: b.productId,
+            batchNo: `EXP-${b.expiryDate}`,
+            mrp: b.mrp,
+            purchasePrice: b.purchaseRate,
+            salePrice: b.saleRate,
+            stockQty: b.stockQty,
+            expiryDate: b.expiryDate,
+          });
+        }
+      } catch {}
+    }
 
     return {
       totalRows: rowsToCommit.length,

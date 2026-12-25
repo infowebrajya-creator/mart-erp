@@ -8,6 +8,7 @@ import { Product, ShopProfile } from '../../types';
 import { encodeCode128 } from '../../utils/barcode128';
 import { formatCurrency } from '../../utils/formatters';
 import { downloadWindowsBridgeInstaller } from '../../utils/printBridgeInstaller';
+import { useSettingsStore } from '../../store/useSettingsStore';
 
 export type StickerLayout = 'A4-24' | 'A4-40' | 'Thermal-50x25' | 'Thermal-100x25-2Up';
 
@@ -128,12 +129,33 @@ export const BarcodeGeneratorModal: React.FC<BarcodeGeneratorModalProps> = ({
     return DEFAULT_THERMAL_CALIBRATION;
   });
 
+  const labelSyncTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const queueLabelConfigCloudSync = (
+    layoutVal: StickerLayout,
+    calVal: ThermalCalibration,
+    prefsVal: LabelContentPrefs
+  ) => {
+    if (labelSyncTimerRef.current) clearTimeout(labelSyncTimerRef.current);
+    labelSyncTimerRef.current = setTimeout(() => {
+      const st = useSettingsStore.getState();
+      void st.savePrintSettings({
+        ...st.printSettings,
+        labelConfig: {
+          layout: layoutVal,
+          calibration: calVal as unknown as Record<string, unknown>,
+          contentPrefs: prefsVal as unknown as Record<string, unknown>,
+        },
+      }).catch(() => {});
+    }, 500);
+  };
+
   const updateCalibration = (patch: Partial<ThermalCalibration>) => {
     setCalibration((prev) => {
       const next = { ...prev, ...patch };
       try {
         localStorage.setItem(LABEL_CALIBRATION_STORAGE_KEY, JSON.stringify(next));
       } catch {}
+      queueLabelConfigCloudSync(selectedLayout, next, contentPrefs);
       return next;
     });
   };
@@ -150,6 +172,7 @@ export const BarcodeGeneratorModal: React.FC<BarcodeGeneratorModalProps> = ({
     try {
       localStorage.setItem(LABEL_LAYOUT_STORAGE_KEY, layout);
     } catch {}
+    queueLabelConfigCloudSync(layout, calibration, contentPrefs);
   };
 
   // Label content & style customization (persisted)
@@ -167,6 +190,7 @@ export const BarcodeGeneratorModal: React.FC<BarcodeGeneratorModalProps> = ({
       try {
         localStorage.setItem(LABEL_CONTENT_PREFS_KEY, JSON.stringify(next));
       } catch {}
+      queueLabelConfigCloudSync(selectedLayout, calibration, next);
       return next;
     });
   };

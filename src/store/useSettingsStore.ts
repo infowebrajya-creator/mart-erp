@@ -127,6 +127,19 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
             const remotePrint: PrintSettings = { ...DEFAULT_PRINT_SETTINGS, ...remoteData.print_settings };
             await db.keyValueSettings.put({ key: 'printSettings', value: remotePrint });
             set({ printSettings: remotePrint });
+            if (typeof window !== 'undefined' && remotePrint.labelConfig) {
+              try {
+                if (remotePrint.labelConfig.layout) {
+                  localStorage.setItem('webrajya_label_layout', String(remotePrint.labelConfig.layout));
+                }
+                if (remotePrint.labelConfig.calibration) {
+                  localStorage.setItem('webrajya_label_calibration', JSON.stringify(remotePrint.labelConfig.calibration));
+                }
+                if (remotePrint.labelConfig.contentPrefs) {
+                  localStorage.setItem('webrajya_label_content_prefs', JSON.stringify(remotePrint.labelConfig.contentPrefs));
+                }
+              } catch {}
+            }
           }
 
           if (remoteData?.billing_settings && Object.keys(remoteData.billing_settings).length > 0) {
@@ -187,14 +200,24 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
   },
 
   savePrintSettings: async (printSettings) => {
-    await db.keyValueSettings.put({ key: 'printSettings', value: printSettings });
-    set({ printSettings });
+    const existingLocal = get().printSettings;
+    const mergedLocal: PrintSettings = {
+      ...printSettings,
+      labelConfig: printSettings.labelConfig ?? existingLocal.labelConfig,
+    };
+    await db.keyValueSettings.put({ key: 'printSettings', value: mergedLocal });
+    set({ printSettings: mergedLocal });
 
     const client = getSupabaseClient();
     if (client) {
       try {
-        const payload = { print_settings: printSettings, updated_at: new Date().toISOString() };
-        const { data: existing } = await client.from('store_settings').select('id').limit(1).maybeSingle();
+        const { data: existing } = await client.from('store_settings').select('id, print_settings').limit(1).maybeSingle();
+        const mergedPrint = {
+          ...(existing?.print_settings || {}),
+          ...mergedLocal,
+          labelConfig: mergedLocal.labelConfig ?? existing?.print_settings?.labelConfig,
+        };
+        const payload = { print_settings: mergedPrint, updated_at: new Date().toISOString() };
         if (existing?.id) {
           await client.from('store_settings').update(payload).eq('id', existing.id);
         } else {
@@ -231,9 +254,17 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
       return;
     }
 
-    const payload = { billing_settings: billingSettings, updated_at: new Date().toISOString() };
-    const { data: existing, error: selErr } = await client.from('store_settings').select('id').limit(1).maybeSingle();
+    const { data: existing, error: selErr } = await client.from('store_settings').select('id, billing_settings').limit(1).maybeSingle();
     if (selErr) throw selErr;
+    const prevBilling = (existing?.billing_settings && typeof existing.billing_settings === 'object')
+      ? existing.billing_settings
+      : {};
+    const mergedBillingSettings: Record<string, unknown> = {
+      ...billingSettings,
+      ...(Array.isArray(prevBilling.customCategories) ? { customCategories: prevBilling.customCategories } : {}),
+      ...(Array.isArray(prevBilling.hiddenCategories) ? { hiddenCategories: prevBilling.hiddenCategories } : {}),
+    };
+    const payload = { billing_settings: mergedBillingSettings, updated_at: new Date().toISOString() };
     if (existing?.id) {
       const { error: updErr } = await client.from('store_settings').update(payload).eq('id', existing.id);
       if (updErr) throw updErr;

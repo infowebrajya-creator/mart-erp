@@ -19,6 +19,7 @@ export interface ColumnMapping {
   stockQty: string;
   minStockLevel: string;
   isActive: string;
+  expiryDate?: string;
 }
 
 export interface ValidatedImportRow {
@@ -29,6 +30,7 @@ export interface ValidatedImportRow {
   warnings: string[];
   rawRow: Record<string, any>;
   parsedProduct: Partial<Product>;
+  expiryDate?: string;
   isExistingInDb: boolean;
 }
 
@@ -57,6 +59,7 @@ export const STANDARD_IMPORT_FIELDS: { key: keyof ColumnMapping; label: string; 
   { key: 'stockQty', label: 'Stock Quantity', required: false },
   { key: 'minStockLevel', label: 'Min Stock Threshold', required: false },
   { key: 'isActive', label: 'Is Active (true/false)', required: false },
+  { key: 'expiryDate', label: 'Expiry Date (YYYY-MM-DD)', required: false },
 ];
 
 export function autoDetectColumnMapping(headers: string[]): ColumnMapping {
@@ -80,6 +83,7 @@ export function autoDetectColumnMapping(headers: string[]): ColumnMapping {
     stockQty: findMatch(['stock', 'stockquantity', 'qty', 'quantity', 'balance']),
     minStockLevel: findMatch(['minstock', 'lowstock', 'reorder', 'threshold']),
     isActive: findMatch(['isactive', 'active', 'status']),
+    expiryDate: findMatch(['expirydate', 'expiry', 'expdate', 'exp']),
   };
 }
 
@@ -257,6 +261,9 @@ export function validateImportBatch(
       isActive
     };
 
+    const expiryRaw = mapping.expiryDate ? rawRow[mapping.expiryDate] : '';
+    const expiryDate = formatExcelDateValue(expiryRaw);
+
     return {
       rowNumber,
       status,
@@ -265,19 +272,20 @@ export function validateImportBatch(
       warnings,
       rawRow,
       parsedProduct,
+      expiryDate,
       isExistingInDb
     };
   });
 }
 
 export function generateSampleTemplateCSV(): string {
-  const headers = ['SKU', 'Barcode', 'ProductName', 'Category', 'PackInfo', 'Unit', 'MRP', 'PurchaseRate', 'SellingRate', 'HSNCode', 'GSTRate', 'TaxType', 'StockQuantity', 'LowStockThreshold', 'IsActive'];
+  const headers = ['SKU', 'Barcode', 'ProductName', 'Category', 'PackInfo', 'Unit', 'MRP', 'PurchaseRate', 'SellingRate', 'HSNCode', 'GSTRate', 'TaxType', 'StockQuantity', 'LowStockThreshold', 'IsActive', 'ExpiryDate'];
   const sampleRows = [
-    ['SHIRT-COT-001', '8901234567890', 'Cotton Casual Shirt Slim Fit (Size 40)', 'Shirts & Casuals', 'Size 40', 'Pcs', '999', '450', '799', '6205', '12', 'inclusive', '30', '5', 'true'],
-    ['JEAN-DNM-002', '8901234567891', 'Men Slim Fit Denim Jeans (Size 32)', 'Jeans & Denims', 'Size 32', 'Pcs', '1499', '700', '1199', '6203', '12', 'inclusive', '25', '5', 'true'],
-    ['TSHIRT-POL-003', '8901234567892', 'Classic Polo Collar T-Shirt (Size L)', 'T-Shirts & Polos', 'Size L', 'Pcs', '699', '280', '499', '6109', '5', 'inclusive', '50', '10', 'true'],
-    ['TROUSER-CHN-004', '8901234567893', 'Cotton Chino Trousers Khaki (Size 34)', 'Trousers & Chinos', 'Size 34', 'Pcs', '1299', '550', '999', '6203', '12', 'inclusive', '20', '4', 'true'],
-    ['KURTA-ETH-005', '8901234567894', 'Pure Linen Men Kurta (Size 40)', 'Ethnic & Kurta', 'Size 40', 'Pcs', '1599', '650', '1299', '6205', '12', 'inclusive', '15', '3', 'true']
+    ['SHIRT-COT-001', '8901234567890', 'Cotton Casual Shirt Slim Fit (Size 40)', 'Shirts & Casuals', 'Size 40', 'Pcs', '999', '450', '799', '6205', '12', 'inclusive', '30', '5', 'true', '2027-12-31'],
+    ['JEAN-DNM-002', '8901234567891', 'Men Slim Fit Denim Jeans (Size 32)', 'Jeans & Denims', 'Size 32', 'Pcs', '1499', '700', '1199', '6203', '12', 'inclusive', '25', '5', 'true', '2027-12-31'],
+    ['TSHIRT-POL-003', '8901234567892', 'Classic Polo Collar T-Shirt (Size L)', 'T-Shirts & Polos', 'Size L', 'Pcs', '699', '280', '499', '6109', '5', 'inclusive', '50', '10', 'true', '2027-12-31'],
+    ['TROUSER-CHN-004', '8901234567893', 'Cotton Chino Trousers Khaki (Size 34)', 'Trousers & Chinos', 'Size 34', 'Pcs', '1299', '550', '999', '6203', '12', 'inclusive', '20', '4', 'true', '2027-12-31'],
+    ['KURTA-ETH-005', '8901234567894', 'Pure Linen Men Kurta (Size 40)', 'Ethnic & Kurta', 'Size 40', 'Pcs', '1599', '650', '1299', '6205', '12', 'inclusive', '15', '3', 'true', '2027-12-31']
   ];
 
   return [headers.join(','), ...sampleRows.map(r => r.map(cell => `"${cell}"`).join(','))].join('\n');

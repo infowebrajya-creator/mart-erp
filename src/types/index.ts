@@ -236,6 +236,11 @@ export interface PrintSettings {
   showBankDetails: boolean;
   showTerms: boolean;
   autoPrintOnSave: boolean;
+  labelConfig?: {
+    layout?: string;
+    calibration?: Record<string, unknown>;
+    contentPrefs?: Record<string, unknown>;
+  };
 }
 
 export type WhatsAppReceiptFormat = 'text' | 'pdf' | 'image';

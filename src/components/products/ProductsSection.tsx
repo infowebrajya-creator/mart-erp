@@ -142,9 +142,8 @@ export const ProductsSection: React.FC<ProductsSectionProps> = ({
 
   const handleOpenAddModal = () => {
     setEditingProduct(null);
-    const generatedSku = `SKU-${Date.now().toString().slice(-6)}`;
     setFormData({
-      sku: generatedSku,
+      sku: '',
       barcode: '',
       name: '',
       category: allCategories.find((c) => c !== 'All Categories') || 'Uncategorized',
@@ -241,9 +240,8 @@ export const ProductsSection: React.FC<ProductsSectionProps> = ({
       } else {
         playBeep();
         setEditingProduct(null);
-        const generatedSku = `SKU-${Date.now().toString().slice(-6)}`;
         setFormData({
-          sku: generatedSku,
+          sku: code,
           barcode: code,
           name: '',
           category: 'Shirts & Casuals',
@@ -312,15 +310,17 @@ export const ProductsSection: React.FC<ProductsSectionProps> = ({
       return;
     }
 
-    const effectiveSku = (formData.sku || '').trim() || `SKU-${Date.now().toString().slice(-6)}`;
+    const cleanBarcode = (formData.barcode || '').trim().replace(/[\s\r\n\t>]+/g, '');
+    const effectiveSku = (formData.sku || '').trim() || cleanBarcode;
     // Check duplicate SKU/Barcode against existing
-    const existingSku = products.find(p => p.sku.toLowerCase().trim() === effectiveSku.toLowerCase() && p.id !== editingProduct?.id);
-    if (existingSku) {
-      setFormErrors({ sku: `SKU "${effectiveSku}" is already assigned to "${existingSku.name}".` });
-      return;
+    if (effectiveSku) {
+      const existingSku = products.find(p => p.sku.toLowerCase().trim() === effectiveSku.toLowerCase() && p.id !== editingProduct?.id);
+      if (existingSku) {
+        setFormErrors({ sku: `Internal Code "${effectiveSku}" is already assigned to "${existingSku.name}".` });
+        return;
+      }
     }
 
-    const cleanBarcode = (formData.barcode || '').trim().replace(/[\s\r\n\t>]+/g, '');
     if (cleanBarcode) {
       const existingBarcode = products.find(p => {
         const b = (p.barcode || '').trim().replace(/[\s\r\n\t>]+/g, '').toLowerCase();
@@ -818,6 +818,12 @@ export const ProductsSection: React.FC<ProductsSectionProps> = ({
                 ) : (
                   paginatedProducts.map((prod) => {
                     const isLowStock = prod.stockQty <= prod.minStockLevel;
+                    const inlineCategories = Array.from(
+                      new Set([
+                        ...allCategories.filter((c) => c !== 'All Categories'),
+                        prod.category || 'Uncategorized',
+                      ])
+                    );
                     return (
                       <tr key={prod.id} className={`hover:bg-[#F0F6FF] transition-colors ${!prod.isActive ? 'opacity-60 bg-[#F5F9FF]' : ''}`}>
                         <td className="p-3 font-mono font-bold text-[#2563EB]">{prod.barcode || '-'}</td>
@@ -825,35 +831,135 @@ export const ProductsSection: React.FC<ProductsSectionProps> = ({
                           {prod.name}
                           <div className="text-[10px] text-[#64748B] font-mono mt-0.5 font-normal">{prod.packInfo || '1 Pcs'} • Tax: {prod.taxType.toUpperCase()}</div>
                         </td>
-                        <td className="p-3 text-[#64748B] text-[11px]">{prod.category}</td>
-                        <td className="p-3 text-center font-mono">
-                          <Badge variant="cyan">{prod.gstRate}%</Badge>
-                        </td>
-                        <td className="p-3 text-right font-mono text-[#64748B] line-through">₹{prod.mrp}</td>
-                        <td className="p-3 text-right font-mono text-[#64748B]">₹{prod.purchaseRate}</td>
-                        <td className="p-3 text-right font-mono font-extrabold text-[#15803D]">₹{prod.saleRate}</td>
-                        <td className="p-3 text-right font-mono">
-                          <button
-                            onClick={() => {
-                              setStockProduct(prod);
-                              setStockChangeQty(10);
-                              setIsStockModalOpen(true);
+                        <td className="p-2">
+                          <select
+                            aria-label={`Category for ${prod.name}`}
+                            value={prod.category || 'Uncategorized'}
+                            onChange={async (e) => {
+                              const nextCat = e.target.value;
+                              if (nextCat === prod.category) return;
+                              await updateProduct(prod.id, { category: nextCat });
+                              onToast('success', 'Category Updated', `${prod.name} → ${nextCat}`);
                             }}
-                            className={`inline-flex items-center gap-1 px-2 py-0.5 rounded text-xs transition-colors cursor-pointer ${
-                              isLowStock 
-                                ? 'bg-[#FEF3C7] text-[#B45309] border border-[#FDE68A] font-bold' 
-                                : 'bg-[#F5F9FF] text-[#172B4D] border border-[#D8E1EC]'
-                            }`}
-                            title="Click to adjust stock"
+                            className="max-w-[155px] px-2 py-1 bg-white border border-transparent hover:border-[#CBD5E1] focus:border-[#2563EB] rounded-md text-[11px] font-semibold text-[#475569] focus:outline-none cursor-pointer"
                           >
-                            {prod.stockQty} {prod.unit}
-                            {isLowStock && <AlertTriangle className="w-3 h-3 text-[#B45309]" />}
-                          </button>
+                            {inlineCategories.map((cat) => (
+                              <option key={cat} value={cat}>{cat}</option>
+                            ))}
+                          </select>
                         </td>
-                        <td className="p-3 text-center font-mono">
-                          <Badge variant={prod.isActive ? 'emerald' : 'rose'}>
-                            {prod.isActive ? 'ACTIVE' : 'INACTIVE'}
-                          </Badge>
+                        <td className="p-2 text-center font-mono">
+                          <select
+                            aria-label={`GST % for ${prod.name}`}
+                            value={prod.gstRate}
+                            onChange={async (e) => {
+                              const nextGst = Number(e.target.value) as GstRate;
+                              if (nextGst === prod.gstRate) return;
+                              await updateProduct(prod.id, { gstRate: nextGst });
+                              onToast('success', 'GST Updated', `${prod.name} → ${nextGst}%`);
+                            }}
+                            className="px-1.5 py-0.5 bg-[#ECFEFF] text-[#0E7490] border border-[#A5F3FC] rounded-md text-[11px] font-bold focus:outline-none focus:border-[#2563EB] cursor-pointer"
+                          >
+                            {[0, 5, 12, 18, 28].map((rate) => (
+                              <option key={rate} value={rate}>{rate}%</option>
+                            ))}
+                          </select>
+                        </td>
+                        <td className="p-2 text-right font-mono">
+                          <input
+                            type="number"
+                            step="0.01"
+                            min="0"
+                            aria-label={`MRP for ${prod.name}`}
+                            defaultValue={prod.mrp}
+                            key={`mrp_${prod.id}_${prod.mrp}`}
+                            onBlur={async (e) => {
+                              const val = Math.max(0, Number(e.target.value) || 0);
+                              if (val !== prod.mrp) {
+                                await updateProduct(prod.id, { mrp: val });
+                                onToast('success', 'MRP Updated', `${prod.name} → ₹${val}`);
+                              }
+                            }}
+                            onKeyDown={(e) => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); }}
+                            className="w-20 px-1.5 py-1 text-right bg-transparent hover:bg-white focus:bg-white border border-transparent hover:border-[#CBD5E1] focus:border-[#2563EB] rounded font-mono text-xs text-[#64748B] focus:outline-none"
+                          />
+                        </td>
+                        <td className="p-2 text-right font-mono">
+                          <input
+                            type="number"
+                            step="0.01"
+                            min="0"
+                            aria-label={`Purchase Rate for ${prod.name}`}
+                            defaultValue={prod.purchaseRate}
+                            key={`pr_${prod.id}_${prod.purchaseRate}`}
+                            onBlur={async (e) => {
+                              const val = Math.max(0, Number(e.target.value) || 0);
+                              if (val !== prod.purchaseRate) {
+                                await updateProduct(prod.id, { purchaseRate: val });
+                                onToast('success', 'Purchase Rate Updated', `${prod.name} → ₹${val}`);
+                              }
+                            }}
+                            onKeyDown={(e) => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); }}
+                            className="w-20 px-1.5 py-1 text-right bg-transparent hover:bg-white focus:bg-white border border-transparent hover:border-[#CBD5E1] focus:border-[#2563EB] rounded font-mono text-xs text-[#64748B] focus:outline-none"
+                          />
+                        </td>
+                        <td className="p-2 text-right font-mono">
+                          <input
+                            type="number"
+                            step="0.01"
+                            min="0"
+                            aria-label={`Selling Rate for ${prod.name}`}
+                            defaultValue={prod.saleRate}
+                            key={`sr_${prod.id}_${prod.saleRate}`}
+                            onBlur={async (e) => {
+                              const val = Math.max(0, Number(e.target.value) || 0);
+                              if (val !== prod.saleRate) {
+                                await updateProduct(prod.id, { saleRate: val });
+                                onToast('success', 'Selling Rate Updated', `${prod.name} → ₹${val}`);
+                              }
+                            }}
+                            onKeyDown={(e) => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); }}
+                            className="w-20 px-1.5 py-1 text-right bg-transparent hover:bg-white focus:bg-white border border-transparent hover:border-[#CBD5E1] focus:border-[#2563EB] rounded font-mono text-xs font-extrabold text-[#15803D] focus:outline-none"
+                          />
+                        </td>
+                        <td className="p-2 text-right font-mono">
+                          <div className="inline-flex items-center gap-1">
+                            <input
+                              type="number"
+                              step="1"
+                              min="0"
+                              aria-label={`Stock for ${prod.name}`}
+                              defaultValue={prod.stockQty}
+                              key={`stk_${prod.id}_${prod.stockQty}`}
+                              onBlur={async (e) => {
+                                const nextQty = Math.max(0, Number(e.target.value) || 0);
+                                const delta = Number((nextQty - prod.stockQty).toFixed(2));
+                                if (delta !== 0) {
+                                  await adjustStock(prod.id, delta, 'Inline Catalog Edit');
+                                  onToast('success', 'Stock Updated', `${prod.name} → ${nextQty} ${prod.unit}`);
+                                }
+                              }}
+                              onKeyDown={(e) => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); }}
+                              className={`w-16 px-1.5 py-1 text-right rounded font-mono text-xs font-bold border focus:outline-none ${
+                                isLowStock
+                                  ? 'bg-[#FEF3C7] text-[#B45309] border-[#FDE68A]'
+                                  : 'bg-[#F5F9FF] text-[#172B4D] border-[#D8E1EC] focus:border-[#2563EB]'
+                              }`}
+                            />
+                            <span className="text-[10px] text-[#64748B]">{prod.unit}</span>
+                          </div>
+                        </td>
+                        <td className="p-2 text-center font-mono">
+                          <button
+                            type="button"
+                            onClick={() => void toggleProductActiveStatus(prod.id)}
+                            className="cursor-pointer"
+                            title="Click to toggle Active / Inactive"
+                          >
+                            <Badge variant={prod.isActive ? 'emerald' : 'rose'}>
+                              {prod.isActive ? 'ACTIVE' : 'INACTIVE'}
+                            </Badge>
+                          </button>
                         </td>
                         <td className="p-3 text-center">
                           <div className="flex items-center justify-center gap-1">
@@ -989,14 +1095,14 @@ export const ProductsSection: React.FC<ProductsSectionProps> = ({
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4">
             <div>
               <label className="block text-xs font-bold text-[#172B4D] mb-1">
-                Internal Code <span className="text-[#64748B] text-[11px] font-normal">(Auto if blank)</span>
+                Internal Code <span className="text-[#64748B] text-[11px] font-normal">(Same as Barcode if blank)</span>
               </label>
               <input
                 type="text"
                 value={formData.sku}
                 onChange={(e) => setFormData({ ...formData, sku: e.target.value })}
                 className="w-full px-3 py-2 bg-white border border-[#D8E1EC] rounded-lg text-xs font-mono text-[#2563EB] font-bold focus:outline-none focus:border-[#2563EB]"
-                placeholder="Auto-generated"
+                placeholder="Mirrors Item Barcode"
               />
               {formErrors.sku && <p className="text-[11px] text-[#B91C1C] font-mono mt-0.5">{formErrors.sku}</p>}
             </div>
@@ -1015,7 +1121,14 @@ export const ProductsSection: React.FC<ProductsSectionProps> = ({
                   ref={barcodeInputRef}
                   type="text"
                   value={formData.barcode}
-                  onChange={(e) => setFormData({ ...formData, barcode: e.target.value })}
+                  onChange={(e) => {
+                    const nextVal = e.target.value;
+                    setFormData((prev) => ({
+                      ...prev,
+                      barcode: nextVal,
+                      sku: !prev.sku || prev.sku === prev.barcode ? nextVal : prev.sku,
+                    }));
+                  }}
                   onKeyDown={handleBarcodeInputKeyDown}
                   className="w-full pl-3 pr-20 py-2 bg-white border border-[#D8E1EC] rounded-lg text-xs font-mono text-[#172B4D] focus:outline-none focus:border-[#2563EB] transition-colors"
                   placeholder="e.g. 8901030678901"
