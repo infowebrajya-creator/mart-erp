@@ -985,7 +985,7 @@ export const MobileBillingView: React.FC<MobileBillingViewProps> = ({
       )}
 
       {/* 5. FIXED BOTTOM CHECKOUT BAR (MOBILE ONLY) */}
-      <div className="fixed bottom-[60px] left-0 right-0 z-30 bg-white/95 backdrop-blur-md border-t border-[#E2E8F0] px-3 py-2 shadow-[0_-4px_16px_rgba(16,33,63,0.06)] flex items-center justify-between gap-2">
+      <div className="ios-cartbar fixed bottom-[60px] left-0 right-0 z-30 bg-white/95 backdrop-blur-md border-t border-[#E2E8F0] px-3 py-2 shadow-[0_-4px_16px_rgba(16,33,63,0.06)] flex items-center justify-between gap-2">
         {/* Left: Total & Breakdown trigger */}
         <div 
           onClick={() => setIsBreakdownOpen(!isBreakdownOpen)}

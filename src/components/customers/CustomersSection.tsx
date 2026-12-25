@@ -3,8 +3,18 @@ import {
   Users, AlertCircle, IndianRupee, Search, 
   Plus, Share2, Download, Phone, 
   ArrowDownRight, X,
-  ChevronLeft, ChevronRight, Receipt, Wallet, BookOpen, UserCheck, TrendingUp, Edit2, Trash2
+  ChevronLeft, ChevronRight, Receipt, Wallet, BookOpen, UserCheck, TrendingUp, Edit2, Trash2, MoreHorizontal
 } from 'lucide-react';
+import {
+  IosLargeTitleBar,
+  IosInsetGroup,
+  IosListRow,
+  IosSegmentedControl,
+  IosSearchField,
+  IosBottomSheet,
+  IosActionMenu,
+  IosEmptyState,
+} from '../ios';
 import { useCustomerStore } from '../../store/useCustomerStore';
 import { useSalesStore } from '../../store/useSalesStore';
 import { usePurchaseStore } from '../../store/usePurchaseStore';
@@ -29,6 +39,8 @@ export const CustomersSection: React.FC<CustomersSectionProps> = ({ onToast }) =
   const [searchQuery, setSearchQuery] = useState('');
   const [filterMode, setFilterMode] = useState<'all' | 'due'>('all');
   const [selectedCustomerId, setSelectedCustomerId] = useState<string | null>(null);
+  const [mobileMoreMenuOpen, setMobileMoreMenuOpen] = useState(false);
+  const [mobileSheetCustomerId, setMobileSheetCustomerId] = useState<string | null>(null);
   const [detailTab, setDetailTab] = useState<'summary' | 'bills' | 'wallet' | 'ledger' | 'details'>('summary');
   
   // Payment Collection Modal State
@@ -340,9 +352,373 @@ export const CustomersSection: React.FC<CustomersSectionProps> = ({ onToast }) =
   };
 
   return (
-    <div className="flex flex-col min-h-[calc(100vh-4rem)] gap-3 font-sans text-[#172B4D] pb-16 md:pb-2">
+    <div className="flex flex-col min-h-[calc(100vh-4rem)] gap-3 font-sans text-[#172B4D] pb-24 md:pb-2">
+      {/* ===================================================================== */}
+      {/* MOBILE iOS 27 VIEW (< 768px)                                          */}
+      {/* ===================================================================== */}
+      <div className="md:hidden space-y-4">
+        <IosLargeTitleBar
+          title="Khata"
+          leadingAction={
+            <button
+              type="button"
+              onClick={() => setMobileMoreMenuOpen(true)}
+              aria-label="Khata options"
+              className="w-11 h-11 rounded-full bg-[rgba(118,118,128,0.12)] text-[#0066CC] flex items-center justify-center cursor-pointer"
+            >
+              <MoreHorizontal className="w-5 h-5" />
+            </button>
+          }
+          trailingActions={
+            <button
+              type="button"
+              onClick={() => setIsNewCustModalOpen(true)}
+              aria-label="Add customer"
+              className="w-11 h-11 rounded-full bg-[#0066CC] text-white flex items-center justify-center cursor-pointer"
+            >
+              <Plus className="w-5 h-5" />
+            </button>
+          }
+        >
+          <IosSegmentedControl
+            value={ledgerTab}
+            onChange={(val) => {
+              setLedgerTab(val);
+              if (val === 'suppliers') void loadSuppliers();
+            }}
+            options={[
+              { id: 'customers', label: 'Customers' },
+              { id: 'suppliers', label: `Suppliers (${suppliers.filter((s) => (s.balancePayable || 0) > 0).length})` },
+            ]}
+          />
+
+          {ledgerTab === 'customers' ? (
+            <>
+              <IosSearchField
+                value={searchQuery}
+                onChange={setSearchQuery}
+                placeholder="Search"
+              />
+              <IosSegmentedControl
+                value={filterMode}
+                onChange={setFilterMode}
+                options={[
+                  { id: 'all', label: `All (${realCustomers.length})` },
+                  { id: 'due', label: `Udhar due (${customersWithDue.length})` },
+                ]}
+              />
+            </>
+          ) : (
+            <IosSearchField
+              value={supplierSearch}
+              onChange={setSupplierSearch}
+              placeholder="Search suppliers"
+            />
+          )}
+        </IosLargeTitleBar>
+
+        {ledgerTab === 'customers' ? (
+          <>
+            <IosInsetGroup>
+              <IosListRow
+                title="Total udhar"
+                subtitle={`${customersWithDue.length} account(s) due`}
+                trailing={
+                  <span className="text-[17px] font-semibold text-[#D70015] tabular-nums">
+                    {formatCurrency(totalOutstanding)}
+                  </span>
+                }
+              />
+              <IosListRow
+                title="Total customers"
+                trailing={
+                  <span className="text-[17px] font-semibold text-black tabular-nums">
+                    {realCustomers.length}
+                  </span>
+                }
+              />
+            </IosInsetGroup>
+
+            {filteredCustomers.length === 0 ? (
+              <IosEmptyState
+                icon={<Users className="w-6 h-6" />}
+                title={realCustomers.length === 0 ? 'No customers yet' : 'No matching customers'}
+                description={
+                  realCustomers.length === 0
+                    ? 'Add customers to track Udhar, advance wallet, and WhatsApp statements.'
+                    : 'Try a different name, mobile number, or filter.'
+                }
+                actionLabel={realCustomers.length === 0 ? 'Add customer' : 'Clear filters'}
+                onAction={() => {
+                  if (realCustomers.length === 0) {
+                    setIsNewCustModalOpen(true);
+                  } else {
+                    setSearchQuery('');
+                    setFilterMode('all');
+                  }
+                }}
+              />
+            ) : (
+              <>
+                <IosInsetGroup header={`${filteredCustomers.length} accounts`}>
+                  {paginatedCustomers.map((cust) => {
+                    const netBal = Number(((cust.walletBalance || 0) - (cust.creditBalance || 0)).toFixed(2));
+                    const isDue = netBal < 0;
+                    const isAdvance = netBal > 0;
+                    return (
+                      <IosListRow
+                        key={cust.id}
+                        title={cust.name}
+                        subtitle={cust.mobile || cust.gstin || 'No phone number'}
+                        trailing={
+                          <div className="text-right tabular-nums">
+                            <div
+                              className={`text-[17px] font-semibold ${
+                                isDue ? 'text-[#D70015]' : isAdvance ? 'text-[#15803D]' : 'text-black'
+                              }`}
+                            >
+                              {formatCurrency(Math.abs(netBal))}
+                            </div>
+                            <div className="text-[12px] text-[rgba(60,60,67,0.68)]">
+                              {isDue ? 'Udhar due' : isAdvance ? 'Advance' : 'Settled'}
+                            </div>
+                          </div>
+                        }
+                        showChevron
+                        onClick={() => setMobileSheetCustomerId(cust.id)}
+                      />
+                    );
+                  })}
+                </IosInsetGroup>
+
+                {totalPages > 1 && (
+                  <div className="flex items-center justify-between gap-2 px-1">
+                    <button
+                      type="button"
+                      disabled={currentPage <= 1}
+                      onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
+                      className="min-h-[44px] px-4 rounded-full bg-white text-[#0066CC] text-[15px] font-semibold disabled:opacity-40 cursor-pointer"
+                    >
+                      Previous
+                    </button>
+                    <span className="text-[15px] text-[rgba(60,60,67,0.68)] tabular-nums">
+                      Page {currentPage} of {totalPages}
+                    </span>
+                    <button
+                      type="button"
+                      disabled={currentPage >= totalPages}
+                      onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
+                      className="min-h-[44px] px-4 rounded-full bg-white text-[#0066CC] text-[15px] font-semibold disabled:opacity-40 cursor-pointer"
+                    >
+                      Next
+                    </button>
+                  </div>
+                )}
+              </>
+            )}
+          </>
+        ) : (
+          <>
+            <IosInsetGroup>
+              <IosListRow
+                title="Total supplier payables"
+                trailing={
+                  <span className="text-[17px] font-semibold text-[#D70015] tabular-nums">
+                    {formatCurrency(suppliers.reduce((s, sup) => s + Number(sup.balancePayable || 0), 0))}
+                  </span>
+                }
+              />
+              <IosListRow
+                title="Total suppliers"
+                trailing={
+                  <span className="text-[17px] font-semibold text-black tabular-nums">
+                    {suppliers.length}
+                  </span>
+                }
+              />
+            </IosInsetGroup>
+
+            {(() => {
+              const filteredSuppliers = suppliers.filter((s) => {
+                const q = supplierSearch.trim().toLowerCase();
+                if (!q) return true;
+                return (
+                  s.name.toLowerCase().includes(q) ||
+                  (s.mobile || '').includes(q) ||
+                  (s.gstin || '').toLowerCase().includes(q)
+                );
+              });
+              if (filteredSuppliers.length === 0) {
+                return (
+                  <IosEmptyState
+                    icon={<BookOpen className="w-6 h-6" />}
+                    title="No suppliers found"
+                    description="Suppliers are added automatically when you scan or save purchase bills."
+                  />
+                );
+              }
+              return (
+                <IosInsetGroup header={`${filteredSuppliers.length} suppliers`}>
+                  {filteredSuppliers.map((sup) => {
+                    const payable = Number(sup.balancePayable || 0);
+                    return (
+                      <IosListRow
+                        key={sup.id}
+                        title={sup.name}
+                        subtitle={sup.mobile || sup.gstin || 'Supplier'}
+                        trailing={
+                          <div className="text-right tabular-nums">
+                            <div className={`text-[17px] font-semibold ${payable > 0 ? 'text-[#D70015]' : 'text-[#15803D]'}`}>
+                              {payable > 0 ? formatCurrency(payable) : 'Settled'}
+                            </div>
+                            {payable > 0 && (
+                              <div className="text-[12px] text-[rgba(60,60,67,0.68)]">Payable</div>
+                            )}
+                          </div>
+                        }
+                      />
+                    );
+                  })}
+                </IosInsetGroup>
+              );
+            })()}
+          </>
+        )}
+      </div>
+
+      {/* Mobile Customer Detail Bottom Sheet */}
+      {(() => {
+        const sheetCustomer = mobileSheetCustomerId
+          ? realCustomers.find((c) => c.id === mobileSheetCustomerId) || null
+          : null;
+        if (!sheetCustomer) return null;
+        const netBal = Number(((sheetCustomer.walletBalance || 0) - (sheetCustomer.creditBalance || 0)).toFixed(2));
+        const isDue = netBal < 0;
+        const isAdvance = netBal > 0;
+        const custInvoices = invoices
+          .filter(
+            (inv) =>
+              (sheetCustomer.mobile && inv.customerMobile === sheetCustomer.mobile) ||
+              (sheetCustomer.name && inv.customerName?.toLowerCase() === sheetCustomer.name.toLowerCase())
+          )
+          .slice(0, 5);
+
+        return (
+          <IosBottomSheet
+            isOpen={Boolean(sheetCustomer)}
+            onClose={() => setMobileSheetCustomerId(null)}
+            title={sheetCustomer.name}
+            subtitle={sheetCustomer.mobile || sheetCustomer.gstin || 'Customer account'}
+            detent="large"
+          >
+            <div className="space-y-4">
+              <IosInsetGroup>
+                <IosListRow
+                  title={isAdvance ? 'Advance wallet' : isDue ? 'Total udhar' : 'Khata balance'}
+                  trailing={
+                    <span className={`text-[20px] font-bold tabular-nums ${isDue ? 'text-[#D70015]' : 'text-[#15803D]'}`}>
+                      {formatCurrency(Math.abs(netBal))}
+                    </span>
+                  }
+                />
+              </IosInsetGroup>
+
+              <IosInsetGroup>
+                {isDue && (
+                  <IosListRow
+                    title="Receive payment"
+                    subtitle="Record cash or UPI collection"
+                    leading={<ArrowDownRight className="w-5 h-5 text-[#0066CC]" />}
+                    showChevron
+                    onClick={() => {
+                      setMobileSheetCustomerId(null);
+                      handleOpenPayment(sheetCustomer);
+                    }}
+                  />
+                )}
+                <IosListRow
+                  title="Send WhatsApp statement"
+                  subtitle="Share Khata balance on WhatsApp"
+                  leading={<Share2 className="w-5 h-5 text-[#0066CC]" />}
+                  showChevron
+                  onClick={() => handleSendWhatsAppStatement(sheetCustomer)}
+                />
+                <IosListRow
+                  title="Edit customer"
+                  subtitle="Update name, phone, GSTIN or opening due"
+                  leading={<Edit2 className="w-5 h-5 text-[#0066CC]" />}
+                  showChevron
+                  onClick={() => {
+                    setMobileSheetCustomerId(null);
+                    handleOpenEditCustomer(sheetCustomer);
+                  }}
+                />
+              </IosInsetGroup>
+
+              {custInvoices.length > 0 && (
+                <IosInsetGroup header="Recent bills">
+                  {custInvoices.map((inv) => (
+                    <IosListRow
+                      key={inv.id}
+                      title={inv.invoiceNumber}
+                      subtitle={`${formatDate(inv.date)} · ${inv.items.length} items`}
+                      trailing={
+                        <span className="text-[15px] font-semibold text-black tabular-nums">
+                          {formatCurrency(inv.netPayable)}
+                        </span>
+                      }
+                    />
+                  ))}
+                </IosInsetGroup>
+              )}
+
+              <IosInsetGroup>
+                <IosListRow
+                  title="Delete customer"
+                  destructive
+                  onClick={() => {
+                    setMobileSheetCustomerId(null);
+                    void handleDeleteCustomer(sheetCustomer);
+                  }}
+                />
+              </IosInsetGroup>
+            </div>
+          </IosBottomSheet>
+        );
+      })()}
+
+      {/* Mobile Khata More Menu */}
+      <IosActionMenu
+        isOpen={mobileMoreMenuOpen}
+        onClose={() => setMobileMoreMenuOpen(false)}
+        title="Khata options"
+        items={[
+          {
+            id: 'export-csv',
+            label: 'Export CSV',
+            subtitle: 'Download customer Khata balances',
+            icon: <Download className="w-5 h-5" />,
+            onSelect: handleExportCSV,
+          },
+          {
+            id: 'switch-ledger',
+            label: ledgerTab === 'customers' ? 'View supplier payables' : 'View customer Khata',
+            subtitle: ledgerTab === 'customers' ? 'Check balances owed to suppliers' : 'Return to customer receivables',
+            icon: <BookOpen className="w-5 h-5" />,
+            onSelect: () => {
+              const next = ledgerTab === 'customers' ? 'suppliers' : 'customers';
+              setLedgerTab(next);
+              if (next === 'suppliers') void loadSuppliers();
+            },
+          },
+        ]}
+      />
+
+      {/* ===================================================================== */}
+      {/* DESKTOP & TABLET VIEW (>= 768px — UNTOUCHED)                          */}
+      {/* ===================================================================== */}
       {/* Ledger Switcher: Customer Khata | Supplier Payables */}
-      <div className="flex items-center justify-between flex-wrap gap-2">
+      <div className="hidden md:flex items-center justify-between flex-wrap gap-2">
         <div className="inline-flex bg-white border border-[#D8E1EC] rounded-xl p-1 gap-1 shadow-2xs">
           <button
             type="button"
@@ -368,6 +744,7 @@ export const CustomersSection: React.FC<CustomersSectionProps> = ({ onToast }) =
         </div>
       </div>
 
+      <div className="hidden md:flex md:flex-col md:gap-3">
       {ledgerTab === 'suppliers' ? (
         <div className="space-y-3">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -1143,6 +1520,9 @@ export const CustomersSection: React.FC<CustomersSectionProps> = ({ onToast }) =
           </div>
         </div>
       )}
+      </>
+      )}
+      </div>
 
       {/* 3C. EDIT CUSTOMER & TOTAL DUE MODAL */}
       {editingCustomer && (
@@ -1439,8 +1819,6 @@ export const CustomersSection: React.FC<CustomersSectionProps> = ({ onToast }) =
             </form>
           </div>
         </div>
-      )}
-      </>
       )}
     </div>
   );

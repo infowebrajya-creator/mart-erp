@@ -2,8 +2,18 @@ import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { 
   Boxes, AlertTriangle, TrendingUp, IndianRupee, 
   RefreshCw, PackageCheck, Camera, FileText, SlidersHorizontal, Trash2, ShieldCheck, Barcode,
-  Zap, Search, Plus, Minus, ChevronDown, History, Layers
+  Zap, Search, Plus, Minus, ChevronDown, History, Layers, MoreHorizontal
 } from 'lucide-react';
+import {
+  IosLargeTitleBar,
+  IosInsetGroup,
+  IosListRow,
+  IosSegmentedControl,
+  IosSearchField,
+  IosBottomSheet,
+  IosActionMenu,
+  IosEmptyState,
+} from '../ios';
 import { useProductStore } from '../../store/useProductStore';
 import { useBatchStore } from '../../store/useBatchStore';
 import { useSalesStore } from '../../store/useSalesStore';
@@ -70,6 +80,9 @@ export const InventorySection: React.FC<InventorySectionProps> = ({ onToast }) =
   const [currentPage, setCurrentPage] = useState(1);
   const [pageSize, setPageSize] = useState(25);
   const [valPage, setValPage] = useState(1);
+  const [mobileMoreMenuOpen, setMobileMoreMenuOpen] = useState(false);
+  const [mobileAddMenuOpen, setMobileAddMenuOpen] = useState(false);
+  const [selectedMobileProduct, setSelectedMobileProduct] = useState<Product | null>(null);
   const menuContainerRef = useRef<HTMLDivElement>(null);
 
   useBarcodeGun({
@@ -411,8 +424,429 @@ export const InventorySection: React.FC<InventorySectionProps> = ({ onToast }) =
 
   return (
     <div className="flex flex-col min-h-[calc(100vh-4rem)] gap-3 font-sans text-[#172B4D] pb-28 md:pb-4">
+      {/* ===================================================================== */}
+      {/* MOBILE iOS 27 VIEW (< 768px)                                          */}
+      {/* ===================================================================== */}
+      <div className="md:hidden space-y-4">
+        <IosLargeTitleBar
+          title="Stock"
+          leadingAction={
+            <button
+              type="button"
+              onClick={() => setMobileMoreMenuOpen(true)}
+              aria-label="Stock actions"
+              className="w-11 h-11 rounded-full bg-[rgba(118,118,128,0.12)] text-[#0066CC] flex items-center justify-center cursor-pointer"
+            >
+              <MoreHorizontal className="w-5 h-5" />
+            </button>
+          }
+          trailingActions={
+            <button
+              type="button"
+              onClick={() => setMobileAddMenuOpen(true)}
+              aria-label="Add stock"
+              className="w-11 h-11 rounded-full bg-[#0066CC] text-white flex items-center justify-center cursor-pointer"
+            >
+              <Plus className="w-5 h-5" />
+            </button>
+          }
+        >
+          <IosSearchField
+            value={searchQuery}
+            onChange={setSearchQuery}
+            placeholder="Search"
+            trailingAction={
+              <button
+                type="button"
+                onClick={() => setScanStockState({ open: true, barcode: '' })}
+                aria-label="Scan barcode"
+                className="w-10 h-10 rounded-full text-[#0066CC] flex items-center justify-center cursor-pointer"
+              >
+                <Barcode className="w-5 h-5" />
+              </button>
+            }
+          />
+
+          {inventoryTab === 'stock' && (
+            <>
+              <IosSegmentedControl
+                value={stockFilter}
+                onChange={setStockFilter}
+                options={[
+                  { id: 'all', label: `All (${products.length})` },
+                  { id: 'low', label: `Low (${lowStockItems.length})` },
+                  { id: 'out', label: `Out (${outOfStockItems.length})` },
+                  { id: 'dead', label: `30d+ (${deadStockItems.length})` },
+                ]}
+              />
+
+              {categories.length > 0 && (
+                <div className="flex items-center justify-between gap-2">
+                  <select
+                    aria-label="Filter by category"
+                    value={categoryFilter}
+                    onChange={(e) => setCategoryFilter(e.target.value)}
+                    className="w-full min-h-[44px] px-3.5 bg-white text-black rounded-[14px] text-[15px] border-0 focus:outline-none"
+                  >
+                    <option value="ALL">All categories ({categories.length})</option>
+                    {categories.map((cat) => (
+                      <option key={cat} value={cat}>{cat}</option>
+                    ))}
+                  </select>
+                </div>
+              )}
+            </>
+          )}
+        </IosLargeTitleBar>
+
+        {/* Summary Inset Group */}
+        <IosInsetGroup>
+          <IosListRow
+            title="Total items"
+            subtitle={
+              lowStockItems.length + outOfStockItems.length > 0
+                ? `${lowStockItems.length} low, ${outOfStockItems.length} out of stock`
+                : 'All items healthy'
+            }
+            trailing={
+              <span className="text-[17px] font-semibold text-black tabular-nums">
+                {products.length.toLocaleString('en-IN')}
+              </span>
+            }
+          />
+          <IosListRow
+            title={inventoryTab === 'valuation' ? 'Back to stock list' : 'Stock valuation'}
+            subtitle={`Retail MRP ${formatCurrency(totalMrpValuation, false)}`}
+            trailing={
+              <span className="text-[17px] font-semibold text-[#15803D] tabular-nums">
+                {formatCurrency(totalCostValuation, false)}
+              </span>
+            }
+            showChevron
+            onClick={() => setInventoryTab(inventoryTab === 'stock' ? 'valuation' : 'stock')}
+          />
+        </IosInsetGroup>
+
+        {/* Main Content: Stock List or Valuation List */}
+        {inventoryTab === 'stock' ? (
+          filteredProducts.length === 0 ? (
+            <IosEmptyState
+              icon={<Boxes className="w-6 h-6" />}
+              title={products.length === 0 ? 'No stock yet' : 'No matching items'}
+              description={
+                products.length === 0
+                  ? 'Add stock from a purchase bill, quick restock, or Excel sheet.'
+                  : 'Try a different search or filter.'
+              }
+              actionLabel={products.length === 0 ? 'Add stock' : 'Clear filters'}
+              onAction={() => {
+                if (products.length === 0) {
+                  setMobileAddMenuOpen(true);
+                } else {
+                  setSearchQuery('');
+                  setCategoryFilter('ALL');
+                  setStockFilter('all');
+                }
+              }}
+            />
+          ) : (
+            <>
+              <IosInsetGroup
+                header={`${filteredProducts.length.toLocaleString('en-IN')} items`}
+              >
+                {paginatedProducts.map((p) => {
+                  const isOut = p.stockQty <= 0;
+                  const isLow = p.stockQty > 0 && p.stockQty <= p.minStockLevel;
+                  const statusLabel = isOut ? 'Out of stock' : isLow ? 'Low stock' : 'In stock';
+                  const statusColor = isOut
+                    ? 'text-[#D70015]'
+                    : isLow
+                    ? 'text-[#D97706]'
+                    : 'text-[#15803D]';
+                  return (
+                    <IosListRow
+                      key={p.id}
+                      title={p.name}
+                      subtitle={`${p.category} · Min ${p.minStockLevel} ${p.unit}`}
+                      trailing={
+                        <div className="text-right tabular-nums">
+                          <div className="text-[17px] font-semibold text-black">
+                            {p.stockQty} {p.unit}
+                          </div>
+                          <div className={`text-[12px] font-medium ${statusColor}`}>
+                            {statusLabel}
+                          </div>
+                        </div>
+                      }
+                      showChevron
+                      onClick={() => setSelectedMobileProduct(p)}
+                    />
+                  );
+                })}
+              </IosInsetGroup>
+
+              {totalPages > 1 && (
+                <div className="flex items-center justify-between gap-2 px-1">
+                  <button
+                    type="button"
+                    disabled={safePage <= 1}
+                    onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
+                    className="min-h-[44px] px-4 rounded-full bg-white text-[#0066CC] text-[15px] font-semibold disabled:opacity-40 cursor-pointer"
+                  >
+                    Previous
+                  </button>
+                  <span className="text-[15px] text-[rgba(60,60,67,0.68)] tabular-nums">
+                    Page {safePage} of {totalPages}
+                  </span>
+                  <button
+                    type="button"
+                    disabled={safePage >= totalPages}
+                    onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
+                    className="min-h-[44px] px-4 rounded-full bg-white text-[#0066CC] text-[15px] font-semibold disabled:opacity-40 cursor-pointer"
+                  >
+                    Next
+                  </button>
+                </div>
+              )}
+            </>
+          )
+        ) : (
+          <IosInsetGroup header="Valuation report">
+            <IosListRow
+              title="Purchase cost"
+              trailing={
+                <span className="text-[17px] font-semibold text-black tabular-nums">
+                  {formatCurrency(totalCostValuation)}
+                </span>
+              }
+            />
+            <IosListRow
+              title="Retail MRP"
+              trailing={
+                <span className="text-[17px] font-semibold text-black tabular-nums">
+                  {formatCurrency(totalMrpValuation)}
+                </span>
+              }
+            />
+            <IosListRow
+              title="Estimated profit"
+              trailing={
+                <span className="text-[17px] font-semibold text-[#15803D] tabular-nums">
+                  {formatCurrency(Math.max(0, totalMrpValuation - totalCostValuation))}
+                </span>
+              }
+            />
+            {paginatedValuation.slice(0, 20).map((p) => {
+              const cost = p.purchaseRate * p.stockQty;
+              const mrpTotal = p.mrp * p.stockQty;
+              return (
+                <IosListRow
+                  key={p.id}
+                  title={p.name}
+                  subtitle={`${p.stockQty} ${p.unit} · Cost ₹${p.purchaseRate.toFixed(0)}`}
+                  trailing={
+                    <div className="text-right tabular-nums">
+                      <div className="text-[15px] font-semibold text-black">
+                        {formatCurrency(cost)}
+                      </div>
+                      <div className="text-[12px] text-[rgba(60,60,67,0.68)]">
+                        MRP {formatCurrency(mrpTotal)}
+                      </div>
+                    </div>
+                  }
+                />
+              );
+            })}
+          </IosInsetGroup>
+        )}
+      </div>
+
+      {/* Mobile Bottom Sheet for Selected Item */}
+      <IosBottomSheet
+        isOpen={Boolean(selectedMobileProduct)}
+        onClose={() => setSelectedMobileProduct(null)}
+        title={selectedMobileProduct?.name}
+        subtitle={
+          selectedMobileProduct
+            ? `${selectedMobileProduct.category}${selectedMobileProduct.barcode ? ` · ${selectedMobileProduct.barcode}` : ''}`
+            : undefined
+        }
+        detent="auto"
+      >
+        {selectedMobileProduct && (() => {
+          const liveProd = products.find((x) => x.id === selectedMobileProduct.id) || selectedMobileProduct;
+          const bCount = batchCountByProductId.get(liveProd.id) || 0;
+          return (
+            <div className="space-y-4">
+              <IosInsetGroup>
+                <IosListRow
+                  title="Current stock"
+                  subtitle={`Minimum level ${liveProd.minStockLevel} ${liveProd.unit}`}
+                  trailing={
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        disabled={savingRowId === liveProd.id || liveProd.stockQty <= 0}
+                        onClick={() => handleInlineStep(liveProd, -1)}
+                        aria-label="Decrease stock by 1"
+                        className="w-11 h-11 rounded-full bg-[rgba(118,118,128,0.12)] text-black flex items-center justify-center disabled:opacity-40 cursor-pointer"
+                      >
+                        <Minus className="w-5 h-5" />
+                      </button>
+                      <span className="min-w-[56px] text-center text-[17px] font-semibold text-black tabular-nums">
+                        {liveProd.stockQty} {liveProd.unit}
+                      </span>
+                      <button
+                        type="button"
+                        disabled={savingRowId === liveProd.id}
+                        onClick={() => handleInlineStep(liveProd, 1)}
+                        aria-label="Increase stock by 1"
+                        className="w-11 h-11 rounded-full bg-[rgba(118,118,128,0.12)] text-[#0066CC] flex items-center justify-center disabled:opacity-40 cursor-pointer"
+                      >
+                        <Plus className="w-5 h-5" />
+                      </button>
+                    </div>
+                  }
+                />
+              </IosInsetGroup>
+
+              <IosInsetGroup>
+                <IosListRow
+                  title="Adjust stock"
+                  subtitle="Add or remove with reason"
+                  leading={<SlidersHorizontal className="w-5 h-5 text-[#0066CC]" />}
+                  showChevron
+                  onClick={() => {
+                    setSelectedMobileProduct(null);
+                    setAdjustTarget(liveProd);
+                  }}
+                />
+                <IosListRow
+                  title="MRP batches"
+                  subtitle={bCount > 0 ? `${bCount} active batch(es)` : 'Manage batch pricing & expiry'}
+                  leading={<Layers className="w-5 h-5 text-[#0066CC]" />}
+                  showChevron
+                  onClick={() => {
+                    setSelectedMobileProduct(null);
+                    setBatchTarget(liveProd);
+                  }}
+                />
+                <IosListRow
+                  title="Edit barcode"
+                  subtitle={liveProd.barcode || 'Assign or update barcode'}
+                  leading={<Barcode className="w-5 h-5 text-[#0066CC]" />}
+                  showChevron
+                  onClick={() => {
+                    setSelectedMobileProduct(null);
+                    setBarcodeTarget(liveProd);
+                  }}
+                />
+              </IosInsetGroup>
+            </div>
+          );
+        })()}
+      </IosBottomSheet>
+
+      {/* Mobile Action Menus */}
+      <IosActionMenu
+        isOpen={mobileAddMenuOpen}
+        onClose={() => setMobileAddMenuOpen(false)}
+        title="Add stock"
+        items={[
+          {
+            id: 'scan-bill',
+            label: 'Scan purchase bill',
+            subtitle: 'Camera, PDF, or ChatGPT SQL',
+            icon: <Camera className="w-5 h-5" />,
+            onSelect: () => setIsScannerOpen(true),
+          },
+          {
+            id: 'quick-restock',
+            label: 'Quick restock',
+            subtitle: 'Fast barcode batch without bill',
+            icon: <Zap className="w-5 h-5" />,
+            onSelect: () => setIsQuickRestockOpen(true),
+          },
+          {
+            id: 'quick-excel',
+            label: 'Quick stock Excel',
+            subtitle: 'Barcode, MRP, rates, qty, expiry',
+            icon: <FileText className="w-5 h-5" />,
+            onSelect: () => setIsQuickStockExcelOpen(true),
+          },
+          {
+            id: 'inward-bills',
+            label: 'Inward bills',
+            subtitle: 'View saved purchase history',
+            icon: <FileText className="w-5 h-5" />,
+            onSelect: () => setIsInvoicesModalOpen(true),
+          },
+        ]}
+      />
+
+      <IosActionMenu
+        isOpen={mobileMoreMenuOpen}
+        onClose={() => setMobileMoreMenuOpen(false)}
+        title="Stock options"
+        items={[
+          {
+            id: 'purchases',
+            label: 'Purchases',
+            subtitle: 'Supplier bills & purchase memos',
+            icon: <FileText className="w-5 h-5" />,
+            onSelect: () => setIsPurchasesOpen(true),
+          },
+          {
+            id: 'reorder',
+            label: `Reorder PO${lowStockItems.length + outOfStockItems.length > 0 ? ` (${lowStockItems.length + outOfStockItems.length})` : ''}`,
+            subtitle: 'Low-stock reorder assistant',
+            icon: <AlertTriangle className="w-5 h-5" />,
+            onSelect: () => setIsReorderOpen(true),
+          },
+          {
+            id: 'scan-stock',
+            label: 'Scan stock',
+            subtitle: 'Scan barcode to view MRP & adjust',
+            icon: <Barcode className="w-5 h-5" />,
+            onSelect: () => setScanStockState({ open: true, barcode: '' }),
+          },
+          {
+            id: 'stock-take',
+            label: 'Stock take',
+            subtitle: 'Physical shelf count audit',
+            icon: <PackageCheck className="w-5 h-5" />,
+            onSelect: () => setIsStockTakeOpen(true),
+          },
+          {
+            id: 'reconcile',
+            label: isAuditing ? 'Reconciling...' : 'Reconcile stock',
+            subtitle: 'Auto-fix stock balance drift',
+            icon: <ShieldCheck className="w-5 h-5" />,
+            disabled: isAuditing,
+            onSelect: () => { void handleAuditAndReconcile(); },
+          },
+          {
+            id: 'change-log',
+            label: 'Change log report',
+            subtitle: 'Audit edits & CSV export',
+            icon: <History className="w-5 h-5" />,
+            onSelect: () => setIsChangeLogOpen(true),
+          },
+          {
+            id: 'toggle-valuation',
+            label: inventoryTab === 'stock' ? 'Valuation report' : 'Stock balances',
+            subtitle: inventoryTab === 'stock' ? 'View cost & MRP valuation' : 'Return to stock list',
+            icon: <IndianRupee className="w-5 h-5" />,
+            onSelect: () => setInventoryTab(inventoryTab === 'stock' ? 'valuation' : 'stock'),
+          },
+        ]}
+      />
+
+      {/* ===================================================================== */}
+      {/* DESKTOP & TABLET VIEW (>= 768px — UNTOUCHED)                          */}
+      {/* ===================================================================== */}
       {/* Header Actions Bar */}
-      <Card padding="md" className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between shadow-2xs shrink-0 gap-3">
+      <Card padding="md" className="hidden md:flex flex-col sm:flex-row items-stretch sm:items-center justify-between shadow-2xs shrink-0 gap-3">
         <div>
           <h2 className="text-base font-bold text-[#10213F] tracking-tight">
             Retail Inventory & Valuation
@@ -615,7 +1049,7 @@ export const InventorySection: React.FC<InventorySectionProps> = ({ onToast }) =
       </Card>
 
       {/* Metrics Row - Clean Ledger Stats */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 shrink-0">
+      <div className="hidden md:grid grid-cols-2 lg:grid-cols-4 gap-3 shrink-0">
         <Card padding="md" className="flex flex-col justify-between">
           <span className="text-xs font-medium text-[#64748B]">Total items</span>
           <div className="mt-1.5">
@@ -669,7 +1103,7 @@ export const InventorySection: React.FC<InventorySectionProps> = ({ onToast }) =
       </div>
 
       {/* Main Content Split: Stock List & Movement Log */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 flex-1 min-h-0">
+      <div className="hidden md:grid grid-cols-1 lg:grid-cols-12 gap-3 flex-1 min-h-0">
         {/* Stock Status Table & Valuation Tab */}
         <div className="col-span-1 lg:col-span-9 bg-white border border-[#E2E8F0] rounded-xl overflow-hidden flex flex-col self-start">
           <div className="p-3 bg-[#F8FAFC] border-b border-[#E2E8F0] flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2">

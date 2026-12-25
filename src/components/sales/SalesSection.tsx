@@ -1,8 +1,18 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { 
   Receipt, Search, Printer, Eye, XCircle, Download, RefreshCw, Trash2, Share2, FileCheck, RotateCcw,
-  ChevronLeft, ChevronRight
+  ChevronLeft, ChevronRight, MoreHorizontal
 } from 'lucide-react';
+import {
+  IosLargeTitleBar,
+  IosInsetGroup,
+  IosListRow,
+  IosSegmentedControl,
+  IosSearchField,
+  IosBottomSheet,
+  IosActionMenu,
+  IosEmptyState,
+} from '../ios';
 import { useSalesStore } from '../../store/useSalesStore';
 import { useProductStore } from '../../store/useProductStore';
 import { useSettingsStore } from '../../store/useSettingsStore';
@@ -48,6 +58,8 @@ export const SalesSection: React.FC<SalesSectionProps> = ({ onToast, onNavigateT
 
   // Additional Filter State
   const [billTypeFilter, setBillTypeFilter] = useState<InvoiceType | 'all'>('all');
+  const [mobileMoreMenuOpen, setMobileMoreMenuOpen] = useState(false);
+  const [mobileSheetInvoice, setMobileSheetInvoice] = useState<Invoice | null>(null);
   const [statusFilter, setStatusFilter] = useState<InvoiceStatus | 'all'>('all');
   const [isSyncing, setIsSyncing] = useState(false);
 
@@ -405,8 +417,288 @@ export const SalesSection: React.FC<SalesSectionProps> = ({ onToast, onNavigateT
 
   return (
     <div className="flex flex-col h-auto md:h-[calc(100vh-4.5rem)] gap-3 font-sans text-[#172B4D] pb-24 md:pb-0">
+      {/* ===================================================================== */}
+      {/* MOBILE iOS 27 VIEW (< 768px)                                          */}
+      {/* ===================================================================== */}
+      <div className="md:hidden space-y-4">
+        <IosLargeTitleBar
+          title="Sales"
+          leadingAction={
+            <button
+              type="button"
+              onClick={() => setMobileMoreMenuOpen(true)}
+              aria-label="Sales options"
+              className="w-11 h-11 rounded-full bg-[rgba(118,118,128,0.12)] text-[#0066CC] flex items-center justify-center cursor-pointer"
+            >
+              <MoreHorizontal className="w-5 h-5" />
+            </button>
+          }
+          trailingActions={
+            <button
+              type="button"
+              onClick={() => setIsShareReportsModalOpen(true)}
+              aria-label="Share with CA"
+              className="w-11 h-11 rounded-full bg-[#0066CC] text-white flex items-center justify-center cursor-pointer"
+            >
+              <Share2 className="w-5 h-5" />
+            </button>
+          }
+        >
+          <IosSearchField
+            value={searchQuery}
+            onChange={setSearchQuery}
+            placeholder="Search"
+          />
+
+          <IosSegmentedControl
+            value={dateRange}
+            onChange={setDateRange}
+            options={[
+              { id: 'today', label: 'Today' },
+              { id: 'yesterday', label: 'Yest.' },
+              { id: 'week', label: '7d' },
+              { id: 'month', label: 'Month' },
+              { id: 'all', label: 'All' },
+            ]}
+          />
+
+          <IosSegmentedControl
+            value={paymentFilter}
+            onChange={setPaymentFilter}
+            options={[
+              { id: 'all', label: 'All pay' },
+              { id: 'cash', label: 'Cash' },
+              { id: 'upi', label: 'UPI' },
+              { id: 'credit', label: 'Credit' },
+            ]}
+          />
+        </IosLargeTitleBar>
+
+        {/* Summary Inset Group */}
+        <IosInsetGroup>
+          <IosListRow
+            title={dateRange === 'today' ? "Today's sales" : dateRange === 'all' ? 'Total sales' : 'Period sales'}
+            subtitle={`${todayCompletedCount} bills · Cash ${formatCurrency(todayCashAmt, false)} · UPI ${formatCurrency(todayUpiAmt, false)}`}
+            trailing={
+              <span className="text-[17px] font-semibold text-[#15803D] tabular-nums">
+                {formatCurrency(todayCompletedSalesAmt, false)}
+              </span>
+            }
+          />
+          {canViewProfit && (
+            <IosListRow
+              title="Gross profit"
+              subtitle={`Margin ${grossMarginPct.toFixed(1)}%`}
+              trailing={
+                <span className={`text-[17px] font-semibold tabular-nums ${grossProfit >= 0 ? 'text-[#15803D]' : 'text-[#D70015]'}`}>
+                  {formatCurrency(grossProfit, false)}
+                </span>
+              }
+            />
+          )}
+          {todayCancelledCount > 0 && (
+            <IosListRow
+              title="Cancelled"
+              subtitle={`${todayCancelledCount} bill(s)`}
+              trailing={
+                <span className="text-[17px] font-semibold text-[#D70015] tabular-nums">
+                  {formatCurrency(todayCancelledAmt, false)}
+                </span>
+              }
+            />
+          )}
+        </IosInsetGroup>
+
+        {/* Invoices List */}
+        {filteredInvoices.length === 0 ? (
+          <IosEmptyState
+            icon={<Receipt className="w-6 h-6" />}
+            title="No bills found"
+            description="Try a different date range, payment mode, or search query."
+            actionLabel="Reset filters"
+            onAction={() => {
+              setSearchQuery('');
+              setDateRange('all');
+              setPaymentFilter('all');
+              setBillTypeFilter('all');
+            }}
+          />
+        ) : (
+          <>
+            <IosInsetGroup header={`${filteredInvoices.length} bills`}>
+              {paginatedInvoices.map((inv) => {
+                const isCancelled = inv.status !== 'completed';
+                const payLabel = inv.paymentMode === 'upi' ? 'UPI' : inv.paymentMode.charAt(0).toUpperCase() + inv.paymentMode.slice(1);
+                return (
+                  <IosListRow
+                    key={inv.id}
+                    title={inv.customerName || 'Cash customer'}
+                    subtitle={`${inv.invoiceNumber} · ${formatDate(inv.date)} ${inv.time || ''} · ${payLabel}`}
+                    trailing={
+                      <div className="text-right tabular-nums">
+                        <div className={`text-[17px] font-semibold ${isCancelled ? 'text-[#D70015] line-through' : 'text-black'}`}>
+                          {formatCurrency(inv.netPayable)}
+                        </div>
+                        <div className={`text-[12px] ${isCancelled ? 'text-[#D70015]' : 'text-[rgba(60,60,67,0.68)]'}`}>
+                          {isCancelled ? 'Cancelled' : `${inv.items.length} item${inv.items.length === 1 ? '' : 's'}`}
+                        </div>
+                      </div>
+                    }
+                    showChevron
+                    onClick={() => setMobileSheetInvoice(inv)}
+                  />
+                );
+              })}
+            </IosInsetGroup>
+
+            {totalPages > 1 && (
+              <div className="flex items-center justify-between gap-2 px-1">
+                <button
+                  type="button"
+                  disabled={currentPage === 1}
+                  onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
+                  className="min-h-[44px] px-4 rounded-full bg-white text-[#0066CC] text-[15px] font-semibold disabled:opacity-40 cursor-pointer"
+                >
+                  Previous
+                </button>
+                <span className="text-[15px] text-[rgba(60,60,67,0.68)] tabular-nums">
+                  Page {currentPage} of {totalPages}
+                </span>
+                <button
+                  type="button"
+                  disabled={currentPage >= totalPages}
+                  onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
+                  className="min-h-[44px] px-4 rounded-full bg-white text-[#0066CC] text-[15px] font-semibold disabled:opacity-40 cursor-pointer"
+                >
+                  Next
+                </button>
+              </div>
+            )}
+          </>
+        )}
+      </div>
+
+      {/* Mobile Bill Detail Bottom Sheet */}
+      {mobileSheetInvoice && (
+        <IosBottomSheet
+          isOpen={Boolean(mobileSheetInvoice)}
+          onClose={() => setMobileSheetInvoice(null)}
+          title={mobileSheetInvoice.invoiceNumber}
+          subtitle={`${mobileSheetInvoice.customerName || 'Cash customer'} · ${formatDate(mobileSheetInvoice.date)}`}
+          detent="auto"
+        >
+          <div className="space-y-4">
+            <IosInsetGroup>
+              <IosListRow
+                title="Net amount"
+                subtitle={`${mobileSheetInvoice.items.length} item(s) · ${mobileSheetInvoice.paymentMode === 'upi' ? 'UPI' : mobileSheetInvoice.paymentMode}`}
+                trailing={
+                  <span className="text-[20px] font-bold text-black tabular-nums">
+                    {formatCurrency(mobileSheetInvoice.netPayable)}
+                  </span>
+                }
+              />
+            </IosInsetGroup>
+
+            <IosInsetGroup>
+              <IosListRow
+                title="View bill details"
+                leading={<Eye className="w-5 h-5 text-[#0066CC]" />}
+                showChevron
+                onClick={() => {
+                  const inv = mobileSheetInvoice;
+                  setMobileSheetInvoice(null);
+                  setSelectedInvoice(inv);
+                  setIsDetailModalOpen(true);
+                }}
+              />
+              <IosListRow
+                title="Print A5 bill"
+                leading={<Printer className="w-5 h-5 text-[#0066CC]" />}
+                showChevron
+                onClick={() => {
+                  const inv = mobileSheetInvoice;
+                  setMobileSheetInvoice(null);
+                  handleReprintA5(inv);
+                }}
+              />
+              <IosListRow
+                title="Share on WhatsApp"
+                leading={<Share2 className="w-5 h-5 text-[#0066CC]" />}
+                showChevron
+                onClick={() => {
+                  const inv = mobileSheetInvoice;
+                  setMobileSheetInvoice(null);
+                  handleShareWhatsApp(inv);
+                }}
+              />
+              {mobileSheetInvoice.invoiceType === 'quotation' && (
+                <IosListRow
+                  title="Convert quotation to bill"
+                  leading={<FileCheck className="w-5 h-5 text-[#0066CC]" />}
+                  showChevron
+                  onClick={() => {
+                    const inv = mobileSheetInvoice;
+                    setMobileSheetInvoice(null);
+                    handleConvertToBill(inv);
+                  }}
+                />
+              )}
+            </IosInsetGroup>
+
+            {mobileSheetInvoice.status === 'completed' && (
+              <IosInsetGroup>
+                <IosListRow
+                  title="Cancel or reverse bill"
+                  destructive
+                  onClick={() => {
+                    const inv = mobileSheetInvoice;
+                    setMobileSheetInvoice(null);
+                    handleOpenReversal(inv);
+                  }}
+                />
+              </IosInsetGroup>
+            )}
+          </div>
+        </IosBottomSheet>
+      )}
+
+      {/* Mobile Sales Options Menu */}
+      <IosActionMenu
+        isOpen={mobileMoreMenuOpen}
+        onClose={() => setMobileMoreMenuOpen(false)}
+        title="Sales options"
+        items={[
+          {
+            id: 'sync-cloud',
+            label: isSyncing || isLoading ? 'Syncing...' : 'Sync cloud bills',
+            subtitle: 'Fetch latest invoices from Supabase',
+            icon: <RefreshCw className="w-5 h-5" />,
+            disabled: isSyncing || isLoading,
+            onSelect: () => { void handleSyncSupabase(); },
+          },
+          {
+            id: 'export-csv',
+            label: 'Export CSV',
+            subtitle: 'Download filtered bills',
+            icon: <Download className="w-5 h-5" />,
+            onSelect: () => setIsExportModalOpen(true),
+          },
+          {
+            id: 'share-ca',
+            label: 'Share with CA',
+            subtitle: 'Prepare Excel & PDF tax reports',
+            icon: <Share2 className="w-5 h-5" />,
+            onSelect: () => setIsShareReportsModalOpen(true),
+          },
+        ]}
+      />
+
+      {/* ===================================================================== */}
+      {/* DESKTOP & TABLET VIEW (>= 768px — UNTOUCHED)                          */}
+      {/* ===================================================================== */}
       {/* Top Reporting Dashboard Stats - Calm Ledger Strip */}
-      <div className={`flex sm:grid sm:grid-cols-3 ${canViewProfit ? 'lg:grid-cols-6' : 'lg:grid-cols-5'} gap-3 shrink-0 font-sans overflow-x-auto touch-scroll pb-1 no-scrollbar`}>
+      <div className={`hidden md:grid sm:grid-cols-3 ${canViewProfit ? 'lg:grid-cols-6' : 'lg:grid-cols-5'} gap-3 shrink-0 font-sans overflow-x-auto touch-scroll pb-1 no-scrollbar`}>
         <div className="min-w-[150px] flex-1 p-3.5 bg-white border border-[#E2E8F0] rounded-xl shrink-0 flex flex-col justify-between">
           <div className="text-xs text-[#64748B] font-medium">
             {dateRange === 'today' ? "Today's sales" : dateRange === 'all' ? 'Total sales' : 'Period sales'}
@@ -468,7 +760,7 @@ export const SalesSection: React.FC<SalesSectionProps> = ({ onToast, onNavigateT
       </div>
 
       {/* Main Container */}
-      <div className="flex-1 bg-white border border-[#D8E1EC] rounded-xl p-3 sm:p-4 flex flex-col min-h-0 shadow-sm space-y-3">
+      <div className="hidden md:flex flex-1 bg-white border border-[#D8E1EC] rounded-xl p-3 sm:p-4 flex-col min-h-0 shadow-sm space-y-3">
         {/* Filters Bar & Quick Date Chips */}
         <div className="space-y-2.5 pb-2 border-b border-[#D8E1EC]">
           <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2">

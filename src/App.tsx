@@ -3,7 +3,8 @@ import {
   ShoppingBag, ShoppingCart, Package, Boxes, Users, Receipt, Settings, Store, 
   Headphones, LogOut, FileSpreadsheet, Download, Smartphone, Monitor,
   ShieldCheck, X, Calculator, LayoutGrid, ChevronDown, Maximize2, Minimize2,
-  Sparkles, Lock, Wrench, Tag, BarChart3, Bell
+  Sparkles, Lock, Wrench, Tag, BarChart3, Bell,
+  ChevronRight
 } from 'lucide-react';
 import { BillingSection } from './components/billing/BillingSection';
 import { useBillingTheme } from './hooks/useBillingTheme';
@@ -517,7 +518,9 @@ export function App() {
   return (
     <div className="min-h-screen bg-[#F3F6FC] text-[#15294D] flex flex-col antialiased">
       {/* Unified Single-Row Application Header (#10213F with Gold Bottom Border) */}
-      <header className={`no-print bg-[#10213F] text-white shrink-0 border-b-2 border-[#E5AD45] shadow-sm sticky top-0 z-40 px-3 lg:px-5 flex items-center justify-between gap-2 safe-area-pt ${
+      <header className={`ios-nav no-print bg-[#10213F] text-white shrink-0 border-b-2 border-[#E5AD45] shadow-sm sticky top-0 z-40 px-3 lg:px-5 items-center justify-between gap-2 safe-area-pt ${
+        activeSection === 'inventory' || activeSection === 'customers' || activeSection === 'sales' ? 'hidden md:flex' : 'flex'
+      } ${
         billingTheme === 'compact' ? 'min-h-[52px] md:h-[52px]' : 'min-h-[64px] md:h-[74px]'
       }`}>
         {/* LEFT: Brand Identity + Vertical Separator */}
@@ -594,8 +597,8 @@ export function App() {
             <span className="truncate">{user?.name || user?.email || 'Admin'}</span>
           </div>
 
-          {/* Single Unified Menu for App Download, CA Reports, Register & Support */}
-          <div className="relative" ref={toolsMenuRef}>
+          {/* Single Unified Menu for App Download, CA Reports, Register & Support (Desktop; on mobile moved to More sheet) */}
+          <div className="relative hidden md:block" ref={toolsMenuRef}>
             <button
               type="button"
               onClick={() => setIsToolsMenuOpen((prev) => !prev)}
@@ -877,7 +880,7 @@ export function App() {
 
           <button
             onClick={() => openClosingModal()}
-            className="bg-[#192F56] hover:bg-[#223C6A] text-white/95 hover:text-white font-medium text-[13px] px-2.5 lg:px-3 py-1.5 rounded-[8px] border border-white/15 flex items-center gap-1.5 transition-colors cursor-pointer"
+            className="hidden md:flex bg-[#192F56] hover:bg-[#223C6A] text-white/95 hover:text-white font-medium text-[13px] px-2.5 lg:px-3 py-1.5 rounded-[8px] border border-white/15 items-center gap-1.5 transition-colors cursor-pointer"
             title="Close Cash Session & Logout"
           >
             <LogOut className="w-3.5 h-3.5 text-white/85 shrink-0" />
@@ -995,134 +998,96 @@ export function App() {
         </main>
       </div>
 
-      {/* Mobile Fixed 5-Tab Bottom Navigation Bar */}
-      <nav className="md:hidden fixed bottom-0 left-0 right-0 z-40 bg-[#10213F] text-white border-t border-[#E5AD45] flex items-center justify-around py-1.5 px-2 shadow-2xl safe-area-pb">
+      {/* Phone tab bar */}
+      <nav className="ios-tabbar md:hidden no-print" aria-label="Main">
         {navItems
           .filter((item) => ['billing', 'inventory', 'customers', 'sales'].includes(item.id))
           .map((item) => {
-            const isActive = activeSection === item.id;
-            const shortLabel = item.id === 'billing' ? 'Billing' : item.label;
+            const count = item.id === 'billing' ? cartItemsCount : item.id === 'inventory' ? lowStockCount : 0;
             return (
               <button
                 key={item.id}
-                onClick={() => {
-                  setIsMobileMoreOpen(false);
-                  navigateToSection(item.id);
-                }}
-                className={`relative flex flex-col items-center justify-center py-1.5 px-1 rounded-xl text-[10px] font-bold transition-all cursor-pointer flex-1 active:scale-95 ${
-                  isActive
-                    ? 'bg-[#2161E8] text-white shadow-xs font-black'
-                    : 'text-blue-200/80 hover:text-white'
-                }`}
+                type="button"
+                className="ios-tab"
+                aria-current={!isMobileMoreOpen && activeSection === item.id ? 'page' : undefined}
+                onClick={() => { setIsMobileMoreOpen(false); navigateToSection(item.id); }}
               >
-                <div className="relative w-5 h-5 flex items-center justify-center">
-                  {item.icon}
-                  {item.id === 'billing' && cartItemsCount > 0 && (
-                    <span className="absolute -top-1.5 -right-2.5 min-w-[16px] h-4 px-1 rounded-full bg-[#EF4444] text-white text-[9px] font-mono font-black flex items-center justify-center border border-[#10213F]">
-                      {cartItemsCount}
-                    </span>
-                  )}
-                  {item.id === 'inventory' && lowStockCount > 0 && (
-                    <span className="absolute -top-1.5 -right-3 min-w-[16px] h-4 px-1 rounded-full bg-amber-500 text-white text-[8px] font-mono font-black flex items-center justify-center border border-[#10213F]">
-                      {lowStockCount > 99 ? '99+' : lowStockCount}
-                    </span>
-                  )}
-                </div>
-                <span className="mt-0.5 leading-none truncate max-w-full">{shortLabel}</span>
+                {item.icon}
+                <span>{item.id === 'billing' ? 'Billing' : item.label}</span>
+                {count > 0 && <span className="ios-badge">{count > 99 ? '99+' : count}</span>}
               </button>
             );
           })}
-
         <button
           type="button"
+          className="ios-tab"
+          aria-current={isMobileMoreOpen || ['products', 'promotions', 'settings'].includes(activeSection) ? 'page' : undefined}
           onClick={() => setIsMobileMoreOpen((prev) => !prev)}
-          className={`relative flex flex-col items-center justify-center py-1.5 px-1 rounded-xl text-[10px] font-bold transition-all cursor-pointer flex-1 active:scale-95 ${
-            isMobileMoreOpen || ['products', 'promotions', 'settings'].includes(activeSection)
-              ? 'bg-[#2161E8] text-white shadow-xs font-black'
-              : 'text-blue-200/80 hover:text-white'
-          }`}
         >
-          <LayoutGrid className="w-5 h-5" />
-          <span className="mt-0.5 leading-none">More</span>
+          <LayoutGrid />
+          <span>More</span>
         </button>
       </nav>
 
-      {/* Mobile "More" Menu Bottom Sheet (Products, Offers, Settings, Sync, User) */}
       {isMobileMoreOpen && (
-        <div
-          onClick={() => setIsMobileMoreOpen(false)}
-          className="md:hidden fixed inset-0 z-50 bg-black/50 backdrop-blur-2xs flex items-end animate-in fade-in duration-150"
-        >
-          <div
-            onClick={(e) => e.stopPropagation()}
-            className="w-full bg-white rounded-t-2xl p-4 pb-8 space-y-3 shadow-2xl"
-          >
-            <div className="flex items-center justify-between pb-2 border-b border-slate-100">
-              <div>
-                <h3 className="text-sm font-black text-[#10213F]">All Menu & Tools</h3>
-                <p className="text-[11px] text-slate-500">
-                  Logged in as <strong className="text-[#10213F]">{user?.name || user?.email || 'Admin'}</strong>
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={() => setIsMobileMoreOpen(false)}
-                className="p-1.5 rounded-lg bg-slate-100 text-slate-600"
-              >
-                <X className="w-4 h-4" />
+        <div className="ios-scrim md:hidden no-print" onClick={() => setIsMobileMoreOpen(false)}>
+          <div className="ios-sheet" role="dialog" aria-label="More" onClick={(e) => e.stopPropagation()}>
+            <h3>More</h3>
+            <p>Signed in as {user?.name || user?.email || 'Admin'}</p>
+            <div className="ios-group">
+              <button type="button" className="ios-row" onClick={() => { setIsMobileMoreOpen(false); navigateToSection('products'); }}>
+                <Package /><span>Products<ChevronRight /></span>
+              </button>
+              <button type="button" className="ios-row" onClick={() => { setIsMobileMoreOpen(false); navigateToSection('promotions'); }}>
+                <Tag /><span>Offers<ChevronRight /></span>
               </button>
             </div>
-
-            <div className="grid grid-cols-3 gap-2.5 text-center">
-              <button
-                type="button"
-                onClick={() => { setIsMobileMoreOpen(false); navigateToSection('products'); }}
-                className="p-3 rounded-xl bg-blue-50 border border-blue-100 flex flex-col items-center gap-1.5 text-xs font-bold text-[#10213F]"
-              >
-                <Package className="w-5 h-5 text-[#2161E8]" />
-                <span>Products</span>
+            <div className="ios-group">
+              <button type="button" className="ios-row" onClick={() => { setIsMobileMoreOpen(false); setIsEssentialReportsOpen(true); }}>
+                <BarChart3 /><span>Reports<ChevronRight /></span>
               </button>
-              <button
-                type="button"
-                onClick={() => { setIsMobileMoreOpen(false); navigateToSection('promotions'); }}
-                className="p-3 rounded-xl bg-amber-50 border border-amber-100 flex flex-col items-center gap-1.5 text-xs font-bold text-[#10213F]"
-              >
-                <Tag className="w-5 h-5 text-amber-600" />
-                <span>Offers</span>
+              <button type="button" className="ios-row" onClick={() => { setIsMobileMoreOpen(false); setIsShareReportsOpen(true); }}>
+                <FileSpreadsheet /><span>CA reports<ChevronRight /></span>
               </button>
-              {canAccessSettings && (
+              <button type="button" className="ios-row" onClick={() => { setIsMobileMoreOpen(false); setIsCashRegisterOpen(true); }}>
+                <Calculator /><span>Cash register<ChevronRight /></span>
+              </button>
+              <button type="button" className="ios-row" onClick={() => { setIsMobileMoreOpen(false); setIsSyncModalOpen(true); }}>
+                <Sparkles /><span>Live sync<ChevronRight /></span>
+              </button>
+              <button type="button" className="ios-row" onClick={() => { setIsMobileMoreOpen(false); toggleChatbot(true); }}>
+                <Sparkles /><span>AI assistant<ChevronRight /></span>
+              </button>
+            </div>
+            <div className="ios-group">
+              <button type="button" className="ios-row" onClick={() => { setIsMobileMoreOpen(false); setIsNotificationBoxOpen(true); }}>
+                <Bell /><span>Updates & alerts<ChevronRight /></span>
+              </button>
+              {!isInsideElectron && (
                 <button
                   type="button"
-                  onClick={() => { setIsMobileMoreOpen(false); navigateToSection('settings'); }}
-                  className="p-3 rounded-xl bg-slate-100 border border-slate-200 flex flex-col items-center gap-1.5 text-xs font-bold text-[#10213F]"
+                  className="ios-row"
+                  onClick={() => {
+                    setIsMobileMoreOpen(false);
+                    setInstallModalTab(typeof navigator !== 'undefined' && /win/i.test(navigator.userAgent) ? 'windows' : 'pwa');
+                    setIsInstallModalOpen(true);
+                  }}
                 >
-                  <Settings className="w-5 h-5 text-slate-700" />
-                  <span>Settings</span>
+                  <Download /><span>Install app<ChevronRight /></span>
                 </button>
               )}
-              <button
-                type="button"
-                onClick={() => { setIsMobileMoreOpen(false); setIsSyncModalOpen(true); }}
-                className="p-3 rounded-xl bg-emerald-50 border border-emerald-100 flex flex-col items-center gap-1.5 text-xs font-bold text-[#10213F]"
-              >
-                <Sparkles className="w-5 h-5 text-emerald-600" />
-                <span>Live Sync</span>
+              <button type="button" className="ios-row" onClick={() => { setIsMobileMoreOpen(false); setIsSupportOpen(true); }}>
+                <Headphones /><span>Support<ChevronRight /></span>
               </button>
-              <button
-                type="button"
-                onClick={() => { setIsMobileMoreOpen(false); setIsCashRegisterOpen(true); }}
-                className="p-3 rounded-xl bg-indigo-50 border border-indigo-100 flex flex-col items-center gap-1.5 text-xs font-bold text-[#10213F]"
-              >
-                <Calculator className="w-5 h-5 text-indigo-600" />
-                <span>Register</span>
+              {canAccessSettings && (
+              <button type="button" className="ios-row" onClick={() => { setIsMobileMoreOpen(false); navigateToSection('settings'); }}>
+                <Settings /><span>Settings<ChevronRight /></span>
               </button>
-              <button
-                type="button"
-                onClick={() => { setIsMobileMoreOpen(false); openClosingModal(); }}
-                className="p-3 rounded-xl bg-rose-50 border border-rose-100 flex flex-col items-center gap-1.5 text-xs font-bold text-rose-700"
-              >
-                <LogOut className="w-5 h-5 text-rose-600" />
-                <span>Logout</span>
+              )}
+            </div>
+            <div className="ios-group">
+              <button type="button" className="ios-row ios-destructive" onClick={() => { setIsMobileMoreOpen(false); openClosingModal(); }}>
+                Log out
               </button>
             </div>
           </div>
