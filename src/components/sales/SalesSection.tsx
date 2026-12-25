@@ -405,65 +405,65 @@ export const SalesSection: React.FC<SalesSectionProps> = ({ onToast, onNavigateT
 
   return (
     <div className="flex flex-col h-auto md:h-[calc(100vh-4.5rem)] gap-3 font-sans text-[#172B4D] pb-24 md:pb-0">
-      {/* Top Reporting Dashboard Stats - Horizontal Scrollable on Mobile */}
-      <div className={`flex sm:grid sm:grid-cols-3 ${canViewProfit ? 'lg:grid-cols-6' : 'lg:grid-cols-5'} gap-2 sm:gap-3 shrink-0 font-sans overflow-x-auto touch-scroll pb-1 no-scrollbar`}>
-        <div className="min-w-[150px] flex-1 p-3 bg-white border border-[#D8E1EC] rounded-xl shadow-xs shrink-0 flex flex-col justify-between">
-          <div className="text-[10px] uppercase text-[#64748B] font-bold">
-            {dateRange === 'today' ? "Today's Sales" : dateRange === 'all' ? "Total Sales" : "Period Sales"}
+      {/* Top Reporting Dashboard Stats - Calm Ledger Strip */}
+      <div className={`flex sm:grid sm:grid-cols-3 ${canViewProfit ? 'lg:grid-cols-6' : 'lg:grid-cols-5'} gap-3 shrink-0 font-sans overflow-x-auto touch-scroll pb-1 no-scrollbar`}>
+        <div className="min-w-[150px] flex-1 p-3.5 bg-white border border-[#E2E8F0] rounded-xl shrink-0 flex flex-col justify-between">
+          <div className="text-xs text-[#64748B] font-medium">
+            {dateRange === 'today' ? "Today's sales" : dateRange === 'all' ? 'Total sales' : 'Period sales'}
           </div>
-          <div className="text-lg sm:text-xl font-black text-[#15803D] font-mono mt-0.5 sm:mt-1 truncate" title={formatCurrency(todayCompletedSalesAmt, true)}>
+          <div className="text-lg sm:text-xl font-semibold text-[#15803D] font-mono tabular-nums mt-1 truncate" title={formatCurrency(todayCompletedSalesAmt, true)}>
             {formatCurrency(todayCompletedSalesAmt, false)}
           </div>
-          <div className="text-[10px] text-[#64748B] mt-0.5">{todayCompletedCount} bill(s)</div>
+          <div className="text-[11px] text-[#64748B] mt-0.5 tabular-nums">{todayCompletedCount} bill(s)</div>
         </div>
 
         {canViewProfit && (
-          <div className="min-w-[150px] flex-1 p-3 bg-white border border-[#BBF7D0] bg-[#ECFDF5]/40 rounded-xl shadow-xs shrink-0 flex flex-col justify-between">
-            <div className="text-[10px] uppercase text-[#0F766E] font-bold">Gross Profit</div>
+          <div className="min-w-[150px] flex-1 p-3.5 bg-white border border-[#E2E8F0] rounded-xl shrink-0 flex flex-col justify-between">
+            <div className="text-xs text-[#64748B] font-medium">Gross profit</div>
             <div
-              className={`text-lg sm:text-xl font-black font-mono mt-0.5 sm:mt-1 truncate ${
+              className={`text-lg sm:text-xl font-semibold font-mono tabular-nums mt-1 truncate ${
                 grossProfit >= 0 ? 'text-[#0F766E]' : 'text-[#DC2626]'
               }`}
               title={formatCurrency(grossProfit, true)}
             >
               {formatCurrency(grossProfit, false)}
             </div>
-            <div className="text-[10px] text-[#0F766E] font-bold mt-0.5">
-              Margin: {grossMarginPct.toFixed(1)}%
+            <div className="text-[11px] text-[#64748B] tabular-nums mt-0.5">
+              Margin {grossMarginPct.toFixed(1)}%
             </div>
           </div>
         )}
 
-        <div className="min-w-[140px] flex-1 p-3 bg-white border border-[#D8E1EC] rounded-xl shadow-xs shrink-0 flex flex-col justify-between">
-          <div className="text-[10px] uppercase text-[#64748B] font-bold">Cash In Hand</div>
-          <div className="text-lg sm:text-xl font-black text-[#B45309] font-mono mt-0.5 sm:mt-1 truncate" title={formatCurrency(todayCashAmt, true)}>
+        <div className="min-w-[140px] flex-1 p-3.5 bg-white border border-[#E2E8F0] rounded-xl shrink-0 flex flex-col justify-between">
+          <div className="text-xs text-[#64748B] font-medium">Cash in hand</div>
+          <div className="text-lg sm:text-xl font-semibold text-[#0F172A] font-mono tabular-nums mt-1 truncate" title={formatCurrency(todayCashAmt, true)}>
             {formatCurrency(todayCashAmt, false)}
           </div>
-          <div className="text-[10px] text-[#64748B] mt-0.5">Cash tender</div>
+          <div className="text-[11px] text-[#64748B] mt-0.5">Cash tender</div>
         </div>
 
-        <div className="min-w-[140px] flex-1 p-3 bg-white border border-[#D8E1EC] rounded-xl shadow-xs shrink-0 flex flex-col justify-between">
-          <div className="text-[10px] uppercase text-[#64748B] font-bold">UPI Collected</div>
-          <div className="text-lg sm:text-xl font-black text-[#2563EB] font-mono mt-0.5 sm:mt-1 truncate" title={formatCurrency(todayUpiAmt, true)}>
+        <div className="min-w-[140px] flex-1 p-3.5 bg-white border border-[#E2E8F0] rounded-xl shrink-0 flex flex-col justify-between">
+          <div className="text-xs text-[#64748B] font-medium">UPI collected</div>
+          <div className="text-lg sm:text-xl font-semibold text-[#2563EB] font-mono tabular-nums mt-1 truncate" title={formatCurrency(todayUpiAmt, true)}>
             {formatCurrency(todayUpiAmt, false)}
           </div>
-          <div className="text-[10px] text-[#64748B] mt-0.5">UPI / QR total</div>
+          <div className="text-[11px] text-[#64748B] mt-0.5">UPI / QR total</div>
         </div>
 
-        <div className="min-w-[120px] flex-1 p-3 bg-white border border-[#D8E1EC] rounded-xl shadow-xs shrink-0 flex flex-col justify-between">
-          <div className="text-[10px] uppercase text-[#64748B] font-bold">Completed</div>
-          <div className="text-lg sm:text-xl font-black text-[#172B4D] font-mono mt-0.5 sm:mt-1">
+        <div className="min-w-[120px] flex-1 p-3.5 bg-white border border-[#E2E8F0] rounded-xl shrink-0 flex flex-col justify-between">
+          <div className="text-xs text-[#64748B] font-medium">Completed</div>
+          <div className="text-lg sm:text-xl font-semibold text-[#0F172A] font-mono tabular-nums mt-1">
             {todayCompletedCount}
           </div>
-          <div className="text-[10px] text-[#64748B] mt-0.5">Transactions</div>
+          <div className="text-[11px] text-[#64748B] mt-0.5">Transactions</div>
         </div>
 
-        <div className="min-w-[140px] flex-1 p-3 bg-white border border-[#FCA5A5] bg-[#FEE2E2]/30 rounded-xl shadow-xs shrink-0 flex flex-col justify-between">
-          <div className="text-[10px] uppercase text-[#B91C1C] font-bold">Cancelled</div>
-          <div className="text-lg sm:text-xl font-black text-[#B91C1C] font-mono mt-0.5 sm:mt-1 truncate" title={formatCurrency(todayCancelledAmt, true)}>
+        <div className="min-w-[140px] flex-1 p-3.5 bg-white border border-[#E2E8F0] rounded-xl shrink-0 flex flex-col justify-between">
+          <div className="text-xs text-[#64748B] font-medium">Cancelled</div>
+          <div className="text-lg sm:text-xl font-semibold text-[#B91C1C] font-mono tabular-nums mt-1 truncate" title={formatCurrency(todayCancelledAmt, true)}>
             {formatCurrency(todayCancelledAmt, false)}
           </div>
-          <div className="text-[10px] text-[#B91C1C] mt-0.5">{todayCancelledCount} bill(s)</div>
+          <div className="text-[11px] text-[#64748B] tabular-nums mt-0.5">{todayCancelledCount} bill(s)</div>
         </div>
       </div>
 
@@ -506,10 +506,10 @@ export const SalesSection: React.FC<SalesSectionProps> = ({ onToast, onNavigateT
 
               <button
                 onClick={() => setIsShareReportsModalOpen(true)}
-                className="px-3 py-1.5 bg-gradient-to-r from-[#123B70] to-[#2563EB] hover:from-[#0D2D56] hover:to-[#1D4ED8] text-white rounded-lg text-xs font-black flex items-center gap-1.5 shadow-xs cursor-pointer active:scale-95 border border-blue-400/30"
+                className="px-3 py-1.5 bg-[#2563EB] hover:bg-[#1D4ED8] text-white rounded-lg text-xs font-medium flex items-center gap-1.5 cursor-pointer transition-colors"
                 title="Prepare and share Excel & PDF reports with your Chartered Accountant"
               >
-                <Share2 className="w-3.5 h-3.5 text-blue-200" />
+                <Share2 className="w-3.5 h-3.5" />
                 <span>Share with CA</span>
               </button>
             </div>
@@ -574,14 +574,10 @@ export const SalesSection: React.FC<SalesSectionProps> = ({ onToast, onNavigateT
                   key={bt.id}
                   type="button"
                   onClick={() => setBillTypeFilter(bt.id as any)}
-                  className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold whitespace-nowrap transition-all shrink-0 cursor-pointer ${
+                  className={`px-2.5 py-0.5 rounded-full text-[11px] font-medium whitespace-nowrap transition-all shrink-0 cursor-pointer ${
                     isSelected
-                      ? bt.id === 'quotation'
-                        ? 'bg-amber-600 text-white shadow-xs'
-                        : 'bg-[#2563EB] text-white shadow-xs'
-                      : bt.id === 'quotation'
-                      ? 'bg-amber-50 text-amber-800 border border-amber-300'
-                      : 'bg-white text-[#64748B] border border-[#D8E1EC]'
+                      ? 'bg-[#2563EB] text-white'
+                      : 'bg-white text-[#64748B] border border-[#E2E8F0] hover:text-[#0F172A]'
                   }`}
                 >
                   {bt.label}
@@ -745,17 +741,17 @@ export const SalesSection: React.FC<SalesSectionProps> = ({ onToast, onNavigateT
         {/* 2. DESKTOP DENSE TABLE VIEW (Visible on >= 768px) */}
         <div className="hidden md:block flex-1 overflow-x-auto overflow-y-auto bg-white rounded-lg border border-[#E2E8F0]">
           <table className="w-full text-left border-collapse text-xs">
-            <thead className="bg-[#F8FAFC] text-[#475569] font-bold uppercase sticky top-0 border-b border-[#E2E8F0] text-[11px] z-10">
+            <thead className="bg-[#F8FAFC] text-[#475569] font-medium sticky top-0 border-b border-[#E2E8F0] text-[11px] z-10">
               <tr>
                 <th className="py-2.5 px-3">Invoice #</th>
-                <th className="py-2.5 px-3">Bill Type</th>
-                <th className="py-2.5 px-3">Date & Time</th>
-                <th className="py-2.5 px-3">Customer Details</th>
-                <th className="py-2.5 px-3">Billed By</th>
+                <th className="py-2.5 px-3">Bill type</th>
+                <th className="py-2.5 px-3">Date & time</th>
+                <th className="py-2.5 px-3">Customer</th>
+                <th className="py-2.5 px-3">Billed by</th>
                 <th className="py-2.5 px-3">Remark</th>
-                <th className="py-2.5 px-3 text-center">Payment Mode</th>
+                <th className="py-2.5 px-3 text-center">Payment</th>
                 <th className="py-2.5 px-3 text-right">Items</th>
-                <th className="py-2.5 px-3 text-right">Net Amount</th>
+                <th className="py-2.5 px-3 text-right">Net amount</th>
                 <th className="py-2.5 px-3 text-center">Status</th>
                 <th className="py-2.5 px-3 text-center">Actions</th>
               </tr>

@@ -409,28 +409,27 @@ export const InventorySection: React.FC<InventorySectionProps> = ({ onToast }) =
   return (
     <div className="flex flex-col min-h-[calc(100vh-4rem)] gap-3 font-sans text-[#172B4D] pb-28 md:pb-4">
       {/* Header Actions Bar */}
-      <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between bg-white border border-[#D8E1EC] rounded-xl p-3 sm:p-4 shadow-xs shrink-0 gap-2.5 sm:gap-3">
+      <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between bg-white border border-[#E2E8F0] rounded-xl p-4 shadow-2xs shrink-0 gap-3">
         <div>
-          <h2 className="text-sm sm:text-base font-extrabold text-[#172B4D] flex items-center gap-2">
-            <Boxes className="w-4 h-4 sm:w-5 sm:h-5 text-[#2563EB]" /> Retail Inventory & Valuation
+          <h2 className="text-base font-semibold text-[#0F172A] tracking-tight">
+            Retail Inventory & Valuation
           </h2>
-          <p className="text-[11px] sm:text-xs text-[#64748B] mt-0.5">
-            Monitor real-time stock balances, valuations, and supplier purchase bills
+          <p className="text-xs text-[#64748B] mt-0.5">
+            Monitor stock balances, cost valuation, and supplier purchase bills
           </p>
         </div>
 
         <div ref={menuContainerRef} className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
-          {/* 1. Ordering Alert */}
           <button
             type="button"
             onClick={() => {
               setOpenMenu(null);
               setIsPurchasesOpen(true);
             }}
-            className="flex-1 sm:flex-initial px-3 py-2 sm:py-1.5 bg-[#0F172A] hover:bg-[#1E293B] text-white rounded-lg text-xs font-bold flex items-center justify-center gap-1.5 shadow-2xs cursor-pointer active:scale-95 transition-all"
+            className="flex-1 sm:flex-initial px-3 py-1.5 bg-white hover:bg-[#F8FAFC] text-[#334155] border border-[#E2E8F0] rounded-lg text-xs font-medium flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
             title="Select Supplier, Create Purchase Memo or Upload/Scan Invoice"
           >
-            <FileText className="w-3.5 h-3.5 text-[#E5AD45]" />
+            <FileText className="w-3.5 h-3.5 text-[#64748B]" />
             <span>Purchases</span>
           </button>
 
@@ -440,37 +439,36 @@ export const InventorySection: React.FC<InventorySectionProps> = ({ onToast }) =
               setOpenMenu(null);
               setIsReorderOpen(true);
             }}
-            className="flex-1 sm:flex-initial px-3 py-2 sm:py-1.5 bg-[#FEF3C7] hover:bg-[#FDE68A] text-[#B45309] border border-[#FCD34D] rounded-lg text-xs font-bold flex items-center justify-center gap-1.5 shadow-2xs cursor-pointer active:scale-95 transition-all"
+            className="flex-1 sm:flex-initial px-3 py-1.5 bg-white hover:bg-[#F8FAFC] text-[#334155] border border-[#E2E8F0] rounded-lg text-xs font-medium flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
             title="Open Smart Low-Stock Reorder PO Assistant"
           >
-            <AlertTriangle className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-[#B45309]" />
+            <AlertTriangle className="w-3.5 h-3.5 text-[#B45309]" />
             <span>Reorder PO</span>
             {lowStockItems.length + outOfStockItems.length > 0 && (
-              <span className="px-1.5 py-0.2 bg-[#B45309] text-white text-[10px] font-black rounded-full">
+              <span className="font-mono tabular-nums text-[11px] font-semibold text-[#B45309]">
                 {lowStockItems.length + outOfStockItems.length}
               </span>
             )}
           </button>
 
-          {/* 0. Quick Scan Stock (+ / -) Button */}
           <button
             type="button"
             onClick={() => setScanStockState({ open: true, barcode: '' })}
-            className="px-3.5 py-2 sm:py-1.5 bg-[#059669] hover:bg-[#047857] text-white rounded-lg text-xs font-bold flex items-center justify-center gap-1.5 shadow-xs cursor-pointer active:scale-95 transition-all"
+            className="px-3 py-1.5 bg-white hover:bg-[#F8FAFC] text-[#334155] border border-[#E2E8F0] rounded-lg text-xs font-medium flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
             title="Scan barcode to view MRP & add/reduce stock"
           >
-            <Barcode className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
+            <Barcode className="w-3.5 h-3.5 text-[#64748B]" />
             <span>Scan Stock</span>
           </button>
 
-          {/* 2. Add Stock / Purchase Dropdown */}
+          {/* Primary Action: Add Stock */}
           <div className="relative flex-1 sm:flex-initial">
             <button
               type="button"
               onClick={() => setOpenMenu((prev) => (prev === 'add' ? null : 'add'))}
-              className="w-full px-3.5 py-2 sm:py-1.5 bg-[#2563EB] hover:bg-[#1D4ED8] text-white rounded-lg text-xs font-bold flex items-center justify-center gap-1.5 shadow-xs cursor-pointer active:scale-95 transition-all"
+              className="w-full px-3.5 py-1.5 bg-[#2563EB] hover:bg-[#1D4ED8] text-white rounded-lg text-xs font-medium flex items-center justify-center gap-1.5 shadow-2xs cursor-pointer transition-colors"
             >
-              <Plus className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
+              <Plus className="w-3.5 h-3.5" />
               <span>Add Stock</span>
               <ChevronDown className={`w-3.5 h-3.5 transition-transform ${openMenu === 'add' ? 'rotate-180' : ''}`} />
             </button>
@@ -541,9 +539,9 @@ export const InventorySection: React.FC<InventorySectionProps> = ({ onToast }) =
             <button
               type="button"
               onClick={() => setOpenMenu((prev) => (prev === 'audit' ? null : 'audit'))}
-              className="w-full px-3.5 py-2 sm:py-1.5 bg-[#0F766E] hover:bg-[#0D6960] text-white rounded-lg text-xs font-bold flex items-center justify-center gap-1.5 shadow-xs cursor-pointer active:scale-95 transition-all"
+              className="w-full px-3 py-1.5 bg-white hover:bg-[#F8FAFC] text-[#334155] border border-[#E2E8F0] rounded-lg text-xs font-medium flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
             >
-              <ShieldCheck className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
+              <ShieldCheck className="w-3.5 h-3.5 text-[#64748B]" />
               <span>Stock Audit</span>
               <ChevronDown className={`w-3.5 h-3.5 transition-transform ${openMenu === 'audit' ? 'rotate-180' : ''}`} />
             </button>
@@ -612,75 +610,55 @@ export const InventorySection: React.FC<InventorySectionProps> = ({ onToast }) =
         </div>
       </div>
 
-      {/* Metrics Row - Perfectly Aligned 2x2 on Mobile, 4 Cols on Desktop */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-2 sm:gap-3 shrink-0">
-        <div className="p-3 sm:p-4 bg-white border border-[#D8E1EC] rounded-xl shadow-xs flex flex-col justify-between">
-          <div className="flex items-center justify-between">
-            <span className="text-[11px] sm:text-xs font-bold text-[#64748B] uppercase tracking-wider">Total Items</span>
-            <div className="p-1.5 sm:p-2 bg-[#DBEAFE] text-[#2563EB] rounded-lg shrink-0">
-              <Boxes className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
-            </div>
-          </div>
-          <div className="mt-1">
-            <div className="text-lg sm:text-2xl font-black text-[#172B4D] font-mono tracking-tight flex items-baseline gap-1">
+      {/* Metrics Row - Clean Ledger Stats */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 shrink-0">
+        <div className="p-4 bg-white border border-[#E2E8F0] rounded-xl flex flex-col justify-between">
+          <span className="text-xs font-medium text-[#64748B]">Total items</span>
+          <div className="mt-1.5">
+            <div className="text-xl sm:text-2xl font-semibold text-[#0F172A] font-mono tabular-nums tracking-tight flex items-baseline gap-1.5">
               <span>{products.length.toLocaleString('en-IN')}</span>
-              <span className="text-xs sm:text-sm font-semibold text-[#64748B] font-sans">SKUs</span>
+              <span className="text-xs font-normal text-[#64748B] font-sans">SKUs</span>
             </div>
-            <p className="text-[10px] sm:text-[11px] text-[#64748B] mt-0.5 truncate">Active product catalog</p>
+            <p className="text-[11px] text-[#64748B] mt-0.5 truncate">Active product catalog</p>
           </div>
         </div>
 
-        <div className="p-3 sm:p-4 bg-white border border-[#D8E1EC] rounded-xl shadow-xs flex flex-col justify-between">
-          <div className="flex items-center justify-between">
-            <span className="text-[11px] sm:text-xs font-bold text-[#64748B] uppercase tracking-wider">Low Stock</span>
-            <div className="p-1.5 sm:p-2 bg-[#FEF3C7] text-[#B45309] rounded-lg shrink-0">
-              <AlertTriangle className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
-            </div>
-          </div>
-          <div className="mt-1">
-            <div className="text-lg sm:text-2xl font-black text-[#B45309] font-mono tracking-tight flex items-baseline gap-1">
+        <div className="p-4 bg-white border border-[#E2E8F0] rounded-xl flex flex-col justify-between">
+          <span className="text-xs font-medium text-[#64748B]">Low stock</span>
+          <div className="mt-1.5">
+            <div className="text-xl sm:text-2xl font-semibold text-[#B45309] font-mono tabular-nums tracking-tight flex items-baseline gap-1.5">
               <span>{lowStockItems.length.toLocaleString('en-IN')}</span>
-              <span className="text-xs sm:text-sm font-semibold text-[#B45309]/80 font-sans">Items</span>
+              <span className="text-xs font-normal text-[#64748B] font-sans">items</span>
             </div>
-            <p className="text-[10px] sm:text-[11px] text-[#64748B] mt-0.5 truncate">Below reorder minimum</p>
+            <p className="text-[11px] text-[#64748B] mt-0.5 truncate">Below reorder minimum</p>
           </div>
         </div>
 
-        <div className="p-3 sm:p-4 bg-white border border-[#D8E1EC] rounded-xl shadow-xs flex flex-col justify-between">
-          <div className="flex items-center justify-between">
-            <span className="text-[11px] sm:text-xs font-bold text-[#64748B] uppercase tracking-wider">Out of Stock</span>
-            <div className="p-1.5 sm:p-2 bg-[#FEE2E2] text-[#B91C1C] rounded-lg shrink-0">
-              <PackageCheck className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
-            </div>
-          </div>
-          <div className="mt-1">
-            <div className="text-lg sm:text-2xl font-black text-[#B91C1C] font-mono tracking-tight flex items-baseline gap-1">
+        <div className="p-4 bg-white border border-[#E2E8F0] rounded-xl flex flex-col justify-between">
+          <span className="text-xs font-medium text-[#64748B]">Out of stock</span>
+          <div className="mt-1.5">
+            <div className="text-xl sm:text-2xl font-semibold text-[#B91C1C] font-mono tabular-nums tracking-tight flex items-baseline gap-1.5">
               <span>{outOfStockItems.length.toLocaleString('en-IN')}</span>
-              <span className="text-xs sm:text-sm font-semibold text-[#B91C1C]/80 font-sans">Items</span>
+              <span className="text-xs font-normal text-[#64748B] font-sans">items</span>
             </div>
-            <p className="text-[10px] sm:text-[11px] text-[#64748B] mt-0.5 truncate">Requires replenishment</p>
+            <p className="text-[11px] text-[#64748B] mt-0.5 truncate">Requires replenishment</p>
           </div>
         </div>
 
-        <div className="p-3 sm:p-4 bg-white border border-[#D8E1EC] rounded-xl shadow-xs flex flex-col justify-between">
-          <div className="flex items-center justify-between">
-            <span className="text-[11px] sm:text-xs font-bold text-[#64748B] uppercase tracking-wider truncate">Stock Valuation</span>
-            <div className="p-1.5 sm:p-2 bg-[#DCFCE7] text-[#15803D] rounded-lg shrink-0">
-              <IndianRupee className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
-            </div>
-          </div>
-          <div className="mt-1 min-w-0">
-            <div 
-              className="text-base sm:text-xl lg:text-2xl font-black text-[#15803D] font-mono tracking-tight truncate leading-tight"
+        <div className="p-4 bg-white border border-[#E2E8F0] rounded-xl flex flex-col justify-between">
+          <span className="text-xs font-medium text-[#64748B] truncate">Stock valuation</span>
+          <div className="mt-1.5 min-w-0">
+            <div
+              className="text-xl sm:text-2xl font-semibold text-[#15803D] font-mono tabular-nums tracking-tight truncate leading-tight"
               title={`Cost Valuation: ${formatCurrency(totalCostValuation, true)}`}
             >
               {formatCurrency(totalCostValuation, false)}
             </div>
-            <p 
-              className="text-[10px] sm:text-[11px] text-[#64748B] mt-0.5 font-mono truncate"
+            <p
+              className="text-[11px] text-[#64748B] mt-0.5 font-mono tabular-nums truncate"
               title={`Retail MRP: ${formatCurrency(totalMrpValuation, true)}`}
             >
-              MRP: {formatCurrency(totalMrpValuation, false)}
+              MRP {formatCurrency(totalMrpValuation, false)}
             </p>
           </div>
         </div>
@@ -885,30 +863,30 @@ export const InventorySection: React.FC<InventorySectionProps> = ({ onToast }) =
                               <button
                                 type="button"
                                 onClick={() => setBatchTarget(p)}
-                                className="px-2 py-1 bg-[#F0FDF4] hover:bg-[#DCFCE7] text-[#15803D] border border-[#86EFAC] rounded-lg text-[11px] font-bold cursor-pointer transition-colors active:scale-95 inline-flex items-center gap-1 whitespace-nowrap"
+                                className="px-2.5 py-1 bg-white hover:bg-[#F8FAFC] text-[#334155] border border-[#E2E8F0] rounded-lg text-[11px] font-medium cursor-pointer transition-colors inline-flex items-center gap-1 whitespace-nowrap"
                                 title={`Manage MRP batches for ${p.name}`}
                               >
-                                <Layers className="w-3 h-3" />
+                                <Layers className="w-3 h-3 text-[#64748B]" />
                                 <span>Batch</span>
                                 {(() => {
                                   const bCount = batchCountByProductId.get(p.id) || 0;
                                   return bCount > 0 ? (
-                                    <span className="px-1 rounded bg-[#15803D] text-white text-[9px] font-mono">{bCount}</span>
+                                    <span className="font-mono text-[10px] text-[#15803D] font-semibold">({bCount})</span>
                                   ) : null;
                                 })()}
                               </button>
                               <button
                                 type="button"
                                 onClick={() => setBarcodeTarget(p)}
-                                className="px-2 py-1 bg-[#DBEAFE] hover:bg-[#BFDBFE] text-[#1E40AF] border border-[#93C5FD] rounded-lg text-[11px] font-bold cursor-pointer transition-colors active:scale-95 inline-flex items-center gap-1 whitespace-nowrap"
+                                className="px-2.5 py-1 bg-white hover:bg-[#F8FAFC] text-[#334155] border border-[#E2E8F0] rounded-lg text-[11px] font-medium cursor-pointer transition-colors inline-flex items-center gap-1 whitespace-nowrap"
                                 title={`Edit barcode for ${p.name}`}
                               >
-                                <Barcode className="w-3 h-3" /> Barcode
+                                <Barcode className="w-3 h-3 text-[#64748B]" /> Barcode
                               </button>
                               <button
                                 type="button"
                                 onClick={() => setAdjustTarget(p)}
-                                className="px-2.5 py-1 bg-[#EDE9FE] hover:bg-[#DDD6FE] text-[#7C3AED] border border-[#C4B5FD] rounded-lg text-[11px] font-bold cursor-pointer transition-colors active:scale-95 whitespace-nowrap"
+                                className="px-2.5 py-1 bg-white hover:bg-[#F8FAFC] text-[#334155] border border-[#E2E8F0] rounded-lg text-[11px] font-medium cursor-pointer transition-colors whitespace-nowrap"
                                 title={`Adjust stock for ${p.name}`}
                               >
                                 ± Adjust
@@ -1151,17 +1129,17 @@ export const InventorySection: React.FC<InventorySectionProps> = ({ onToast }) =
         </div>
 
         {/* Stock Movement History Log */}
-        <div className="col-span-1 lg:col-span-3 bg-white border border-[#D8E1EC] rounded-xl overflow-hidden flex flex-col shadow-xs self-start">
-          <div className="p-3 bg-[#F5F9FF] border-b border-[#D8E1EC] flex items-center justify-between">
-            <h3 className="text-xs font-extrabold text-[#172B4D] uppercase tracking-wider flex items-center gap-1.5">
-              <TrendingUp className="w-4 h-4 text-[#15803D]" /> Recent Stock Movements Log
+        <div className="col-span-1 lg:col-span-3 bg-white border border-[#E2E8F0] rounded-xl overflow-hidden flex flex-col self-start">
+          <div className="p-3 bg-[#F8FAFC] border-b border-[#E2E8F0] flex items-center justify-between">
+            <h3 className="text-xs font-semibold text-[#0F172A] flex items-center gap-1.5">
+              <TrendingUp className="w-3.5 h-3.5 text-[#64748B]" /> Recent stock movements
             </h3>
             <div className="flex items-center gap-1">
               {movements.length > 0 && (
                 <button
                   type="button"
                   onClick={handleClearMovements}
-                  className="text-red-500 hover:text-red-700 p-1 rounded hover:bg-red-50 border border-transparent hover:border-red-200 cursor-pointer transition-colors"
+                  className="text-[#64748B] hover:text-[#B91C1C] p-1 rounded hover:bg-[#FEF2F2] cursor-pointer transition-colors"
                   title="Clear all stock movement logs"
                 >
                   <Trash2 className="w-3.5 h-3.5" />
@@ -1170,7 +1148,7 @@ export const InventorySection: React.FC<InventorySectionProps> = ({ onToast }) =
               <button
                 type="button"
                 onClick={loadMovements}
-                className="text-[#64748B] hover:text-[#172B4D] p-1 rounded hover:bg-white border border-transparent hover:border-[#D8E1EC] cursor-pointer"
+                className="text-[#64748B] hover:text-[#0F172A] p-1 rounded hover:bg-white border border-transparent hover:border-[#E2E8F0] cursor-pointer"
                 title="Refresh logs"
               >
                 <RefreshCw className="w-3.5 h-3.5" />
@@ -1185,16 +1163,16 @@ export const InventorySection: React.FC<InventorySectionProps> = ({ onToast }) =
               </div>
             ) : (
               movements.map((m) => (
-                <div key={m.id} className="p-2 bg-[#F5F9FF] border border-[#D8E1EC] rounded-lg space-y-0.5">
-                  <div className="flex items-center justify-between">
-                    <span className="font-bold text-[#172B4D] truncate">{m.productName}</span>
-                    <span className={`font-mono font-bold ${m.quantityChange > 0 ? 'text-[#15803D]' : 'text-[#B91C1C]'}`}>
+                <div key={m.id} className="p-2.5 bg-[#F8FAFC] border border-[#E2E8F0] rounded-lg space-y-1">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-medium text-[#0F172A] truncate">{m.productName}</span>
+                    <span className={`font-mono tabular-nums font-semibold shrink-0 ${m.quantityChange > 0 ? 'text-[#15803D]' : 'text-[#B91C1C]'}`}>
                       {m.quantityChange > 0 ? `+${m.quantityChange}` : m.quantityChange}
                     </span>
                   </div>
-                  <div className="flex items-center justify-between text-[10px] text-[#64748B]">
-                    <span>Reason: {m.reason}</span>
-                    <span className="font-mono">{formatDate(m.createdAt)}</span>
+                  <div className="flex items-center justify-between gap-2 text-[10px] text-[#64748B]">
+                    <span className="truncate">{m.reason}</span>
+                    <span className="font-mono tabular-nums whitespace-nowrap shrink-0">{formatDate(m.createdAt)}</span>
                   </div>
                 </div>
               ))

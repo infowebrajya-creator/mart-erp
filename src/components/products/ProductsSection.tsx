@@ -475,29 +475,30 @@ export const ProductsSection: React.FC<ProductsSectionProps> = ({
   return (
     <div className="flex flex-col h-auto md:h-[calc(100vh-4.5rem)] gap-3 font-sans text-[#172B4D] pb-16 md:pb-0">
       {/* Top Header & Actions */}
-      <div className="flex flex-col lg:flex-row items-start lg:items-center justify-between bg-white border border-[#D8E1EC] rounded-xl p-3 sm:p-4 shadow-sm shrink-0 gap-3">
+      <div className="flex flex-col lg:flex-row items-start lg:items-center justify-between bg-white border border-[#E2E8F0] rounded-xl p-3 sm:p-4 shrink-0 gap-3">
         <div>
-          <h2 className="text-base font-extrabold text-[#172B4D] flex items-center gap-2">
-            <Package className="w-5 h-5 text-[#2563EB]" /> Products & Retail Catalog ({products.length} Items)
+          <h2 className="text-base font-semibold text-[#0F172A] tracking-tight flex items-center gap-2">
+            <span>Products & Catalog</span>
+            <span className="text-xs font-mono tabular-nums font-normal text-[#64748B]">({products.length})</span>
           </h2>
-          <p className="text-xs text-[#64748B] mt-0.5">Manage SKU codes, barcodes, MRP/rates, GST slabs, and bulk import spreadsheets</p>
+          <p className="text-xs text-[#64748B] mt-0.5">Manage barcodes, pricing, GST slabs, and inline stock edits</p>
         </div>
 
         <div className="flex flex-wrap items-center gap-1.5 w-full lg:w-auto">
           <button
             onClick={handleRunTestSuite}
-            className="px-2.5 py-1.5 bg-[#F3E8FF] hover:bg-[#E9D5FF] text-[#7E22CE] border border-[#E9D5FF] rounded-lg text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer"
+            className="px-2.5 py-1.5 bg-white hover:bg-[#F8FAFC] text-[#334155] border border-[#E2E8F0] rounded-lg text-xs font-medium flex items-center gap-1.5 transition-colors cursor-pointer"
             title="Run 6 import validation safety tests"
           >
-            <ShieldCheck className="w-4 h-4 text-[#7E22CE]" /> Tests
+            <ShieldCheck className="w-3.5 h-3.5 text-[#64748B]" /> Tests
           </button>
 
           <button
             onClick={() => setIsScannerOpen(true)}
-            className="px-2.5 py-1.5 bg-[#EFF6FF] hover:bg-[#DBEAFE] text-[#1D4ED8] border border-[#BFDBFE] rounded-lg text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer shadow-2xs"
+            className="px-2.5 py-1.5 bg-white hover:bg-[#F8FAFC] text-[#334155] border border-[#E2E8F0] rounded-lg text-xs font-medium flex items-center gap-1.5 transition-colors cursor-pointer"
             title="Scan purchase bill with AI camera"
           >
-            <Camera className="w-4 h-4 text-[#2563EB]" /> Scan Bill
+            <Camera className="w-3.5 h-3.5 text-[#64748B]" /> Scan Bill
           </button>
 
           <button
@@ -505,24 +506,24 @@ export const ProductsSection: React.FC<ProductsSectionProps> = ({
               setScannerMode('catalog');
               setIsBarcodeScannerOpen(true);
             }}
-            className="px-2.5 py-1.5 bg-[#ECFDF5] hover:bg-[#D1FAE5] text-[#047857] border border-[#A7F3D0] rounded-lg text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer shadow-2xs"
+            className="px-2.5 py-1.5 bg-white hover:bg-[#F8FAFC] text-[#334155] border border-[#E2E8F0] rounded-lg text-xs font-medium flex items-center gap-1.5 transition-colors cursor-pointer"
             title="Scan item barcode to view or quickly create"
           >
-            <Scan className="w-4 h-4 text-[#059669]" /> Scan Item
+            <Scan className="w-3.5 h-3.5 text-[#64748B]" /> Scan Item
           </button>
 
           <button
             onClick={() => setIsBulkImportOpen(true)}
-            className="px-2.5 py-1.5 bg-[#DBEAFE] hover:bg-[#BFDBFE] text-[#123B70] border border-[#BFDBFE] rounded-lg text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer"
+            className="px-2.5 py-1.5 bg-white hover:bg-[#F8FAFC] text-[#334155] border border-[#E2E8F0] rounded-lg text-xs font-medium flex items-center gap-1.5 transition-colors cursor-pointer"
           >
-            <Upload className="w-4 h-4" /> Import
+            <Upload className="w-3.5 h-3.5 text-[#64748B]" /> Import
           </button>
 
           <button
             onClick={exportCSV}
-            className="px-2.5 py-1.5 bg-white hover:bg-[#F5F9FF] text-[#172B4D] border border-[#D8E1EC] rounded-lg text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer"
+            className="px-2.5 py-1.5 bg-white hover:bg-[#F8FAFC] text-[#334155] border border-[#E2E8F0] rounded-lg text-xs font-medium flex items-center gap-1.5 transition-colors cursor-pointer"
           >
-            <Download className="w-4 h-4" /> Export
+            <Download className="w-3.5 h-3.5 text-[#64748B]" /> Export
           </button>
 
           <button
@@ -530,26 +531,26 @@ export const ProductsSection: React.FC<ProductsSectionProps> = ({
               setBarcodeTargetProduct(null);
               setIsBarcodeModalOpen(true);
             }}
-            className="px-2.5 py-1.5 bg-[#EFF6FF] hover:bg-[#DBEAFE] text-[#1D4ED8] border border-[#BFDBFE] rounded-lg text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer shadow-2xs"
+            className="px-2.5 py-1.5 bg-white hover:bg-[#F8FAFC] text-[#334155] border border-[#E2E8F0] rounded-lg text-xs font-medium flex items-center gap-1.5 transition-colors cursor-pointer"
             title="Generate and print barcode stickers & price labels"
           >
-            <Tag className="w-4 h-4 text-[#2563EB]" /> Labels
+            <Tag className="w-3.5 h-3.5 text-[#64748B]" /> Labels
           </button>
 
           <button
             type="button"
             onClick={() => setIsManageCategoriesOpen(true)}
-            className="px-2.5 py-1.5 bg-[#F8FAFC] hover:bg-[#EFF6FF] text-[#172B4D] border border-[#D8E1EC] rounded-lg text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer"
+            className="px-2.5 py-1.5 bg-white hover:bg-[#F8FAFC] text-[#334155] border border-[#E2E8F0] rounded-lg text-xs font-medium flex items-center gap-1.5 transition-colors cursor-pointer"
             title="Create or delete product categories"
           >
-            <Layers className="w-4 h-4 text-[#2563EB]" /> Categories
+            <Layers className="w-3.5 h-3.5 text-[#64748B]" /> Categories
           </button>
 
           <button
             onClick={handleOpenAddModal}
-            className="px-3.5 py-1.5 bg-[#2563EB] hover:bg-[#1D4ED8] text-white rounded-lg text-xs font-bold flex items-center gap-1.5 shadow-sm transition-colors cursor-pointer"
+            className="px-3.5 py-1.5 bg-[#2563EB] hover:bg-[#1D4ED8] text-white rounded-lg text-xs font-medium flex items-center gap-1.5 transition-colors cursor-pointer"
           >
-            <Plus className="w-4 h-4" /> Add Product
+            <Plus className="w-3.5 h-3.5" /> Add Product
           </button>
         </div>
       </div>
@@ -792,15 +793,15 @@ export const ProductsSection: React.FC<ProductsSectionProps> = ({
         <div className="hidden md:flex flex-1 bg-white border border-[#D8E1EC] rounded-xl overflow-hidden flex-col min-h-0 shadow-sm">
           <div className="overflow-x-auto overflow-y-auto flex-1">
             <table className="w-full text-left border-collapse text-xs">
-              <thead className="bg-[#F1F5F9] text-[#172B4D] font-bold uppercase sticky top-0 border-b border-[#D8E1EC] text-[11px]">
+              <thead className="bg-[#F8FAFC] text-[#475569] font-medium sticky top-0 border-b border-[#E2E8F0] text-[11px]">
                 <tr>
                   <th className="p-3">Barcode</th>
-                  <th className="p-3">Product Name</th>
+                  <th className="p-3">Product name</th>
                   <th className="p-3">Category</th>
                   <th className="p-3 text-center">GST %</th>
                   <th className="p-3 text-right">MRP</th>
                   <th className="p-3 text-right">Purchase</th>
-                  <th className="p-3 text-right">Selling Rate</th>
+                  <th className="p-3 text-right">Selling rate</th>
                   <th className="p-3 text-right">Stock</th>
                   <th className="p-3 text-center">Status</th>
                   <th className="p-3 text-center">Actions</th>
@@ -881,7 +882,7 @@ export const ProductsSection: React.FC<ProductsSectionProps> = ({
                               }
                             }}
                             onKeyDown={(e) => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); }}
-                            className="w-20 px-1.5 py-1 text-right bg-transparent hover:bg-white focus:bg-white border border-transparent hover:border-[#CBD5E1] focus:border-[#2563EB] rounded font-mono text-xs text-[#64748B] focus:outline-none"
+                            className="w-20 px-1.5 py-1 text-right bg-transparent hover:bg-white focus:bg-white border border-transparent hover:border-[#CBD5E1] focus:border-[#2563EB] rounded font-mono tabular-nums text-xs text-[#64748B] focus:outline-none [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
                           />
                         </td>
                         <td className="p-2 text-right font-mono">
@@ -900,7 +901,7 @@ export const ProductsSection: React.FC<ProductsSectionProps> = ({
                               }
                             }}
                             onKeyDown={(e) => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); }}
-                            className="w-20 px-1.5 py-1 text-right bg-transparent hover:bg-white focus:bg-white border border-transparent hover:border-[#CBD5E1] focus:border-[#2563EB] rounded font-mono text-xs text-[#64748B] focus:outline-none"
+                            className="w-20 px-1.5 py-1 text-right bg-transparent hover:bg-white focus:bg-white border border-transparent hover:border-[#CBD5E1] focus:border-[#2563EB] rounded font-mono tabular-nums text-xs text-[#64748B] focus:outline-none [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
                           />
                         </td>
                         <td className="p-2 text-right font-mono">
@@ -919,7 +920,7 @@ export const ProductsSection: React.FC<ProductsSectionProps> = ({
                               }
                             }}
                             onKeyDown={(e) => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); }}
-                            className="w-20 px-1.5 py-1 text-right bg-transparent hover:bg-white focus:bg-white border border-transparent hover:border-[#CBD5E1] focus:border-[#2563EB] rounded font-mono text-xs font-extrabold text-[#15803D] focus:outline-none"
+                            className="w-20 px-1.5 py-1 text-right bg-transparent hover:bg-white focus:bg-white border border-transparent hover:border-[#CBD5E1] focus:border-[#2563EB] rounded font-mono tabular-nums text-xs font-semibold text-[#15803D] focus:outline-none [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
                           />
                         </td>
                         <td className="p-2 text-right font-mono">
@@ -940,10 +941,10 @@ export const ProductsSection: React.FC<ProductsSectionProps> = ({
                                 }
                               }}
                               onKeyDown={(e) => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); }}
-                              className={`w-16 px-1.5 py-1 text-right rounded font-mono text-xs font-bold border focus:outline-none ${
+                              className={`w-16 px-1.5 py-1 text-right rounded font-mono tabular-nums text-xs font-semibold border focus:outline-none [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none ${
                                 isLowStock
                                   ? 'bg-[#FEF3C7] text-[#B45309] border-[#FDE68A]'
-                                  : 'bg-[#F5F9FF] text-[#172B4D] border-[#D8E1EC] focus:border-[#2563EB]'
+                                  : 'bg-[#F8FAFC] text-[#0F172A] border-[#E2E8F0] focus:border-[#2563EB]'
                               }`}
                             />
                             <span className="text-[10px] text-[#64748B]">{prod.unit}</span>
@@ -966,35 +967,35 @@ export const ProductsSection: React.FC<ProductsSectionProps> = ({
                             <button
                               type="button"
                               onClick={() => setBatchTargetProduct(prod)}
-                              className="p-1 text-[#15803D] hover:bg-[#DCFCE7] rounded transition-colors cursor-pointer"
+                              className="p-1.5 text-[#64748B] hover:text-[#0F172A] hover:bg-[#F1F5F9] rounded-md transition-colors cursor-pointer"
                               title="Add / Edit MRP Batches"
                             >
                               <Layers className="w-4 h-4" />
                             </button>
                             <button
                               onClick={() => { setBarcodeTargetProduct(prod); setIsBarcodeModalOpen(true); }}
-                              className="p-1 text-[#64748B] hover:text-[#2563EB] rounded hover:bg-[#DBEAFE] transition-colors cursor-pointer"
+                              className="p-1.5 text-[#64748B] hover:text-[#2563EB] hover:bg-[#EFF6FF] rounded-md transition-colors cursor-pointer"
                               title="Print Barcode Labels"
                             >
-                              <Tag className="w-4 h-4 text-[#2563EB]" />
+                              <Tag className="w-4 h-4" />
                             </button>
                             <button
                               onClick={() => { setViewingProduct(prod); setIsDetailModalOpen(true); }}
-                              className="p-1 text-[#64748B] hover:text-[#2563EB] rounded hover:bg-[#DBEAFE] transition-colors cursor-pointer"
+                              className="p-1.5 text-[#64748B] hover:text-[#0F172A] hover:bg-[#F1F5F9] rounded-md transition-colors cursor-pointer"
                               title="View Detail"
                             >
                               <Eye className="w-4 h-4" />
                             </button>
                             <button
                               onClick={() => handleOpenEditModal(prod)}
-                              className="p-1 text-[#64748B] hover:text-[#2563EB] rounded hover:bg-[#DBEAFE] transition-colors cursor-pointer"
+                              className="p-1.5 text-[#64748B] hover:text-[#2563EB] hover:bg-[#EFF6FF] rounded-md transition-colors cursor-pointer"
                               title="Edit Product"
                             >
                               <Edit className="w-4 h-4" />
                             </button>
                             <button
                               onClick={() => toggleProductActiveStatus(prod.id)}
-                              className={`p-1 rounded hover:bg-[#F5F9FF] transition-colors cursor-pointer ${prod.isActive ? 'text-[#64748B] hover:text-[#B91C1C]' : 'text-[#64748B] hover:text-[#15803D]'}`}
+                              className="p-1.5 text-[#64748B] hover:text-[#0F172A] hover:bg-[#F1F5F9] rounded-md transition-colors cursor-pointer"
                               title={prod.isActive ? 'Deactivate Product' : 'Activate Product'}
                             >
                               <Power className="w-4 h-4" />
@@ -1002,7 +1003,7 @@ export const ProductsSection: React.FC<ProductsSectionProps> = ({
                             <button
                               type="button"
                               onClick={() => void handleDelete(prod.id, prod.name)}
-                              className="p-1.5 rounded-lg text-[#E11D48] hover:bg-[#FFF1F2] transition-colors cursor-pointer"
+                              className="p-1.5 rounded-md text-[#64748B] hover:text-[#E11D48] hover:bg-[#FFF1F2] transition-colors cursor-pointer"
                               title="Delete Product"
                             >
                               <Trash2 className="w-4 h-4" />
