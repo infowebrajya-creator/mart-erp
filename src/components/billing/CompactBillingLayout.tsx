@@ -67,7 +67,7 @@ export const CompactBillingLayout: React.FC<BillingLayoutProps> = (props) => {
 
   return (
     <div
-      className={`flex flex-col h-[calc(100vh-5.6rem)] overflow-hidden gap-2 text-[#15294D] ${
+      className={`flex flex-col h-[calc(100dvh-4.6rem)] overflow-hidden gap-2 text-[#15294D] ${
         isReturnMode ? 'bg-red-50/70 p-2 rounded-xl border border-red-300' : ''
       }`}
     >

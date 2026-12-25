@@ -6,6 +6,7 @@ import {
   Sparkles, Lock, Wrench, Tag, BarChart3, Bell
 } from 'lucide-react';
 import { BillingSection } from './components/billing/BillingSection';
+import { useBillingTheme } from './hooks/useBillingTheme';
 import { ToastContainer, ToastMessage } from './components/common/Toast';
 import { PinUnlockModal } from './components/common/PinUnlockModal';
 import { usePwaInstall } from './utils/usePwaInstall';
@@ -158,6 +159,7 @@ export function App() {
   const loadCustomers = useCustomerStore((state) => state.loadCustomers);
   const loadInvoices = useSalesStore((state) => state.loadInvoices);
   const cartItemsCount = useBillingStore((state) => state.items.length);
+  const [billingTheme] = useBillingTheme();
   const products = useProductStore((state) => state.products);
   const lowStockCount = useMemo(
     () => products.filter(p => p.isActive !== false && p.stockQty <= p.minStockLevel && p.stockQty >= 0).length,
@@ -515,7 +517,9 @@ export function App() {
   return (
     <div className="min-h-screen bg-[#F3F6FC] text-[#15294D] flex flex-col antialiased">
       {/* Unified Single-Row Application Header (#10213F with Gold Bottom Border) */}
-      <header className="no-print bg-[#10213F] text-white shrink-0 border-b-2 border-[#E5AD45] shadow-sm sticky top-0 z-40 px-3 lg:px-5 min-h-[64px] md:h-[74px] flex items-center justify-between gap-2 safe-area-pt">
+      <header className={`no-print bg-[#10213F] text-white shrink-0 border-b-2 border-[#E5AD45] shadow-sm sticky top-0 z-40 px-3 lg:px-5 flex items-center justify-between gap-2 safe-area-pt ${
+        billingTheme === 'compact' ? 'min-h-[52px] md:h-[52px]' : 'min-h-[64px] md:h-[74px]'
+      }`}>
         {/* LEFT: Brand Identity + Vertical Separator */}
         <div className="flex items-center gap-2.5 shrink-0">
           <div className="w-9 h-9 rounded-[8px] bg-white p-0.5 shadow-xs shrink-0 flex items-center justify-center overflow-hidden border border-white/20">
@@ -917,7 +921,9 @@ export function App() {
       {/* Workspace Body: Full-Width Main Content */}
       <div className="flex-1 flex flex-col min-h-0">
         {/* Main Workspace Area (#F3F6FC background) */}
-        <main className="no-print flex-1 min-w-0 p-2 pb-28 md:px-4 md:py-3 md:pb-2 w-full mx-auto overflow-x-hidden">
+        <main className={`no-print flex-1 min-w-0 p-2 pb-28 w-full mx-auto overflow-x-hidden ${
+          billingTheme === 'compact' ? 'md:px-3 md:py-2 md:pb-2' : 'md:px-4 md:py-3 md:pb-2'
+        }`}>
           <WorkspaceErrorBoundary onReset={() => setActiveSection('billing')}>
             <Suspense fallback={
               <div className="flex items-center justify-center min-h-[350px] text-xs font-bold text-[#64748B]">
