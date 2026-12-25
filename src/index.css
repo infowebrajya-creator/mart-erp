@@ -82,6 +82,29 @@
   font-weight: 400;
 }
 
+/* Classic billing theme only: preserves main-branch bold POS typography without affecting other screens or print */
+@media screen {
+  .pos-classic-theme,
+  .pos-classic-theme .font-normal,
+  .pos-classic-theme .font-medium,
+  .pos-classic-theme .font-semibold {
+    font-weight: 700 !important;
+  }
+
+  .pos-classic-theme input,
+  .pos-classic-theme select,
+  .pos-classic-theme textarea,
+  .pos-classic-theme button {
+    font-weight: 700;
+  }
+
+  .pos-classic-theme input::placeholder,
+  .pos-classic-theme textarea::placeholder {
+    font-weight: 700;
+    opacity: 0.78;
+  }
+}
+
 /* Mobile Safe Area & Touch Utilities */
 .safe-area-pt {
   padding-top: max(0.5rem, env(safe-area-inset-top));
