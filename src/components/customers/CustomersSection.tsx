@@ -496,38 +496,23 @@ export const CustomersSection: React.FC<CustomersSectionProps> = ({ onToast }) =
       ) : (
       <>
       {/* 1. TOP METRICS ROW */}
-      <div className="grid grid-cols-2 lg:grid-cols-3 gap-2 sm:gap-3 shrink-0">
-        <div className="p-3 sm:p-4 bg-white border border-[#D8E1EC] rounded-xl shadow-xs">
-          <div className="flex items-center justify-between">
-            <span className="text-[11px] sm:text-xs font-bold text-[#64748B] uppercase tracking-wider">Total Customers</span>
-            <div className="p-1.5 sm:p-2 bg-[#DBEAFE] text-[#2563EB] rounded-lg">
-              <Users className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
-            </div>
-          </div>
-          <div className="text-xl sm:text-2xl font-black text-[#172B4D] font-mono mt-1.5">{realCustomers.length}</div>
-          <p className="text-[10px] sm:text-[11px] text-[#64748B] mt-0.5 truncate">Active parties & accounts</p>
+      <div className="grid grid-cols-2 lg:grid-cols-3 gap-3 shrink-0">
+        <div className="p-3.5 bg-white border border-[#E2E8F0] rounded-xl">
+          <span className="text-xs font-medium text-[#64748B]">Total customers</span>
+          <div className="text-xl sm:text-2xl font-semibold text-[#0F172A] font-mono tabular-nums mt-1">{realCustomers.length}</div>
+          <p className="text-[11px] text-[#64748B] mt-0.5 truncate">Active parties & accounts</p>
         </div>
 
-        <div className="p-3 sm:p-4 bg-white border border-[#D8E1EC] rounded-xl shadow-xs">
-          <div className="flex items-center justify-between">
-            <span className="text-[11px] sm:text-xs font-bold text-[#64748B] uppercase tracking-wider">Total Udhar / Due</span>
-            <div className="p-1.5 sm:p-2 bg-red-100 text-red-600 rounded-lg">
-              <IndianRupee className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
-            </div>
-          </div>
-          <div className="text-xl sm:text-2xl font-black text-red-600 font-mono mt-1.5">{formatCurrency(totalOutstanding)}</div>
-          <p className="text-[10px] sm:text-[11px] text-[#64748B] mt-0.5 truncate">Across {customersWithDue.length} party account(s)</p>
+        <div className="p-3.5 bg-white border border-[#E2E8F0] rounded-xl">
+          <span className="text-xs font-medium text-[#64748B]">Total udhar / due</span>
+          <div className="text-xl sm:text-2xl font-semibold text-[#DC2626] font-mono tabular-nums mt-1">{formatCurrency(totalOutstanding)}</div>
+          <p className="text-[11px] text-[#64748B] mt-0.5 truncate">Across {customersWithDue.length} party account(s)</p>
         </div>
 
-        <div className="col-span-2 lg:col-span-1 p-3 sm:p-4 bg-white border border-[#D8E1EC] rounded-xl shadow-xs">
-          <div className="flex items-center justify-between">
-            <span className="text-[11px] sm:text-xs font-bold text-[#64748B] uppercase tracking-wider">Accounts Due</span>
-            <div className="p-1.5 sm:p-2 bg-amber-100 text-amber-700 rounded-lg">
-              <AlertCircle className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
-            </div>
-          </div>
-          <div className="text-xl sm:text-2xl font-black text-amber-700 font-mono mt-1.5">{customersWithDue.length} Parties</div>
-          <p className="text-[10px] sm:text-[11px] text-[#64748B] mt-0.5 truncate">Require follow-up & collection</p>
+        <div className="col-span-2 lg:col-span-1 p-3.5 bg-white border border-[#E2E8F0] rounded-xl">
+          <span className="text-xs font-medium text-[#64748B]">Accounts due</span>
+          <div className="text-xl sm:text-2xl font-semibold text-[#B45309] font-mono tabular-nums mt-1">{customersWithDue.length} Parties</div>
+          <p className="text-[11px] text-[#64748B] mt-0.5 truncate">Require follow-up & collection</p>
         </div>
       </div>
 
@@ -588,12 +573,12 @@ export const CustomersSection: React.FC<CustomersSectionProps> = ({ onToast }) =
         {/* Desktop Scrollable Table View */}
         <div className="hidden md:block overflow-x-auto overflow-y-auto max-h-[260px]">
           <table className="w-full text-left border-collapse text-xs">
-            <thead className="bg-[#F5F9FF] text-[#123B70] uppercase font-bold sticky top-0 border-b border-[#D8E1EC] text-[11px]">
+            <thead className="bg-[#F8FAFC] text-[#475569] font-medium sticky top-0 border-b border-[#E2E8F0] text-[11px]">
               <tr>
-                <th className="p-3">Customer / Party Name</th>
+                <th className="p-3">Customer / party</th>
                 <th className="p-3">Contact</th>
-                <th className="p-3">GSTIN / Address</th>
-                <th className="p-3 text-right">Outstanding Udhar</th>
+                <th className="p-3">GSTIN / address</th>
+                <th className="p-3 text-right">Khata balance</th>
                 <th className="p-3 text-center">Actions</th>
               </tr>
             </thead>

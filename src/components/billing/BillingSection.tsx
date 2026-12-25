@@ -2406,7 +2406,7 @@ export const BillingSection: React.FC<BillingSectionProps> = ({ isActiveTab = tr
             isReturnMode ? 'bg-[#991B1B] border-[#7F1D1D]' : 'bg-[#10213F] border-[#0B1830]'
           }`}>
             <div className="flex items-center gap-3">
-              <h3 className="text-[12px] font-semibold text-white uppercase tracking-wider flex items-center gap-2">
+              <h3 className="text-[12px] font-semibold text-white tracking-tight flex items-center gap-2">
                 <FileText className="w-3.5 h-3.5 text-[#E5AD45]" />
                 {isReturnMode ? 'Return Summary' : 'Bill Summary'}
               </h3>
@@ -2439,8 +2439,8 @@ export const BillingSection: React.FC<BillingSectionProps> = ({ isActiveTab = tr
                 <span className="text-[#15294D] tabular-nums font-bold">₹{totals.subtotal.toFixed(2)}</span>
               </div>
               <div className="flex justify-between items-center">
-                <span className="font-black text-[#10213F]">ITEMS / QTY:</span>
-                <span className="text-[#10213F] tabular-nums font-black">
+                <span className="font-medium text-[#64748B]">Items / Qty:</span>
+                <span className="text-[#10213F] tabular-nums font-semibold">
                   {items.length} / {Number(items.reduce((sum, item) => sum + item.qty + (item.freeQty || 0), 0).toFixed(2))}
                 </span>
               </div>
@@ -2610,7 +2610,7 @@ export const BillingSection: React.FC<BillingSectionProps> = ({ isActiveTab = tr
             <div className={`p-2.5 border rounded-[8px] text-center ${
               isReturnMode ? 'bg-red-100 border-red-400' : 'bg-[#E8F0FF] border-[#C7DAFF]'
             }`}>
-              <span className={`text-[10px] font-bold uppercase tracking-wider ${
+              <span className={`text-[11px] font-semibold ${
                 isReturnMode ? 'text-[#991B1B]' : 'text-[#15294D]'
               }`}>
                 {isReturnMode
@@ -2619,7 +2619,7 @@ export const BillingSection: React.FC<BillingSectionProps> = ({ isActiveTab = tr
                   ? 'Net Payable (After Wallet)'
                   : 'Net Payable Grand Total'}
               </span>
-              <div className={`text-[30px] xl:text-[32px] font-black tabular-nums leading-tight tracking-tight ${
+              <div className={`text-[30px] xl:text-[32px] font-bold tabular-nums leading-tight tracking-tight ${
                 isReturnMode ? 'text-[#DC2626]' : 'text-[#10213F]'
               }`}>
                 {formatCurrency(isReturnMode ? totals.netPayable : finalPayableAfterWallet)}
@@ -2847,7 +2847,7 @@ export const BillingSection: React.FC<BillingSectionProps> = ({ isActiveTab = tr
               type="button"
               onClick={() => handleConfirmSaveBill(totals.netPayable, true)}
               disabled={items.length === 0 || isSubmitting}
-              className="w-full py-2.5 bg-[#2161E8] hover:bg-[#174FC5] disabled:opacity-50 text-white rounded-[8px] text-[13px] font-extrabold flex items-center justify-center gap-2 transition-colors cursor-pointer shadow-sm"
+              className="w-full py-2.5 bg-[#2161E8] hover:bg-[#174FC5] disabled:opacity-50 text-white rounded-[8px] text-[13px] font-semibold flex items-center justify-center gap-2 transition-colors cursor-pointer shadow-xs"
               title={`Save bill and print paper receipt [F9]`}
             >
               <Printer className="w-4 h-4" /> Save & Print {paperFormatLabel} [F9]
@@ -2859,7 +2859,7 @@ export const BillingSection: React.FC<BillingSectionProps> = ({ isActiveTab = tr
                 type="button"
                 onClick={handleOnlySaveBill}
                 disabled={items.length === 0 || isSubmitting}
-                className="py-2 bg-[#159B55] hover:bg-[#128347] disabled:opacity-50 text-white rounded-[8px] text-[12px] font-extrabold flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+                className="py-2 bg-[#159B55] hover:bg-[#128347] disabled:opacity-50 text-white rounded-[8px] text-[12px] font-semibold flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
                 title="Save bill directly without printing [F7]"
               >
                 <Save className="w-3.5 h-3.5" /> Only Save [F7]
@@ -2868,7 +2868,7 @@ export const BillingSection: React.FC<BillingSectionProps> = ({ isActiveTab = tr
               <button
                 type="button"
                 onClick={() => setIsHoldDraftsOpen(true)}
-                className="py-2 bg-white hover:bg-[#F8FAFC] text-[#172B4D] rounded-[8px] text-[12px] font-extrabold flex items-center justify-center gap-1.5 transition-colors border-2 border-[#D8E1EC] cursor-pointer"
+                className="py-2 bg-white hover:bg-[#F8FAFC] text-[#172B4D] rounded-[8px] text-[12px] font-semibold flex items-center justify-center gap-1.5 transition-colors border border-[#CBD5E1] cursor-pointer"
                 title="Hold bill as draft [F10]"
               >
                 <Save className="w-3.5 h-3.5 text-[#B45309]" /> Hold [F10]
@@ -2880,7 +2880,7 @@ export const BillingSection: React.FC<BillingSectionProps> = ({ isActiveTab = tr
                 type="button"
                 onClick={() => setIsQuickPayOpen(true)}
                 disabled={items.length === 0 || isSubmitting}
-                className="w-full py-2 bg-[#10213F] hover:bg-[#192F56] disabled:opacity-50 text-white rounded-[8px] text-xs font-extrabold flex items-center justify-center gap-2 transition-colors cursor-pointer"
+                className="w-full py-2 bg-[#10213F] hover:bg-[#192F56] disabled:opacity-50 text-white rounded-[8px] text-xs font-semibold flex items-center justify-center gap-2 transition-colors cursor-pointer"
               >
                 <CheckCircle2 className="w-4 h-4" /> Quick Settle [F8]
               </button>

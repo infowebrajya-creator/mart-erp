@@ -824,14 +824,14 @@ export const SettingsSection: React.FC<SettingsSectionProps> = ({ onToast }) => 
       {activeTab === null && (
         <div className="space-y-4 animate-in fade-in duration-150">
           {/* Header Card */}
-          <div className="bg-white border border-[#D8E1EC] rounded-2xl p-4 sm:p-5 shadow-xs">
+          <div className="bg-white border border-[#E2E8F0] rounded-2xl p-4 sm:p-5 shadow-2xs">
             <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
               <div className="flex items-center gap-3.5">
-                <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-[#2563EB]/10 to-[#1E3A8A]/15 border border-[#2563EB]/25 flex items-center justify-center text-[#2563EB] shadow-2xs shrink-0">
-                  <Store className="w-6 h-6" />
+                <div className="w-11 h-11 rounded-xl bg-[#EFF6FF] border border-[#BFDBFE] flex items-center justify-center text-[#2161E8] shrink-0">
+                  <Store className="w-5 h-5" />
                 </div>
                 <div>
-                  <h2 className="text-base sm:text-lg font-black text-[#172B4D] tracking-tight">
+                  <h2 className="text-base sm:text-lg font-bold text-[#10213F] tracking-tight">
                     Settings & Configuration
                   </h2>
                   <p className="text-xs text-[#64748B] mt-0.5 leading-relaxed">
@@ -882,11 +882,11 @@ export const SettingsSection: React.FC<SettingsSectionProps> = ({ onToast }) => 
                   </div>
                   <div className="min-w-0">
                     <div className="flex items-center gap-2">
-                      <h3 className="text-sm font-extrabold text-[#172B4D] group-hover:text-[#2563EB] transition-colors truncate">
+                      <h3 className="text-sm font-semibold text-[#10213F] group-hover:text-[#2161E8] transition-colors truncate">
                         {cat.title}
                       </h3>
                       {cat.meta && (
-                        <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-[#F1F5F9] text-[#475569] border border-[#CBD5E1] shrink-0 hidden sm:inline-block">
+                        <span className="text-[10px] font-medium px-2 py-0.5 rounded-full bg-[#F8FAFC] text-[#475569] border border-[#E2E8F0] shrink-0 hidden sm:inline-block">
                           {cat.meta}
                         </span>
                       )}
@@ -1013,26 +1013,26 @@ export const SettingsSection: React.FC<SettingsSectionProps> = ({ onToast }) => 
           </div>
 
           {/* Form Container */}
-          <div className="bg-white border border-[#D8E1EC] rounded-2xl p-4 sm:p-6 text-xs shadow-xs">
+          <div className="bg-white border border-[#E2E8F0] rounded-2xl p-4 sm:p-6 text-xs shadow-2xs">
         {/* 0. GENERAL SETTINGS (ALL TOGGLES IN LIST FORM) */}
         {activeTab === 'general' && (
           <div className="max-w-4xl space-y-4">
-            <div className="border-b border-[#D8E1EC] pb-2">
-              <h3 className="text-sm font-extrabold text-[#172B4D] uppercase tracking-wider">
-                General Settings — All Controls & ON/OFF Toggles
+            <div className="border-b border-[#E2E8F0] pb-2.5">
+              <h3 className="text-sm font-semibold text-[#10213F] tracking-tight">
+                General Settings — All Controls & Toggles
               </h3>
               <p className="text-xs text-[#64748B] mt-0.5">
                 All billing rules, stock restrictions, SP sync, and POS toggles in one list. Changes sync automatically to Supabase.
               </p>
             </div>
 
-            <div className="bg-white border border-[#D8E1EC] rounded-xl divide-y divide-[#E2E8F0] shadow-2xs overflow-hidden">
+            <div className="bg-white border border-[#E2E8F0] rounded-xl divide-y divide-[#E2E8F0] overflow-hidden">
               {/* PIN Lock Protection Row */}
-              <div className="px-4 py-3.5 flex flex-wrap items-center justify-between gap-4 bg-[#F5F9FF]/70">
+              <div className="px-4 py-3.5 flex flex-wrap items-center justify-between gap-4 bg-[#F8FAFC]">
                 <div className="min-w-0">
                   <div className="flex items-center gap-2">
-                    <Lock className="w-4 h-4 text-[#2563EB] shrink-0" />
-                    <span className="text-sm font-extrabold text-[#172B4D]">
+                    <Lock className="w-4 h-4 text-[#2161E8] shrink-0" />
+                    <span className="text-sm font-semibold text-[#10213F]">
                       PIN Lock (Products, Stock & Settings)
                     </span>
                     <span className={`text-[10px] px-2 py-0.5 rounded-full font-bold uppercase ${

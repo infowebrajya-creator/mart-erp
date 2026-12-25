@@ -515,75 +515,78 @@ export const SalesSection: React.FC<SalesSectionProps> = ({ onToast, onNavigateT
             </div>
           </div>
 
-          {/* Quick Date Presets Touch Chips */}
-          <div className="flex items-center gap-1.5 overflow-x-auto touch-scroll pb-1 no-scrollbar">
-            {datePresets.map((dp) => {
-              const isSelected = dateRange === dp.id;
-              return (
-                <button
-                  key={dp.id}
-                  type="button"
-                  onClick={() => setDateRange(dp.id)}
-                  className={`px-3 py-1 rounded-full text-xs font-bold whitespace-nowrap transition-all shrink-0 cursor-pointer ${
-                    isSelected
-                      ? 'bg-[#2563EB] text-white shadow-xs'
-                      : 'bg-[#F1F5F9] text-[#64748B] hover:text-[#172B4D] border border-[#CBD5E1]'
-                  }`}
-                >
-                  {dp.label}
-                </button>
-              );
-            })}
+          {/* Quick Date, Payment & Document Type Filter Chips (2 clean rows so nothing clips) */}
+          <div className="space-y-1.5">
+            <div className="flex items-center gap-1.5 overflow-x-auto touch-scroll pb-0.5 no-scrollbar">
+              {datePresets.map((dp) => {
+                const isSelected = dateRange === dp.id;
+                return (
+                  <button
+                    key={dp.id}
+                    type="button"
+                    onClick={() => setDateRange(dp.id)}
+                    className={`px-3 py-1 rounded-full text-xs font-semibold whitespace-nowrap transition-all shrink-0 cursor-pointer ${
+                      isSelected
+                        ? 'bg-[#2161E8] text-white shadow-2xs'
+                        : 'bg-[#F8FAFC] text-[#475569] hover:text-[#10213F] border border-[#E2E8F0]'
+                    }`}
+                  >
+                    {dp.label}
+                  </button>
+                );
+              })}
 
-            <div className="h-4 w-px bg-gray-300 mx-1 shrink-0" />
+              <div className="h-4 w-px bg-[#E2E8F0] mx-1 shrink-0" />
 
-            {/* Payment Filters Chips */}
-            {(['all', 'cash', 'upi', 'credit'] as const).map((pm) => {
-              const isSelected = paymentFilter === pm;
-              return (
-                <button
-                  key={pm}
-                  type="button"
-                  onClick={() => setPaymentFilter(pm)}
-                  className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold uppercase whitespace-nowrap transition-all shrink-0 cursor-pointer ${
-                    isSelected
-                      ? 'bg-[#123B70] text-white shadow-xs'
-                      : 'bg-white text-[#64748B] border border-[#D8E1EC]'
-                  }`}
-                >
-                  {pm}
-                </button>
-              );
-            })}
-
-            <div className="h-4 w-px bg-gray-300 mx-1 shrink-0" />
+              {/* Payment Filters Chips */}
+              {(['all', 'cash', 'upi', 'credit'] as const).map((pm) => {
+                const isSelected = paymentFilter === pm;
+                const label = pm === 'all' ? 'All Pay' : pm === 'upi' ? 'UPI' : pm.charAt(0).toUpperCase() + pm.slice(1);
+                return (
+                  <button
+                    key={pm}
+                    type="button"
+                    onClick={() => setPaymentFilter(pm)}
+                    className={`px-2.5 py-1 rounded-full text-xs font-semibold whitespace-nowrap transition-all shrink-0 cursor-pointer ${
+                      isSelected
+                        ? 'bg-[#10213F] text-white shadow-2xs'
+                        : 'bg-white text-[#475569] border border-[#E2E8F0] hover:text-[#10213F]'
+                    }`}
+                  >
+                    {label}
+                  </button>
+                );
+              })}
+            </div>
 
             {/* Document Type Filter Chips */}
-            {([
-              { id: 'all', label: 'All Types' },
-              { id: 'gst', label: 'GST Tax' },
-              { id: 'bill_of_supply', label: 'Bill of Supply' },
-              { id: 'delivery_challan', label: 'Challan' },
-              { id: 'credit_note', label: 'Credit Note' },
-              { id: 'simple', label: 'Simple' },
-              { id: 'quotation', label: 'Quotations' }
-            ] as const).map((bt) => {
-              const isSelected = billTypeFilter === bt.id;
-              return (
-                <button
-                  key={bt.id}
-                  type="button"
-                  onClick={() => setBillTypeFilter(bt.id as any)}
-                  className={`px-2.5 py-0.5 rounded-full text-[11px] font-medium whitespace-nowrap transition-all shrink-0 cursor-pointer ${
-                    isSelected
-                      ? 'bg-[#2563EB] text-white'
-                      : 'bg-white text-[#64748B] border border-[#E2E8F0] hover:text-[#0F172A]'
-                  }`}
-                >
-                  {bt.label}
-                </button>
-              );
-            })}
+            <div className="flex items-center gap-1.5 overflow-x-auto touch-scroll pb-0.5 no-scrollbar">
+              {([
+                { id: 'all', label: 'All Types' },
+                { id: 'gst', label: 'GST Tax' },
+                { id: 'bill_of_supply', label: 'Bill of Supply' },
+                { id: 'delivery_challan', label: 'Challan' },
+                { id: 'credit_note', label: 'Credit Note' },
+                { id: 'simple', label: 'Simple' },
+                { id: 'quotation', label: 'Quotations' }
+              ] as const).map((bt) => {
+                const isSelected = billTypeFilter === bt.id;
+                return (
+                  <button
+                    key={bt.id}
+                    type="button"
+                    onClick={() => setBillTypeFilter(bt.id as any)}
+                    className={`px-2.5 py-0.5 rounded-full text-[11px] font-medium whitespace-nowrap transition-all shrink-0 cursor-pointer ${
+                      isSelected
+                        ? 'bg-[#2161E8] text-white'
+                        : 'bg-white text-[#64748B] border border-[#E2E8F0] hover:text-[#10213F]'
+                    }`}
+                  >
+                    {bt.label}
+                  </button>
+                );
+              })}
+            </div>
           </div>
         </div>
 
@@ -694,7 +697,7 @@ export const SalesSection: React.FC<SalesSectionProps> = ({ onToast, onNavigateT
                     <button
                       type="button"
                       onClick={() => handleShareWhatsApp(inv)}
-                      className="p-2 bg-[#DCFCE7] hover:bg-[#BBF7D0] text-[#15803D] rounded-lg transition-colors active:scale-95 shadow-2xs cursor-pointer"
+                      className="p-2 bg-white hover:bg-[#F8FAFC] border border-[#E2E8F0] text-[#334155] rounded-lg transition-colors active:scale-95 cursor-pointer"
                       title="Share WhatsApp Receipt"
                     >
                       <Share2 className="w-4 h-4" />
@@ -704,7 +707,7 @@ export const SalesSection: React.FC<SalesSectionProps> = ({ onToast, onNavigateT
                     <button
                       type="button"
                       onClick={() => handleReprintA5(inv)}
-                      className="p-2 bg-[#DBEAFE] hover:bg-[#BFDBFE] text-[#123B70] rounded-lg transition-colors active:scale-95 shadow-2xs cursor-pointer"
+                      className="p-2 bg-white hover:bg-[#F8FAFC] border border-[#E2E8F0] text-[#334155] rounded-lg transition-colors active:scale-95 cursor-pointer"
                       title="Print A5 Bill"
                     >
                       <Printer className="w-4 h-4" />
@@ -714,7 +717,7 @@ export const SalesSection: React.FC<SalesSectionProps> = ({ onToast, onNavigateT
                     <button
                       type="button"
                       onClick={() => { setSelectedInvoice(inv); setIsDetailModalOpen(true); }}
-                      className="p-2 bg-[#F1F5F9] hover:bg-[#E2E8F0] text-[#172B4D] rounded-lg transition-colors active:scale-95 shadow-2xs cursor-pointer"
+                      className="p-2 bg-white hover:bg-[#F8FAFC] border border-[#E2E8F0] text-[#334155] rounded-lg transition-colors active:scale-95 cursor-pointer"
                       title="View Bill Details"
                     >
                       <Eye className="w-4 h-4" />
@@ -725,7 +728,7 @@ export const SalesSection: React.FC<SalesSectionProps> = ({ onToast, onNavigateT
                       <button
                         type="button"
                         onClick={() => handleOpenReversal(inv)}
-                        className="p-2 bg-[#FEE2E2] hover:bg-[#FCA5A5] text-[#B91C1C] rounded-lg transition-colors active:scale-95 shadow-2xs cursor-pointer"
+                        className="p-2 bg-white hover:bg-[#FEF2F2] border border-[#E2E8F0] hover:border-[#FECACA] text-[#B91C1C] rounded-lg transition-colors active:scale-95 cursor-pointer"
                         title="Cancel / Reverse"
                       >
                         <XCircle className="w-4 h-4" />

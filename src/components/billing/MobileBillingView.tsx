@@ -303,15 +303,15 @@ export const MobileBillingView: React.FC<MobileBillingViewProps> = ({
   return (
     <div className="flex flex-col min-h-[calc(100dvh-8.5rem)] pb-24 font-sans text-[#172B4D] select-none">
       {/* 1. TOP MOBILE HEADER: GST Toggle, Status, New Bill */}
-      <div className="flex items-center justify-between bg-white border border-[#D8E1EC] rounded-xl px-3 py-2 shadow-xs mb-2.5">
+      <div className="flex items-center justify-between bg-white border border-[#E2E8F0] rounded-xl px-3 py-2 shadow-2xs mb-2.5">
         <div className="flex items-center gap-2">
           {/* Bill Type 2-Way Pill */}
-          <div className="inline-flex bg-[#F1F5F9] border border-[#CBD5E1] p-0.5 rounded-full text-[10px] font-black shrink-0">
+          <div className="inline-flex bg-[#F1F5F9] border border-[#E2E8F0] p-0.5 rounded-full text-[11px] font-semibold shrink-0">
             <button
               type="button"
               onClick={() => setInvoiceType('gst')}
               className={`px-2.5 py-0.5 rounded-full transition-colors cursor-pointer ${
-                invoiceType === 'gst' ? 'bg-[#15803D] text-white shadow-xs' : 'text-[#64748B]'
+                invoiceType === 'gst' ? 'bg-[#10213F] text-white shadow-2xs' : 'text-[#64748B]'
               }`}
             >
               GST
@@ -320,7 +320,7 @@ export const MobileBillingView: React.FC<MobileBillingViewProps> = ({
               type="button"
               onClick={() => setInvoiceType('simple')}
               className={`px-2.5 py-0.5 rounded-full transition-colors cursor-pointer ${
-                invoiceType === 'simple' ? 'bg-[#2563EB] text-white shadow-xs' : 'text-[#64748B]'
+                invoiceType === 'simple' ? 'bg-[#2161E8] text-white shadow-2xs' : 'text-[#64748B]'
               }`}
             >
               Simple
@@ -356,7 +356,7 @@ export const MobileBillingView: React.FC<MobileBillingViewProps> = ({
           <button
             type="button"
             onClick={onOpenNewBill}
-            className="flex items-center gap-1 px-2.5 py-1 bg-[#2563EB] text-white rounded-lg text-xs font-bold shadow-xs active:scale-95 transition-transform"
+            className="flex items-center gap-1 px-3 py-1.5 bg-[#2161E8] hover:bg-[#1D4ED8] text-white rounded-lg text-xs font-semibold shadow-2xs active:scale-95 transition-transform"
           >
             <Plus className="w-3.5 h-3.5" />
             <span>New</span>
@@ -612,8 +612,8 @@ export const MobileBillingView: React.FC<MobileBillingViewProps> = ({
 
       {/* 3. PROMINENT PRODUCT SEARCH BAR + VOICE + CAMERA SCAN BUTTON (MOBILE) */}
       <div className="relative mb-2.5">
-        <div className="relative flex items-center bg-white border-2 border-[#BFDBFE] rounded-xl shadow-xs p-1 focus-within:border-[#2563EB] focus-within:ring-2 focus-within:ring-[#2563EB]/20">
-          <Search className="w-4 h-4 text-[#2563EB] ml-2.5 shrink-0" />
+        <div className="relative flex items-center bg-white border border-[#CBD5E1] rounded-xl shadow-2xs p-1 focus-within:border-[#2161E8] focus-within:ring-2 focus-within:ring-[#2161E8]/15">
+          <Search className="w-4 h-4 text-[#2161E8] ml-2.5 shrink-0" />
           <input
             ref={searchInputRef}
             type="text"
@@ -651,11 +651,11 @@ export const MobileBillingView: React.FC<MobileBillingViewProps> = ({
             <button
               type="button"
               onClick={() => setIsCameraScannerOpen(true)}
-              className="px-3 sm:px-3.5 py-1.5 bg-[#DCFCE7] hover:bg-[#BBF7D0] active:scale-95 text-[#15803D] border border-[#86EFAC] rounded-lg text-xs font-bold flex items-center justify-center gap-1.5 shrink-0 transition-all cursor-pointer shadow-2xs"
+              className="px-3 py-1.5 bg-[#F8FAFC] hover:bg-[#EFF6FF] active:scale-95 text-[#10213F] border border-[#CBD5E1] rounded-lg text-xs font-semibold flex items-center justify-center gap-1.5 shrink-0 transition-all cursor-pointer"
               title="Scan barcode with phone camera"
             >
-              <Camera className="w-3.5 h-3.5 text-[#16A34A]" />
-              <span className="text-[11px] font-black tracking-wide">Scan Barcode</span>
+              <Camera className="w-3.5 h-3.5 text-[#2161E8]" />
+              <span className="text-[11px] font-semibold">Scan</span>
             </button>
           )}
         </div>
@@ -709,22 +709,22 @@ export const MobileBillingView: React.FC<MobileBillingViewProps> = ({
       </div>
 
       {items.length === 0 ? (
-        <div className="bg-white border border-[#D8E1EC] rounded-2xl p-6 text-center shadow-xs my-2 space-y-3">
+        <div className="bg-white border border-[#E2E8F0] rounded-2xl p-6 text-center shadow-2xs my-2 space-y-3">
           <button
             type="button"
             onClick={() => setIsCameraScannerOpen(true)}
-            className="w-full py-4 px-5 bg-[#DCFCE7] hover:bg-[#BBF7D0] text-[#15803D] border border-[#86EFAC] rounded-xl font-black text-sm flex items-center justify-center gap-2.5 shadow-2xs active:scale-95 transition-all cursor-pointer"
+            className="w-full py-3.5 px-5 bg-[#10213F] hover:bg-[#1A3363] text-white rounded-xl font-semibold text-sm flex items-center justify-center gap-2.5 shadow-2xs active:scale-95 transition-all cursor-pointer"
           >
-            <Camera className="w-5 h-5 text-[#16A34A]" />
+            <Camera className="w-4 h-4 text-[#E5AD45]" />
             <span>Scan Barcode</span>
           </button>
           <button
             type="button"
             onClick={() => setIsQuickPriceOpen(true)}
-            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 bg-[#FEF3C7] text-[#B45309] border border-[#FCD34D] rounded-lg text-xs font-bold active:scale-95 cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 bg-[#F8FAFC] hover:bg-[#F1F5F9] text-[#475569] border border-[#E2E8F0] rounded-lg text-xs font-semibold active:scale-95 cursor-pointer"
           >
             <Plus className="w-3.5 h-3.5" />
-            <span>+ Custom Item ₹</span>
+            <span>Custom Item ₹</span>
           </button>
         </div>
       ) : (
@@ -985,17 +985,17 @@ export const MobileBillingView: React.FC<MobileBillingViewProps> = ({
       )}
 
       {/* 5. FIXED BOTTOM CHECKOUT BAR (MOBILE ONLY) */}
-      <div className="fixed bottom-[60px] left-0 right-0 z-30 bg-white/95 backdrop-blur-md border-t border-[#D8E1EC] px-3 py-2 shadow-2xl flex items-center justify-between gap-2">
+      <div className="fixed bottom-[60px] left-0 right-0 z-30 bg-white/95 backdrop-blur-md border-t border-[#E2E8F0] px-3 py-2 shadow-[0_-4px_16px_rgba(16,33,63,0.06)] flex items-center justify-between gap-2">
         {/* Left: Total & Breakdown trigger */}
         <div 
           onClick={() => setIsBreakdownOpen(!isBreakdownOpen)}
           className="cursor-pointer shrink-0 min-w-0"
         >
-          <div className="text-[10px] text-[#64748B] flex items-center gap-1 font-semibold truncate">
+          <div className="text-[11px] text-[#64748B] flex items-center gap-1 font-medium truncate">
             <span>{items.length} item(s)</span>
-            <span className="text-[#2563EB] text-[9px] underline">Details</span>
+            <span className="text-[#2161E8] text-[10px] font-semibold">Details</span>
           </div>
-          <div className="text-base sm:text-lg font-black text-[#123B70] font-mono leading-tight">
+          <div className="text-base sm:text-lg font-bold text-[#10213F] tabular-nums leading-tight">
             {formatCurrency(totals.netPayable)}
           </div>
         </div>
@@ -1009,10 +1009,10 @@ export const MobileBillingView: React.FC<MobileBillingViewProps> = ({
               triggerHaptic(20);
               onFastSaveBill?.({ shouldPrint: false });
             }}
-            className="px-2.5 py-2 bg-emerald-50 hover:bg-emerald-100 disabled:opacity-40 text-emerald-800 border border-emerald-300 rounded-lg flex items-center gap-1 text-[11px] font-bold transition-all cursor-pointer active:scale-95"
+            className="px-2.5 py-2 bg-white hover:bg-[#F8FAFC] disabled:opacity-40 text-[#10213F] border border-[#E2E8F0] rounded-lg flex items-center gap-1 text-[11px] font-semibold transition-all cursor-pointer active:scale-95"
             title="Save Bill (No Print)"
           >
-            <Save className="w-3.5 h-3.5 text-emerald-700" />
+            <Save className="w-3.5 h-3.5 text-[#475569]" />
             <span>Save</span>
           </button>
 
@@ -1023,10 +1023,10 @@ export const MobileBillingView: React.FC<MobileBillingViewProps> = ({
               triggerHaptic(20);
               onFastSaveBill?.({ shouldPrint: true });
             }}
-            className="px-2.5 py-2 bg-amber-50 hover:bg-amber-100 disabled:opacity-40 text-amber-800 border border-amber-300 rounded-lg flex items-center gap-1 text-[11px] font-bold transition-all cursor-pointer active:scale-95"
+            className="px-2.5 py-2 bg-white hover:bg-[#F8FAFC] disabled:opacity-40 text-[#10213F] border border-[#E2E8F0] rounded-lg flex items-center gap-1 text-[11px] font-semibold transition-all cursor-pointer active:scale-95"
             title="Save & Print Bill"
           >
-            <Printer className="w-3.5 h-3.5 text-amber-700" />
+            <Printer className="w-3.5 h-3.5 text-[#475569]" />
             <span>Print</span>
           </button>
 
@@ -1038,7 +1038,7 @@ export const MobileBillingView: React.FC<MobileBillingViewProps> = ({
                 triggerHaptic(20);
                 onFastSaveBill?.({ shouldPrint: false, shareWhatsApp: true });
               }}
-              className="p-2 rounded-lg bg-[#25D366]/15 text-[#128C7E] border border-[#25D366]/50 cursor-pointer active:scale-95"
+              className="p-2 rounded-lg bg-white hover:bg-[#F0FDF4] text-[#15803D] border border-[#E2E8F0] cursor-pointer active:scale-95"
               title={`Send on WhatsApp to ${customerMobile}`}
             >
               <MessageSquare className="w-4 h-4" />
@@ -1053,7 +1053,7 @@ export const MobileBillingView: React.FC<MobileBillingViewProps> = ({
               triggerHaptic(30);
               onOpenQuickPay();
             }}
-            className="px-3.5 py-2 bg-[#2563EB] hover:bg-[#1D4ED8] disabled:opacity-50 text-white rounded-xl text-xs font-black flex items-center gap-1 shadow-md active:scale-95 transition-all cursor-pointer"
+            className="px-3.5 py-2 bg-[#2161E8] hover:bg-[#1D4ED8] disabled:opacity-50 text-white rounded-xl text-xs font-semibold flex items-center gap-1 shadow-xs active:scale-95 transition-all cursor-pointer"
           >
             <span className="whitespace-nowrap">Pay</span>
             <ArrowRight className="w-3.5 h-3.5" />

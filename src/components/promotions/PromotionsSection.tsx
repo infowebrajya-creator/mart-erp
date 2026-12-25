@@ -282,19 +282,79 @@ export const PromotionsSection: React.FC<PromotionsSectionProps> = ({ onToast })
             </select>
           </div>
 
-          {/* Promotions Table */}
-          <div className="bg-white border border-[#D8E1EC] rounded-xl overflow-x-auto shadow-2xs">
+          {/* Mobile Cards (< 768px) */}
+          <div className="md:hidden space-y-2.5 pb-16">
+            {filteredPromos.length === 0 ? (
+              <div className="bg-white border border-[#E2E8F0] rounded-xl p-8 text-center text-xs text-[#64748B]">
+                No promotions found. Click <strong>+ Create Promotion</strong> to add your first offer.
+              </div>
+            ) : (
+              filteredPromos.map((p) => (
+                <div key={p.id} className="bg-white border border-[#E2E8F0] rounded-xl p-3 space-y-2">
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <div className="font-semibold text-sm text-[#10213F] truncate">{p.name}</div>
+                      <div className="text-[11px] text-[#64748B] mt-0.5">
+                        {PROMO_TYPE_LABELS[p.promoType]}{p.code ? ` • Code: ${p.code}` : ''}
+                      </div>
+                    </div>
+                    <span
+                      className={`inline-block px-2 py-0.5 rounded-full text-[10px] font-semibold uppercase border shrink-0 ${
+                        STATUS_BADGE[p.effectiveStatus]
+                      }`}
+                    >
+                      {p.effectiveStatus === 'scheduled' ? 'Upcoming' : p.effectiveStatus}
+                    </span>
+                  </div>
+                  <div className="flex items-center justify-between text-xs pt-1 border-t border-[#F1F5F9]">
+                    <span className="font-mono font-semibold text-[#15803D]">{formatOfferSummary(p)}</span>
+                    <span className="font-mono text-[11px] text-[#64748B]">{p.startDate} → {p.endDate}</span>
+                  </div>
+                  <div className="flex items-center justify-end gap-1.5 pt-1">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setEditingPromo(p);
+                        setIsViewOnly(false);
+                        setIsFormOpen(true);
+                      }}
+                      className="px-2.5 py-1.5 rounded-lg border border-[#E2E8F0] bg-white text-xs font-medium text-[#334155] cursor-pointer"
+                    >
+                      Edit
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleToggleActive(p)}
+                      className="px-2.5 py-1.5 rounded-lg border border-[#E2E8F0] bg-white text-xs font-medium text-[#334155] cursor-pointer"
+                    >
+                      {p.status === 'active' || p.status === 'scheduled' ? 'Pause' : 'Activate'}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleDelete(p)}
+                      className="px-2.5 py-1.5 rounded-lg border border-[#E2E8F0] bg-white text-xs font-medium text-[#DC2626] cursor-pointer"
+                    >
+                      Delete
+                    </button>
+                  </div>
+                </div>
+              ))
+            )}
+          </div>
+
+          {/* Promotions Table (>= 768px Desktop & Tablet) */}
+          <div className="hidden md:block bg-white border border-[#E2E8F0] rounded-xl overflow-x-auto">
             <table className="w-full text-left border-collapse text-xs">
-              <thead className="bg-[#F8FAFC] text-[#475569] uppercase text-[10px] font-extrabold border-b border-[#E2E8F0]">
+              <thead className="bg-[#F8FAFC] text-[#475569] text-[11px] font-medium border-b border-[#E2E8F0]">
                 <tr>
-                  <th className="py-2.5 px-3">Promotion Name</th>
-                  <th className="py-2.5 px-3">Promotion Type</th>
-                  <th className="py-2.5 px-3">Applicable Products</th>
-                  <th className="py-2.5 px-3">Discount / Offer</th>
-                  <th className="py-2.5 px-3">Start Date</th>
-                  <th className="py-2.5 px-3">End Date</th>
-                  <th className="py-2.5 px-3">Start Time</th>
-                  <th className="py-2.5 px-3">End Time</th>
+                  <th className="py-2.5 px-3">Promotion name</th>
+                  <th className="py-2.5 px-3">Type</th>
+                  <th className="py-2.5 px-3">Applicable products</th>
+                  <th className="py-2.5 px-3">Discount / offer</th>
+                  <th className="py-2.5 px-3">Start date</th>
+                  <th className="py-2.5 px-3">End date</th>
+                  <th className="py-2.5 px-3">Start</th>
+                  <th className="py-2.5 px-3">End</th>
                   <th className="py-2.5 px-3 text-center">Status</th>
                   <th className="py-2.5 px-3 text-center">Actions</th>
                 </tr>

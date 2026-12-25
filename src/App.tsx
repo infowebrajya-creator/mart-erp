@@ -712,21 +712,21 @@ export function App() {
                       setIsEssentialReportsOpen(true);
                       setIsToolsMenuOpen(false);
                     }}
-                    className="w-full flex items-center gap-3 p-2 rounded-lg text-left hover:bg-blue-50 border border-transparent hover:border-blue-200 transition-all group cursor-pointer"
+                    className="w-full flex items-center gap-3 p-2 rounded-lg text-left hover:bg-[#F8FAFC] border border-transparent hover:border-[#E2E8F0] transition-colors group cursor-pointer"
                   >
-                    <div className="w-9 h-9 rounded-lg bg-blue-100 text-blue-700 border border-blue-200 flex items-center justify-center shrink-0 group-hover:bg-blue-700 group-hover:text-white transition-colors">
+                    <div className="w-9 h-9 rounded-lg bg-[#EFF6FF] text-[#2161E8] border border-[#DBEAFE] flex items-center justify-center shrink-0 group-hover:bg-[#2161E8] group-hover:text-white transition-colors">
                       <BarChart3 className="w-4 h-4" />
                     </div>
                     <div className="flex-1 min-w-0">
                       <div className="flex items-center justify-between gap-1">
-                        <span className="font-bold text-xs text-slate-800 group-hover:text-blue-950">
+                        <span className="font-semibold text-xs text-[#0F172A]">
                           Reports
                         </span>
-                        <span className="text-[10px] font-extrabold uppercase px-1.5 py-0.5 rounded bg-blue-100 text-blue-800">
+                        <span className="text-[10px] font-medium px-1.5 py-0.5 rounded bg-[#F1F5F9] text-[#475569]">
                           5 Essential
                         </span>
                       </div>
-                      <p className="text-[11px] text-slate-500 truncate mt-0.5">
+                      <p className="text-[11px] text-[#64748B] truncate mt-0.5">
                         Sales, Gross Profit, Low Stock, Khata & GST
                       </p>
                     </div>
@@ -740,21 +740,21 @@ export function App() {
                       setIsShareReportsOpen(true);
                       setIsToolsMenuOpen(false);
                     }}
-                    className="w-full flex items-center gap-3 p-2 rounded-lg text-left hover:bg-green-50 border border-transparent hover:border-green-200 transition-all group cursor-pointer"
+                    className="w-full flex items-center gap-3 p-2 rounded-lg text-left hover:bg-[#F8FAFC] border border-transparent hover:border-[#E2E8F0] transition-colors group cursor-pointer"
                   >
-                    <div className="w-9 h-9 rounded-lg bg-green-100 text-green-700 border border-green-200 flex items-center justify-center shrink-0 group-hover:bg-green-700 group-hover:text-white transition-colors">
+                    <div className="w-9 h-9 rounded-lg bg-[#F1F5F9] text-[#10213F] border border-[#E2E8F0] flex items-center justify-center shrink-0 group-hover:bg-[#10213F] group-hover:text-white transition-colors">
                       <FileSpreadsheet className="w-4 h-4" />
                     </div>
                     <div className="flex-1 min-w-0">
                       <div className="flex items-center justify-between gap-1">
-                        <span className="font-bold text-xs text-slate-800 group-hover:text-green-950">
+                        <span className="font-semibold text-xs text-[#0F172A]">
                           CA Reports
                         </span>
-                        <span className="text-[10px] font-extrabold uppercase px-1.5 py-0.5 rounded bg-green-100 text-green-800">
+                        <span className="text-[10px] font-medium px-1.5 py-0.5 rounded bg-[#F1F5F9] text-[#475569]">
                           Excel / PDF
                         </span>
                       </div>
-                      <p className="text-[11px] text-slate-500 truncate mt-0.5">
+                      <p className="text-[11px] text-[#64748B] truncate mt-0.5">
                         Share monthly sales & tax data with CA
                       </p>
                     </div>
@@ -768,21 +768,21 @@ export function App() {
                       setIsCashRegisterOpen(true);
                       setIsToolsMenuOpen(false);
                     }}
-                    className="w-full flex items-center gap-3 p-2 rounded-lg text-left hover:bg-amber-50 border border-transparent hover:border-amber-200 transition-all group cursor-pointer"
+                    className="w-full flex items-center gap-3 p-2 rounded-lg text-left hover:bg-[#F8FAFC] border border-transparent hover:border-[#E2E8F0] transition-colors group cursor-pointer"
                   >
-                    <div className="w-9 h-9 rounded-lg bg-amber-100 text-amber-700 border border-amber-200 flex items-center justify-center shrink-0 group-hover:bg-amber-600 group-hover:text-white transition-colors">
+                    <div className="w-9 h-9 rounded-lg bg-[#FFFBEB] text-[#B45309] border border-[#FDE68A] flex items-center justify-center shrink-0 group-hover:bg-[#B45309] group-hover:text-white transition-colors">
                       <Calculator className="w-4 h-4" />
                     </div>
                     <div className="flex-1 min-w-0">
                       <div className="flex items-center justify-between gap-1">
-                        <span className="font-bold text-xs text-slate-800 group-hover:text-amber-950">
+                        <span className="font-semibold text-xs text-[#0F172A]">
                           Cash Register
                         </span>
-                        <span className="text-[10px] font-extrabold uppercase px-1.5 py-0.5 rounded bg-amber-100 text-amber-800">
+                        <span className="text-[10px] font-medium px-1.5 py-0.5 rounded bg-[#F1F5F9] text-[#475569]">
                           Daily Cash
                         </span>
                       </div>
-                      <p className="text-[11px] text-slate-500 truncate mt-0.5">
+                      <p className="text-[11px] text-[#64748B] truncate mt-0.5">
                         Daily cash drawer & day-end balance
                       </p>
                     </div>
@@ -796,21 +796,21 @@ export function App() {
                       setIsSupportOpen(true);
                       setIsToolsMenuOpen(false);
                     }}
-                    className="w-full flex items-center gap-3 p-2 rounded-lg text-left hover:bg-red-50 border border-transparent hover:border-red-200 transition-all group cursor-pointer"
+                    className="w-full flex items-center gap-3 p-2 rounded-lg text-left hover:bg-[#F8FAFC] border border-transparent hover:border-[#E2E8F0] transition-colors group cursor-pointer"
                   >
-                    <div className="w-9 h-9 rounded-lg bg-red-100 text-red-600 border border-red-200 flex items-center justify-center shrink-0 group-hover:bg-red-600 group-hover:text-white transition-colors">
+                    <div className="w-9 h-9 rounded-lg bg-[#F1F5F9] text-[#10213F] border border-[#E2E8F0] flex items-center justify-center shrink-0 group-hover:bg-[#10213F] group-hover:text-white transition-colors">
                       <Headphones className="w-4 h-4" />
                     </div>
                     <div className="flex-1 min-w-0">
                       <div className="flex items-center justify-between gap-1">
-                        <span className="font-bold text-xs text-slate-800 group-hover:text-red-950">
+                        <span className="font-semibold text-xs text-[#0F172A]">
                           Support
                         </span>
-                        <span className="text-[10px] font-extrabold uppercase px-1.5 py-0.5 rounded bg-red-100 text-red-800">
+                        <span className="text-[10px] font-medium px-1.5 py-0.5 rounded bg-[#F1F5F9] text-[#475569]">
                           Helpline
                         </span>
                       </div>
-                      <p className="text-[11px] text-slate-500 truncate mt-0.5">
+                      <p className="text-[11px] text-[#64748B] truncate mt-0.5">
                         Call / WhatsApp: 9630013483
                       </p>
                     </div>
