@@ -9,6 +9,9 @@ import { useBatchStore } from '../../store/useBatchStore';
 import { useSettingsStore } from '../../store/useSettingsStore';
 import { Modal } from '../common/Modal';
 import { Badge } from '../common/Badge';
+import { Button } from '../common/Button';
+import { Input } from '../common/Input';
+import { Card } from '../common/Card';
 import { ProductDetailModal } from './ProductDetailModal';
 import { BulkImportModal } from './BulkImportModal';
 import { BarcodeGeneratorModal } from './BarcodeGeneratorModal';
@@ -475,85 +478,100 @@ export const ProductsSection: React.FC<ProductsSectionProps> = ({
   return (
     <div className="flex flex-col h-auto md:h-[calc(100vh-4.5rem)] gap-3 font-sans text-[#172B4D] pb-16 md:pb-0">
       {/* Top Header & Actions */}
-      <div className="flex flex-col lg:flex-row items-start lg:items-center justify-between bg-white border border-[#E2E8F0] rounded-xl p-3 sm:p-4 shrink-0 gap-3">
+      <Card padding="sm" className="sm:p-4 flex flex-col lg:flex-row items-start lg:items-center justify-between shrink-0 gap-3">
         <div>
-          <h2 className="text-base font-semibold text-[#0F172A] tracking-tight flex items-center gap-2">
+          <h2 className="text-base font-bold text-[#10213F] tracking-tight flex items-center gap-2">
             <span>Products & Catalog</span>
             <span className="text-xs font-mono tabular-nums font-normal text-[#64748B]">({products.length})</span>
           </h2>
           <p className="text-xs text-[#64748B] mt-0.5">Manage barcodes, pricing, GST slabs, and inline stock edits</p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-1.5 w-full lg:w-auto">
-          <button
+        <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-1.5 w-full lg:w-auto">
+          <Button
+            variant="outline"
+            size="sm"
             onClick={handleRunTestSuite}
-            className="px-2.5 py-1.5 bg-white hover:bg-[#F8FAFC] text-[#334155] border border-[#E2E8F0] rounded-lg text-xs font-medium flex items-center gap-1.5 transition-colors cursor-pointer"
+            leftIcon={<ShieldCheck className="w-3.5 h-3.5 text-[#64748B]" />}
             title="Run 6 import validation safety tests"
           >
-            <ShieldCheck className="w-3.5 h-3.5 text-[#64748B]" /> Tests
-          </button>
+            Tests
+          </Button>
 
-          <button
+          <Button
+            variant="outline"
+            size="sm"
             onClick={() => setIsScannerOpen(true)}
-            className="px-2.5 py-1.5 bg-white hover:bg-[#F8FAFC] text-[#334155] border border-[#E2E8F0] rounded-lg text-xs font-medium flex items-center gap-1.5 transition-colors cursor-pointer"
+            leftIcon={<Camera className="w-3.5 h-3.5 text-[#64748B]" />}
             title="Scan purchase bill with AI camera"
           >
-            <Camera className="w-3.5 h-3.5 text-[#64748B]" /> Scan Bill
-          </button>
+            Scan Bill
+          </Button>
 
-          <button
+          <Button
+            variant="outline"
+            size="sm"
             onClick={() => {
               setScannerMode('catalog');
               setIsBarcodeScannerOpen(true);
             }}
-            className="px-2.5 py-1.5 bg-white hover:bg-[#F8FAFC] text-[#334155] border border-[#E2E8F0] rounded-lg text-xs font-medium flex items-center gap-1.5 transition-colors cursor-pointer"
+            leftIcon={<Scan className="w-3.5 h-3.5 text-[#64748B]" />}
             title="Scan item barcode to view or quickly create"
           >
-            <Scan className="w-3.5 h-3.5 text-[#64748B]" /> Scan Item
-          </button>
+            Scan Item
+          </Button>
 
-          <button
+          <Button
+            variant="outline"
+            size="sm"
             onClick={() => setIsBulkImportOpen(true)}
-            className="px-2.5 py-1.5 bg-white hover:bg-[#F8FAFC] text-[#334155] border border-[#E2E8F0] rounded-lg text-xs font-medium flex items-center gap-1.5 transition-colors cursor-pointer"
+            leftIcon={<Upload className="w-3.5 h-3.5 text-[#64748B]" />}
           >
-            <Upload className="w-3.5 h-3.5 text-[#64748B]" /> Import
-          </button>
+            Import
+          </Button>
 
-          <button
+          <Button
+            variant="outline"
+            size="sm"
             onClick={exportCSV}
-            className="px-2.5 py-1.5 bg-white hover:bg-[#F8FAFC] text-[#334155] border border-[#E2E8F0] rounded-lg text-xs font-medium flex items-center gap-1.5 transition-colors cursor-pointer"
+            leftIcon={<Download className="w-3.5 h-3.5 text-[#64748B]" />}
           >
-            <Download className="w-3.5 h-3.5 text-[#64748B]" /> Export
-          </button>
+            Export
+          </Button>
 
-          <button
+          <Button
+            variant="outline"
+            size="sm"
             onClick={() => {
               setBarcodeTargetProduct(null);
               setIsBarcodeModalOpen(true);
             }}
-            className="px-2.5 py-1.5 bg-white hover:bg-[#F8FAFC] text-[#334155] border border-[#E2E8F0] rounded-lg text-xs font-medium flex items-center gap-1.5 transition-colors cursor-pointer"
+            leftIcon={<Tag className="w-3.5 h-3.5 text-[#64748B]" />}
             title="Generate and print barcode stickers & price labels"
           >
-            <Tag className="w-3.5 h-3.5 text-[#64748B]" /> Labels
-          </button>
+            Labels
+          </Button>
 
-          <button
-            type="button"
+          <Button
+            variant="outline"
+            size="sm"
             onClick={() => setIsManageCategoriesOpen(true)}
-            className="px-2.5 py-1.5 bg-white hover:bg-[#F8FAFC] text-[#334155] border border-[#E2E8F0] rounded-lg text-xs font-medium flex items-center gap-1.5 transition-colors cursor-pointer"
+            leftIcon={<Layers className="w-3.5 h-3.5 text-[#64748B]" />}
             title="Create or delete product categories"
           >
-            <Layers className="w-3.5 h-3.5 text-[#64748B]" /> Categories
-          </button>
+            Categories
+          </Button>
 
-          <button
+          <Button
+            variant="primary"
+            size="sm"
             onClick={handleOpenAddModal}
-            className="px-3.5 py-1.5 bg-[#2563EB] hover:bg-[#1D4ED8] text-white rounded-lg text-xs font-medium flex items-center gap-1.5 transition-colors cursor-pointer"
+            leftIcon={<Plus className="w-3.5 h-3.5" />}
           >
-            <Plus className="w-3.5 h-3.5" /> Add Product
-          </button>
+            Add Product
+          </Button>
         </div>
-      </div>
+      </Card>
 
       {/* Test Suite Results Banner */}
       {testResults && (
@@ -574,36 +592,38 @@ export const ProductsSection: React.FC<ProductsSectionProps> = ({
       )}
 
       {/* Filter & Search Bar */}
-      <div className="bg-white border border-[#D8E1EC] rounded-xl p-3 shrink-0 shadow-sm space-y-2.5">
+      <Card padding="sm" className="shrink-0 space-y-2.5">
         <div className="grid grid-cols-12 gap-2">
-          <div className="col-span-12 md:col-span-6 relative">
-            <Search className="w-4 h-4 absolute left-3 top-3 text-[#64748B]" />
-            <input
+          <div className="col-span-12 md:col-span-6">
+            <Input
               ref={searchInputRef}
               type="text"
               placeholder="Search by Product Name, SKU, Barcode, HSN Code..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              className="w-full pl-9 pr-12 py-2 bg-white border border-[#D8E1EC] rounded-lg text-xs text-[#172B4D] placeholder-[#94A3B8] focus:outline-none focus:border-[#2563EB] shadow-xs font-mono"
+              leftIcon={<Search className="w-4 h-4" />}
+              rightElement={
+                <button
+                  type="button"
+                  onClick={() => {
+                    setScannerMode('catalog');
+                    setIsBarcodeScannerOpen(true);
+                  }}
+                  className="p-1 text-[#64748B] hover:text-[#2161E8] hover:bg-[#EFF6FF] rounded-md transition-colors cursor-pointer"
+                  title="Scan item barcode with camera"
+                >
+                  <Camera className="w-4 h-4" />
+                </button>
+              }
+              className="text-xs font-mono"
             />
-            <button
-              type="button"
-              onClick={() => {
-                setScannerMode('catalog');
-                setIsBarcodeScannerOpen(true);
-              }}
-              className="absolute right-1.5 top-1.5 p-1 text-[#64748B] hover:text-[#2563EB] hover:bg-blue-50 rounded-md transition-colors"
-              title="Scan item barcode with camera"
-            >
-              <Camera className="w-4 h-4" />
-            </button>
           </div>
 
           <div className="col-span-6 md:col-span-3">
             <select
               value={selectedCategory}
               onChange={(e) => setSelectedCategory(e.target.value)}
-              className="w-full px-3 py-2 bg-white border border-[#D8E1EC] rounded-lg text-xs text-[#172B4D] focus:outline-none focus:border-[#2563EB] font-medium"
+              className="w-full h-9 px-3 bg-white border border-[#CBD5E1] rounded-lg text-xs text-[#10213F] focus:outline-none focus:border-[#2161E8] font-normal"
             >
               {allCategories.map(cat => (
                 <option key={cat} value={cat}>{cat}</option>
@@ -615,7 +635,7 @@ export const ProductsSection: React.FC<ProductsSectionProps> = ({
             <select
               value={statusFilter}
               onChange={(e) => setStatusFilter(e.target.value as any)}
-              className="w-full px-3 py-2 bg-white border border-[#D8E1EC] rounded-lg text-xs text-[#172B4D] focus:outline-none focus:border-[#2563EB] font-medium"
+              className="w-full h-9 px-3 bg-white border border-[#CBD5E1] rounded-lg text-xs text-[#10213F] focus:outline-none focus:border-[#2161E8] font-normal"
             >
               <option value="all">All Statuses (Active & Inactive)</option>
               <option value="active">Active Only</option>
@@ -633,10 +653,10 @@ export const ProductsSection: React.FC<ProductsSectionProps> = ({
                 key={cat}
                 type="button"
                 onClick={() => setSelectedCategory(cat)}
-                className={`px-2.5 py-1 rounded-full text-[11px] font-bold whitespace-nowrap transition-all shrink-0 cursor-pointer ${
+                className={`px-2.5 py-1 rounded-full text-[11px] font-medium whitespace-nowrap transition-all shrink-0 cursor-pointer ${
                   isSelected
-                    ? 'bg-[#2563EB] text-white shadow-xs'
-                    : 'bg-[#F1F5F9] text-[#64748B] hover:text-[#172B4D] border border-[#E2E8F0]'
+                    ? 'bg-[#2161E8] text-white'
+                    : 'bg-[#F8FAFC] text-[#475569] hover:text-[#10213F] border border-[#E2E8F0]'
                 }`}
               >
                 {cat}
@@ -644,153 +664,188 @@ export const ProductsSection: React.FC<ProductsSectionProps> = ({
             );
           })}
         </div>
-      </div>
+      </Card>
 
       {/* Main Content Area: Responsive Mobile Cards + Desktop Dense Table */}
       <div className="flex-1 min-h-0 flex flex-col">
         {/* 1. MOBILE PRODUCT CARDS VIEW (< 768px; tablets >= 768px use Desktop layout) */}
         <div className="md:hidden flex-1 overflow-y-auto space-y-2.5 pb-20">
           {filteredProducts.length === 0 ? (
-            <div className="bg-white border border-[#D8E1EC] rounded-2xl p-8 text-center text-[#64748B] shadow-xs">
-              <Package className="w-10 h-10 mx-auto mb-2 text-[#94A3B8]" />
-              <div className="font-bold text-[#172B4D]">No products found</div>
-              <button onClick={handleOpenAddModal} className="mt-2 text-xs text-[#2563EB] hover:underline font-bold cursor-pointer">
+            <Card padding="lg" className="text-center text-[#64748B]">
+              <Package className="w-9 h-9 mx-auto mb-2 text-[#94A3B8]" />
+              <div className="font-semibold text-[#10213F]">No products found</div>
+              <Button variant="ghost" size="sm" onClick={handleOpenAddModal} className="mt-2 text-[#2161E8]">
                 + Add New Product
-              </button>
-            </div>
+              </Button>
+            </Card>
           ) : (
-            paginatedProducts.map((prod) => {
-              const isLowStock = prod.stockQty <= prod.minStockLevel;
-              const isOut = prod.stockQty <= 0;
-              return (
-                <div
-                  key={prod.id}
-                  className={`bg-white border border-[#D8E1EC] rounded-xl p-3 shadow-xs space-y-2 transition-all ${
-                    !prod.isActive ? 'opacity-60 bg-[#F8FAFC]' : ''
-                  }`}
-                >
-                  {/* Card Title & Category */}
-                  <div className="flex items-start justify-between gap-2">
-                    <div className="min-w-0 flex-1">
-                      <div className="text-xs font-black text-[#172B4D] leading-snug">
-                        {prod.name}
+            <>
+              {paginatedProducts.map((prod) => {
+                const isLowStock = prod.stockQty <= prod.minStockLevel;
+                const isOut = prod.stockQty <= 0;
+                return (
+                  <Card
+                    key={prod.id}
+                    padding="sm"
+                    className={`space-y-2.5 transition-all ${
+                      !prod.isActive ? 'opacity-60 bg-[#F8FAFC]' : ''
+                    }`}
+                  >
+                    {/* Card Title & Category */}
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0 flex-1">
+                        <div className="text-xs font-semibold text-[#10213F] leading-snug break-words">
+                          {prod.name}
+                        </div>
+                        <div className="text-[11px] text-[#64748B] mt-0.5 flex flex-wrap items-center gap-x-1.5 gap-y-0.5">
+                          {prod.barcode && <span className="font-mono text-[#2161E8] font-medium">{prod.barcode}</span>}
+                          <span>{prod.barcode ? '• ' : ''}{prod.category}</span>
+                          <span>• {prod.gstRate}% GST</span>
+                        </div>
                       </div>
-                      <div className="text-[10px] text-[#64748B] font-mono mt-0.5 flex flex-wrap items-center gap-1.5">
-                        {prod.barcode && <span className="text-[#2563EB] font-bold">{prod.barcode}</span>}
-                        <span>{prod.barcode ? '• ' : ''}{prod.category}</span>
-                        <span>• {prod.gstRate}% GST</span>
-                      </div>
+
+                      <Badge variant={prod.isActive ? 'emerald' : 'rose'}>
+                        {prod.isActive ? 'ACTIVE' : 'INACTIVE'}
+                      </Badge>
                     </div>
 
-                    <Badge variant={prod.isActive ? 'emerald' : 'rose'}>
-                      {prod.isActive ? 'ACTIVE' : 'INACTIVE'}
-                    </Badge>
-                  </div>
-
-                  {/* Pricing & Stock Row */}
-                  <div className="flex items-center justify-between pt-1 border-t border-gray-100">
-                    <div>
-                      <div className="flex items-baseline gap-1.5">
-                        <span className="text-sm font-black text-[#15803D] font-mono">
-                          ₹{prod.saleRate.toFixed(2)}
-                        </span>
-                        {prod.mrp > prod.saleRate && (
-                          <span className="text-[10px] text-[#94A3B8] line-through font-mono">
-                            MRP ₹{prod.mrp.toFixed(2)}
+                    {/* Pricing & Stock Row */}
+                    <div className="flex items-center justify-between gap-2 pt-1.5 border-t border-[#F1F5F9]">
+                      <div className="min-w-0">
+                        <div className="flex items-baseline gap-1.5">
+                          <span className="text-sm font-bold text-[#10213F] tabular-nums">
+                            ₹{prod.saleRate.toFixed(2)}
                           </span>
-                        )}
+                          {prod.mrp > prod.saleRate && (
+                            <span className="text-[11px] text-[#94A3B8] line-through tabular-nums">
+                              MRP ₹{prod.mrp.toFixed(2)}
+                            </span>
+                          )}
+                        </div>
+                        <span className="text-[11px] text-[#64748B] tabular-nums">
+                          Cost: ₹{prod.purchaseRate.toFixed(2)}
+                        </span>
                       </div>
-                      <span className="text-[10px] text-[#64748B] font-mono">
-                        Cost: ₹{prod.purchaseRate.toFixed(2)}
-                      </span>
+
+                      {/* Stock Pill & Quick Adjust Button */}
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setStockProduct(prod);
+                          setStockChangeQty(10);
+                          setIsStockModalOpen(true);
+                        }}
+                        className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-medium transition-all cursor-pointer active:scale-95 shrink-0 ${
+                          isOut
+                            ? 'bg-[#FEE2E2] text-[#B91C1C] border border-[#FCA5A5]'
+                            : isLowStock
+                            ? 'bg-[#FEF3C7] text-[#B45309] border border-[#FDE68A]'
+                            : 'bg-[#F0FDF4] text-[#15803D] border border-[#BBF7D0]'
+                        }`}
+                        title="Adjust Stock"
+                      >
+                        <span className="tabular-nums">{prod.stockQty} {prod.unit}</span>
+                        {isLowStock && <AlertTriangle className="w-3 h-3 text-[#B45309]" />}
+                        <span className="text-[10px] opacity-80 underline ml-0.5">Edit</span>
+                      </button>
                     </div>
 
-                    {/* Stock Pill & Quick Adjust Button */}
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setStockProduct(prod);
-                        setStockChangeQty(10);
-                        setIsStockModalOpen(true);
-                      }}
-                      className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-bold transition-all shadow-2xs cursor-pointer active:scale-95 ${
-                        isOut
-                          ? 'bg-[#FEE2E2] text-[#B91C1C] border border-[#FCA5A5]'
-                          : isLowStock
-                          ? 'bg-[#FEF3C7] text-[#B45309] border border-[#FDE68A]'
-                          : 'bg-[#F0FDF4] text-[#15803D] border border-[#BBF7D0]'
-                      }`}
-                      title="Adjust Stock"
-                    >
-                      <span>{prod.stockQty} {prod.unit}</span>
-                      {isLowStock && <AlertTriangle className="w-3 h-3 text-[#B45309]" />}
-                      <span className="text-[10px] opacity-70 underline ml-0.5">+Edit</span>
-                    </button>
-                  </div>
+                    {/* Action Buttons Row (fits 360px cleanly) */}
+                    <div className="flex flex-wrap items-center justify-between gap-1.5 pt-1.5 border-t border-dashed border-[#E2E8F0]">
+                      <div className="flex flex-wrap items-center gap-1">
+                        <Button
+                          variant="outline"
+                          size="xs"
+                          onClick={() => setBatchTargetProduct(prod)}
+                          leftIcon={<Layers className="w-3 h-3 text-[#64748B]" />}
+                          title="Add / Edit MRP Batches"
+                        >
+                          Batch
+                        </Button>
+                        <Button
+                          variant="outline"
+                          size="xs"
+                          onClick={() => { setBarcodeTargetProduct(prod); setIsBarcodeModalOpen(true); }}
+                          leftIcon={<Tag className="w-3 h-3 text-[#64748B]" />}
+                          title="Print Barcode Labels"
+                        >
+                          Tag
+                        </Button>
+                        <Button
+                          variant="outline"
+                          size="xs"
+                          onClick={() => { setViewingProduct(prod); setIsDetailModalOpen(true); }}
+                          leftIcon={<Eye className="w-3 h-3 text-[#64748B]" />}
+                        >
+                          View
+                        </Button>
+                        <Button
+                          variant="secondary"
+                          size="xs"
+                          onClick={() => handleOpenEditModal(prod)}
+                          leftIcon={<Edit className="w-3 h-3 text-[#2161E8]" />}
+                        >
+                          Edit
+                        </Button>
+                      </div>
 
-                  {/* Action Buttons Row */}
-                  <div className="flex items-center justify-end gap-1.5 pt-1 border-t border-dashed border-gray-100">
-                    <button
-                      type="button"
-                      onClick={() => setBatchTargetProduct(prod)}
-                      className="px-2 py-1 bg-[#F0FDF4] hover:bg-[#DCFCE7] text-[#15803D] border border-[#86EFAC] rounded-lg text-xs font-bold flex items-center gap-1 transition-colors"
-                      title="Add / Edit MRP Batches"
+                      <div className="flex items-center gap-1">
+                        <button
+                          type="button"
+                          onClick={() => toggleProductActiveStatus(prod.id)}
+                          className={`p-1.5 rounded-lg border border-[#E2E8F0] transition-colors cursor-pointer ${
+                            prod.isActive ? 'text-[#64748B] hover:text-[#B91C1C] hover:bg-red-50' : 'text-[#15803D] bg-green-50'
+                          }`}
+                          title={prod.isActive ? 'Deactivate' : 'Activate'}
+                        >
+                          <Power className="w-3.5 h-3.5" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => void handleDelete(prod.id, prod.name)}
+                          className="p-1.5 rounded-lg border border-[#E2E8F0] text-[#DC2626] hover:bg-[#FEF2F2] transition-colors cursor-pointer"
+                          title="Delete Product"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    </div>
+                  </Card>
+                );
+              })}
+
+              {/* Mobile Pagination */}
+              {filteredProducts.length > pageSize && (
+                <Card padding="sm" className="flex items-center justify-between text-xs text-[#64748B]">
+                  <span className="tabular-nums">
+                    Page <strong className="text-[#10213F]">{currentPage}</strong> / {totalPages}
+                  </span>
+                  <div className="flex items-center gap-1.5">
+                    <Button
+                      variant="outline"
+                      size="xs"
+                      disabled={currentPage === 1}
+                      onClick={() => setCurrentPage(p => Math.max(1, p - 1))}
                     >
-                      <Layers className="w-3.5 h-3.5" />
-                      <span>Batch</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => { setBarcodeTargetProduct(prod); setIsBarcodeModalOpen(true); }}
-                      className="px-2 py-1 bg-[#EFF6FF] hover:bg-[#DBEAFE] text-[#1D4ED8] rounded-lg text-xs font-semibold flex items-center gap-1 transition-colors"
-                      title="Print Barcode Labels"
+                      Prev
+                    </Button>
+                    <Button
+                      variant="outline"
+                      size="xs"
+                      disabled={currentPage === totalPages}
+                      onClick={() => setCurrentPage(p => Math.min(totalPages, p + 1))}
                     >
-                      <Tag className="w-3.5 h-3.5 text-[#2563EB]" />
-                      <span>Tag</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => { setViewingProduct(prod); setIsDetailModalOpen(true); }}
-                      className="px-2.5 py-1 bg-[#F1F5F9] hover:bg-[#DBEAFE] text-[#172B4D] rounded-lg text-xs font-semibold flex items-center gap-1 transition-colors"
-                    >
-                      <Eye className="w-3.5 h-3.5 text-[#2563EB]" />
-                      <span>View</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => handleOpenEditModal(prod)}
-                      className="px-2.5 py-1 bg-[#DBEAFE] hover:bg-[#BFDBFE] text-[#123B70] rounded-lg text-xs font-bold flex items-center gap-1 transition-colors"
-                    >
-                      <Edit className="w-3.5 h-3.5 text-[#2563EB]" />
-                      <span>Edit</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => toggleProductActiveStatus(prod.id)}
-                      className={`p-1.5 rounded-lg transition-colors ${
-                        prod.isActive ? 'text-[#64748B] hover:text-[#B91C1C] hover:bg-red-50' : 'text-[#15803D] bg-green-50'
-                      }`}
-                      title={prod.isActive ? 'Deactivate' : 'Activate'}
-                    >
-                      <Power className="w-4 h-4" />
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => void handleDelete(prod.id, prod.name)}
-                      className="p-1.5 rounded-lg text-[#E11D48] hover:bg-[#FFF1F2] transition-colors cursor-pointer"
-                      title="Delete Product"
-                    >
-                      <Trash2 className="w-4 h-4" />
-                    </button>
+                      Next
+                    </Button>
                   </div>
-                </div>
-              );
-            })
+                </Card>
+              )}
+            </>
           )}
         </div>
 
         {/* 2. DESKTOP & TABLET DENSE TABLE VIEW (>= 768px) */}
-        <div className="hidden md:flex flex-1 bg-white border border-[#D8E1EC] rounded-xl overflow-hidden flex-col min-h-0 shadow-sm">
+        <div className="hidden md:flex flex-1 bg-white border border-[#E2E8F0] rounded-xl overflow-hidden flex-col min-h-0">
           <div className="overflow-x-auto overflow-y-auto flex-1">
             <table className="w-full text-left border-collapse text-xs">
               <thead className="bg-[#F8FAFC] text-[#475569] font-medium sticky top-0 border-b border-[#E2E8F0] text-[11px]">
@@ -1020,32 +1075,32 @@ export const ProductsSection: React.FC<ProductsSectionProps> = ({
 
           {/* Clean Pagination Bar */}
           {filteredProducts.length > pageSize && (
-            <div className="bg-white border-t border-[#D8E1EC] px-3.5 py-2 flex items-center justify-between text-xs text-[#64748B] shrink-0 rounded-b-xl">
-              <div>
-                Showing <span className="font-bold text-[#172B4D]">{(currentPage - 1) * pageSize + 1}</span> to{' '}
-                <span className="font-bold text-[#172B4D]">{Math.min(currentPage * pageSize, filteredProducts.length)}</span> of{' '}
-                <span className="font-bold text-[#172B4D]">{filteredProducts.length}</span> items
+            <div className="bg-white border-t border-[#E2E8F0] px-3.5 py-2 flex items-center justify-between text-xs text-[#64748B] shrink-0 rounded-b-xl">
+              <div className="tabular-nums">
+                Showing <span className="font-semibold text-[#10213F]">{(currentPage - 1) * pageSize + 1}</span> to{' '}
+                <span className="font-semibold text-[#10213F]">{Math.min(currentPage * pageSize, filteredProducts.length)}</span> of{' '}
+                <span className="font-semibold text-[#10213F]">{filteredProducts.length}</span> items
               </div>
               <div className="flex items-center gap-1.5">
-                <button
-                  type="button"
+                <Button
+                  variant="outline"
+                  size="xs"
                   disabled={currentPage === 1}
                   onClick={() => setCurrentPage(p => Math.max(1, p - 1))}
-                  className="px-2.5 py-1 rounded border border-[#D8E1EC] font-semibold bg-white disabled:opacity-40 disabled:cursor-not-allowed hover:bg-[#F5F9FF] text-[#172B4D] transition-colors cursor-pointer"
                 >
                   Prev
-                </button>
-                <span className="px-2 font-mono font-bold text-[#172B4D]">
+                </Button>
+                <span className="px-2 font-mono font-medium tabular-nums text-[#10213F]">
                   {currentPage} / {totalPages}
                 </span>
-                <button
-                  type="button"
+                <Button
+                  variant="outline"
+                  size="xs"
                   disabled={currentPage === totalPages}
                   onClick={() => setCurrentPage(p => Math.min(totalPages, p + 1))}
-                  className="px-2.5 py-1 rounded border border-[#D8E1EC] font-semibold bg-white disabled:opacity-40 disabled:cursor-not-allowed hover:bg-[#F5F9FF] text-[#172B4D] transition-colors cursor-pointer"
                 >
                   Next
-                </button>
+                </Button>
               </div>
             </div>
           )}
