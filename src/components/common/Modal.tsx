@@ -9,6 +9,7 @@ interface ModalProps {
   subtitle?: string;
   children: React.ReactNode;
   maxWidth?: 'sm' | 'md' | 'lg' | 'xl' | '2xl' | '3xl' | '4xl' | '5xl';
+  fullScreenOnMobile?: boolean;
 }
 
 export const Modal: React.FC<ModalProps> = ({
@@ -17,7 +18,8 @@ export const Modal: React.FC<ModalProps> = ({
   title,
   subtitle,
   children,
-  maxWidth = '2xl'
+  maxWidth = '2xl',
+  fullScreenOnMobile = false
 }) => {
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -43,10 +45,18 @@ export const Modal: React.FC<ModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-2.5 sm:p-4 bg-[#172B4D]/50 backdrop-blur-xs animate-in fade-in duration-150">
-      <div 
+    <div
+      className={clsx(
+        'fixed inset-0 z-50 flex items-center justify-center bg-[#172B4D]/50 backdrop-blur-xs animate-in fade-in duration-150',
+        fullScreenOnMobile ? 'p-0 sm:p-4' : 'p-2.5 sm:p-4'
+      )}
+    >
+      <div
         className={clsx(
-          'w-full bg-white border border-[#D8E1EC] rounded-xl shadow-xl overflow-hidden flex flex-col max-h-[94vh] sm:max-h-[90vh]',
+          'w-full bg-white border-[#D8E1EC] shadow-xl overflow-hidden flex flex-col',
+          fullScreenOnMobile
+            ? 'h-[100dvh] max-h-[100dvh] rounded-none border-0 sm:h-auto sm:max-h-[90vh] sm:rounded-xl sm:border'
+            : 'border rounded-xl max-h-[94vh] sm:max-h-[90vh]',
           maxWidthClasses[maxWidth]
         )}
       >

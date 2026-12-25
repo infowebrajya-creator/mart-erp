@@ -914,85 +914,91 @@ export const BarcodeGeneratorModal: React.FC<BarcodeGeneratorModalProps> = ({
       onClose={onClose}
       title="Barcode Sticker & Price Label Generator"
       subtitle="Print ready-to-peel barcode stickers for retail shelves & stationary items"
-      maxWidth="4xl"
+      maxWidth="5xl"
+      fullScreenOnMobile
     >
-      <div className="space-y-4">
-        {/* Top Controls: Layout Selector & Print Button */}
-        <div className="flex flex-wrap items-center justify-between gap-3 p-3 bg-[#F5F9FF] border border-[#D8E1EC] rounded-xl">
-          <div className="flex items-center gap-2">
-            <span className="text-xs font-bold text-[#172B4D]">Label Format:</span>
-            <div className="inline-flex flex-wrap bg-white border border-[#D8E1EC] p-0.5 rounded-lg text-xs font-bold shadow-2xs">
+      <div className="space-y-3 sm:space-y-4 overflow-x-hidden">
+        {/* Top Controls: Layout Selector & Print Buttons (Mobile-first, zero horizontal overflow) */}
+        <div className="flex flex-col gap-2.5 p-2.5 sm:p-3 bg-[#F5F9FF] border border-[#D8E1EC] rounded-xl">
+          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+            <div className="flex flex-col sm:flex-row sm:items-center gap-1.5 sm:gap-2 min-w-0">
+              <span className="text-[11px] sm:text-xs font-extrabold text-[#172B4D] shrink-0">Label Format:</span>
+              <div className="grid grid-cols-2 sm:inline-flex bg-white border border-[#D8E1EC] p-0.5 rounded-lg text-[11px] sm:text-xs font-bold shadow-2xs gap-0.5 sm:gap-0">
+                <button
+                  type="button"
+                  onClick={() => handleSelectLayout('Thermal-50x25')}
+                  className={`px-2.5 py-1.5 sm:py-1 rounded-md transition-colors cursor-pointer flex items-center justify-center sm:justify-start gap-1.5 truncate ${
+                    selectedLayout === 'Thermal-50x25' ? 'bg-[#2563EB] text-white shadow-xs' : 'text-[#64748B] hover:text-[#172B4D]'
+                  }`}
+                >
+                  <Tag className="w-3.5 h-3.5 shrink-0" /> <span>TVS 1-Up (50×25)</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleSelectLayout('Thermal-100x25-2Up')}
+                  className={`px-2.5 py-1.5 sm:py-1 rounded-md transition-colors cursor-pointer flex items-center justify-center sm:justify-start gap-1.5 truncate ${
+                    selectedLayout === 'Thermal-100x25-2Up' ? 'bg-[#2563EB] text-white shadow-xs' : 'text-[#64748B] hover:text-[#172B4D]'
+                  }`}
+                >
+                  <Tag className="w-3.5 h-3.5 shrink-0" /> <span>TVS 2-Up (×2)</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleSelectLayout('A4-24')}
+                  className={`px-2.5 py-1.5 sm:py-1 rounded-md transition-colors cursor-pointer flex items-center justify-center sm:justify-start gap-1.5 truncate ${
+                    selectedLayout === 'A4-24' ? 'bg-[#2563EB] text-white shadow-xs' : 'text-[#64748B] hover:text-[#172B4D]'
+                  }`}
+                >
+                  <LayoutGrid className="w-3.5 h-3.5 shrink-0" /> <span>A4 - 24 (3×8)</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleSelectLayout('A4-40')}
+                  className={`px-2.5 py-1.5 sm:py-1 rounded-md transition-colors cursor-pointer flex items-center justify-center sm:justify-start gap-1.5 truncate ${
+                    selectedLayout === 'A4-40' ? 'bg-[#2563EB] text-white shadow-xs' : 'text-[#64748B] hover:text-[#172B4D]'
+                  }`}
+                >
+                  <LayoutGrid className="w-3.5 h-3.5 shrink-0" /> <span>A4 - 40 (4×10)</span>
+                </button>
+              </div>
+            </div>
+
+            <div className="flex items-center justify-between sm:justify-end gap-2">
+              <span className="text-[11px] sm:text-xs font-mono font-bold text-[#15803D] bg-emerald-50 px-2.5 py-1 rounded-md border border-emerald-200 whitespace-nowrap">
+                {pageEstimate}
+              </span>
               <button
                 type="button"
-                onClick={() => handleSelectLayout('Thermal-50x25')}
-                className={`px-3 py-1 rounded-md transition-colors cursor-pointer flex items-center gap-1.5 ${
-                  selectedLayout === 'Thermal-50x25' ? 'bg-[#2563EB] text-white shadow-xs' : 'text-[#64748B] hover:text-[#172B4D]'
+                onClick={() => setShowCalibration((v) => !v)}
+                className={`px-2.5 sm:px-3 py-1.5 sm:py-2 rounded-lg text-[11px] sm:text-xs font-bold flex items-center gap-1.5 border transition-colors cursor-pointer whitespace-nowrap ${
+                  showCalibration
+                    ? 'bg-[#0F172A] text-white border-[#0F172A]'
+                    : 'bg-white hover:bg-[#F8FAFC] text-[#172B4D] border-[#CBD5E1]'
                 }`}
+                title="Calibrate TVS LP 46 Dlite width, height, 2-up gap & X/Y offset"
               >
-                <Tag className="w-3.5 h-3.5" /> TVS 1-Up (50×25mm)
-              </button>
-              <button
-                type="button"
-                onClick={() => handleSelectLayout('Thermal-100x25-2Up')}
-                className={`px-3 py-1 rounded-md transition-colors cursor-pointer flex items-center gap-1.5 ${
-                  selectedLayout === 'Thermal-100x25-2Up' ? 'bg-[#2563EB] text-white shadow-xs' : 'text-[#64748B] hover:text-[#172B4D]'
-                }`}
-              >
-                <Tag className="w-3.5 h-3.5" /> TVS 2-Up (50×25mm ×2)
-              </button>
-              <button
-                type="button"
-                onClick={() => handleSelectLayout('A4-24')}
-                className={`px-3 py-1 rounded-md transition-colors cursor-pointer flex items-center gap-1.5 ${
-                  selectedLayout === 'A4-24' ? 'bg-[#2563EB] text-white shadow-xs' : 'text-[#64748B] hover:text-[#172B4D]'
-                }`}
-              >
-                <LayoutGrid className="w-3.5 h-3.5" /> A4 - 24 (3x8)
-              </button>
-              <button
-                type="button"
-                onClick={() => handleSelectLayout('A4-40')}
-                className={`px-3 py-1 rounded-md transition-colors cursor-pointer flex items-center gap-1.5 ${
-                  selectedLayout === 'A4-40' ? 'bg-[#2563EB] text-white shadow-xs' : 'text-[#64748B] hover:text-[#172B4D]'
-                }`}
-              >
-                <LayoutGrid className="w-3.5 h-3.5" /> A4 - 40 (4x10)
+                <Sliders className="w-3.5 h-3.5" /> Calibrate
               </button>
             </div>
           </div>
 
-          <div className="flex items-center gap-2">
-            <span className="text-xs font-mono font-bold text-[#15803D] bg-emerald-50 px-2.5 py-1 rounded-md border border-emerald-200">
-              {pageEstimate}
-            </span>
-            <button
-              type="button"
-              onClick={() => setShowCalibration((v) => !v)}
-              className={`px-3 py-2 rounded-lg text-xs font-bold flex items-center gap-1.5 border transition-colors cursor-pointer ${
-                showCalibration
-                  ? 'bg-[#0F172A] text-white border-[#0F172A]'
-                  : 'bg-white hover:bg-[#F8FAFC] text-[#172B4D] border-[#CBD5E1]'
-              }`}
-              title="Calibrate TVS LP 46 Dlite width, height, 2-up gap & X/Y offset"
-            >
-              <Sliders className="w-3.5 h-3.5" /> Calibrate Printer
-            </button>
+          <div className="grid grid-cols-2 sm:flex sm:items-center sm:justify-end gap-2">
             <button
               type="button"
               onClick={handleDirectBplzPrint}
               disabled={flatStickers.length === 0}
-              className="px-3.5 py-2 bg-[#0F172A] hover:bg-[#1E293B] disabled:opacity-50 text-white rounded-lg text-xs font-bold flex items-center gap-1.5 shadow-xs transition-colors cursor-pointer"
-              title="Print directly to connected TVSE LP 46 Dlite via local Print Bridge (bypasses Chrome dialog)"
+              className="w-full sm:w-auto px-3 sm:px-4 py-2 bg-[#0F172A] hover:bg-[#1E293B] disabled:opacity-50 text-white rounded-lg text-xs font-bold flex items-center justify-center gap-1.5 shadow-xs transition-colors cursor-pointer"
+              title="Print directly via USB OTG (Android) or Print Bridge (Desktop)"
             >
-              <Printer className="w-3.5 h-3.5 text-emerald-400" /> Direct Print (TVS)
+              <Printer className="w-3.5 h-3.5 text-emerald-400 shrink-0" /> <span>Direct Print (TVS)</span>
             </button>
             <button
               type="button"
               onClick={handlePrint}
               disabled={flatStickers.length === 0}
-              className="px-4 py-2 bg-[#2563EB] hover:bg-[#1D4ED8] disabled:opacity-50 text-white rounded-lg text-xs font-bold flex items-center gap-2 shadow-xs transition-colors cursor-pointer"
+              className="w-full sm:w-auto px-3 sm:px-4 py-2 bg-[#2563EB] hover:bg-[#1D4ED8] disabled:opacity-50 text-white rounded-lg text-xs font-bold flex items-center justify-center gap-1.5 shadow-xs transition-colors cursor-pointer"
             >
-              <Printer className="w-4 h-4" /> Print Labels
+              <Printer className="w-4 h-4 shrink-0" /> <span>Print Labels</span>
             </button>
           </div>
         </div>
