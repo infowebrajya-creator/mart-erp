@@ -46,32 +46,40 @@
   }
 
   body {
-    @apply bg-[#F3F6FC] text-[#15294D] antialiased selection:bg-[#E8F0FF] selection:text-[#10213F] min-h-screen overflow-x-hidden font-bold;
+    @apply bg-[#F3F6FC] text-[#15294D] antialiased selection:bg-[#E8F0FF] selection:text-[#10213F] min-h-screen overflow-x-hidden font-normal;
     font-family: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
     -webkit-tap-highlight-color: transparent;
     touch-action: manipulation;
   }
 
+  h1,
+  h2,
+  h3,
+  h4 {
+    font-weight: 700;
+  }
+
+  label,
+  button {
+    font-weight: 500;
+  }
+
   input,
   select,
-  textarea,
-  button {
-    font-weight: 700;
+  textarea {
+    font-weight: 400;
   }
 
   input::placeholder,
   textarea::placeholder {
-    font-weight: 700;
-    opacity: 0.78;
+    font-weight: 400;
+    opacity: 0.72;
   }
 }
 
-/* Force crisp bold weight on billing POS screen without overriding 800/900 weights */
-.pos-bold-page,
-.pos-bold-page .font-normal,
-.pos-bold-page .font-medium,
-.pos-bold-page .font-semibold {
-  font-weight: 700 !important;
+/* POS billing page uses natural hierarchy: regular body, medium labels, bold headings/totals */
+.pos-bold-page {
+  font-weight: 400;
 }
 
 /* Mobile Safe Area & Touch Utilities */
