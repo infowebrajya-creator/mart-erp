@@ -1,6 +1,8 @@
 import React, { useState } from 'react';
 import { PackageMinus, PackagePlus, AlertCircle, CheckCircle2, Loader2, ArrowUpCircle, ArrowDownCircle } from 'lucide-react';
 import { Modal } from '../common/Modal';
+import { Button } from '../common/Button';
+import { Input } from '../common/Input';
 import { useProductStore } from '../../store/useProductStore';
 import type { Product } from '../../types';
 
@@ -168,17 +170,17 @@ export const StockAdjustmentModal: React.FC<StockAdjustmentModalProps> = ({
 
         {/* Reason */}
         <div>
-          <label className="block text-xs font-bold text-[#172B4D] mb-1.5 uppercase tracking-wider">Reason</label>
+          <label className="block text-xs font-medium text-[#475569] mb-1.5">Reason</label>
           <div className="grid grid-cols-2 sm:grid-cols-3 gap-1.5">
             {ADJUSTMENT_REASONS.map(r => (
               <button
                 key={r.id}
                 type="button"
                 onClick={() => setReason(r.id)}
-                className={`flex items-center gap-1.5 px-2.5 py-2 rounded-lg text-[11px] font-bold border transition-all cursor-pointer text-left
+                className={`flex items-center gap-1.5 px-2.5 py-2 rounded-lg text-[11px] font-medium border transition-all cursor-pointer text-left
                   ${reason === r.id
-                    ? 'bg-[#2563EB] border-[#2563EB] text-white'
-                    : 'bg-white border-[#D8E1EC] text-[#172B4D] hover:bg-[#F5F9FF]'}`}
+                    ? 'bg-[#2161E8] border-[#2161E8] text-white'
+                    : 'bg-white border-[#E2E8F0] text-[#10213F] hover:bg-[#F8FAFC]'}`}
               >
                 <span>{r.icon}</span>
                 <span className="truncate">{r.label}</span>
@@ -188,55 +190,48 @@ export const StockAdjustmentModal: React.FC<StockAdjustmentModalProps> = ({
         </div>
 
         {/* Custom Note */}
-        <div>
-          <label className="block text-xs font-bold text-[#172B4D] mb-1 uppercase tracking-wider">Additional Note (Optional)</label>
-          <input
-            type="text"
-            value={customNote}
-            onChange={e => setCustomNote(e.target.value)}
-            placeholder="e.g. Broken during transport, batch #A123..."
-            className="w-full px-3 py-2 bg-white border border-[#D8E1EC] rounded-lg text-xs font-semibold text-[#172B4D] focus:outline-none focus:border-[#2563EB]"
-          />
-        </div>
+        <Input
+          label="Additional Note (Optional)"
+          type="text"
+          value={customNote}
+          onChange={e => setCustomNote(e.target.value)}
+          placeholder="e.g. Broken during transport, batch #A123..."
+        />
 
         {/* Preview Banner */}
-        <div className={`flex items-center justify-between p-3 rounded-xl border-2 font-mono
+        <div className={`flex items-center justify-between p-3 rounded-xl border font-mono
           ${adjustType === 'add'
             ? 'bg-emerald-50 border-emerald-200 text-emerald-900'
             : 'bg-red-50 border-red-200 text-red-900'}`}
         >
-          <div className="text-xs font-bold">
+          <div className="text-xs font-medium">
             {adjustType === 'add' ? <PackagePlus className="w-4 h-4 inline mr-1" /> : <PackageMinus className="w-4 h-4 inline mr-1" />}
             Stock after adjustment:
           </div>
-          <div className="text-lg font-black">
+          <div className="text-base sm:text-lg font-bold tabular-nums">
             {currentStock} {adjustType === 'add' ? '+' : '−'} {qty || 0} = <span className="underline">{previewStock} {product.unit}</span>
           </div>
         </div>
 
         {/* Warning for over-remove */}
         {adjustType === 'remove' && qty > currentStock && (
-          <div className="flex items-center gap-2 p-2.5 bg-amber-50 border border-amber-300 rounded-xl text-xs text-amber-800 font-bold">
+          <div className="flex items-center gap-2 p-2.5 bg-amber-50 border border-amber-300 rounded-xl text-xs text-amber-800 font-medium">
             <AlertCircle className="w-4 h-4 shrink-0 text-amber-600" />
             Removing more than current stock — stock will be set to 0.
           </div>
         )}
 
         {/* Confirm Button */}
-        <button
-          type="button"
+        <Button
+          variant={adjustType === 'add' ? 'success' : 'danger'}
+          size="lg"
+          fullWidth
           disabled={isSaving || qty <= 0}
           onClick={handleConfirm}
-          className={`w-full py-3.5 rounded-xl text-sm font-black flex items-center justify-center gap-2 transition-all cursor-pointer active:scale-[0.99] shadow-md disabled:opacity-50 disabled:cursor-not-allowed
-            ${adjustType === 'add'
-              ? 'bg-emerald-600 hover:bg-emerald-700 text-white'
-              : 'bg-red-600 hover:bg-red-700 text-white'}`}
+          leftIcon={isSaving ? <Loader2 className="w-4 h-4 animate-spin" /> : <CheckCircle2 className="w-4 h-4" />}
         >
-          {isSaving
-            ? <Loader2 className="w-4 h-4 animate-spin" />
-            : <CheckCircle2 className="w-5 h-5" />}
           Confirm Adjustment
-        </button>
+        </Button>
 
       </div>
     </Modal>

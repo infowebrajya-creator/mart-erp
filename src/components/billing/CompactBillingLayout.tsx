@@ -895,8 +895,8 @@ export const CompactBillingLayout: React.FC<BillingLayoutProps> = (props) => {
                 isReturnMode ? 'bg-[#991B1B]' : 'bg-[#10213F]'
               }`}
             >
-              <div className="text-[11px] font-medium text-slate-300 uppercase tracking-wider">
-                {isReturnMode ? 'Total Return Refund' : walletAppliedAmount > 0 ? 'Net Payable (After Wallet)' : 'Net Payable'}
+              <div className="text-[11px] font-medium text-slate-300">
+                {isReturnMode ? 'Total return refund' : walletAppliedAmount > 0 ? 'Net payable (after wallet)' : 'Net payable'}
               </div>
               <div className="text-3xl xl:text-[34px] font-bold text-[#E5AD45] tabular-nums leading-tight mt-0.5">
                 {formatCurrency(isReturnMode ? totals.netPayable : finalPayableAfterWallet)}

@@ -652,19 +652,14 @@ export const SettingsSection: React.FC<SettingsSectionProps> = ({ onToast }) => 
         </div>
       </div>
     ) : (
-      <div className="p-4 rounded-2xl bg-gradient-to-r from-[#123B70] to-[#1E3A8A] text-white flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 shadow-sm border border-blue-900/40">
+      <div className="p-4 rounded-xl bg-white text-[#10213F] flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 border border-[#E2E8F0]">
         <div className="flex items-center gap-3.5">
-          <div className="w-11 h-11 rounded-xl bg-white p-1 shrink-0 overflow-hidden shadow-xs">
+          <div className="w-10 h-10 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] p-1 shrink-0 overflow-hidden">
             <img src="/logo.png" alt="WebRajya Logo" className="w-full h-full object-contain" />
           </div>
           <div>
-            <div className="flex items-center gap-2">
-              <span className="text-[10px] font-black uppercase tracking-wider bg-[#2563EB] px-2 py-0.5 rounded text-white">
-                Official Apps
-              </span>
-              <span className="text-xs font-black text-white">Get WebRajya for Windows & Mobile</span>
-            </div>
-            <p className="text-[11px] text-blue-100/80 mt-0.5">
+            <div className="text-sm font-semibold text-[#10213F]">Get WebRajya for Windows & Mobile</div>
+            <p className="text-xs text-[#64748B] mt-0.5">
               Download Windows .exe for 0-click silent printing, or install Chrome PWA on mobile/tablet.
             </p>
           </div>
@@ -675,10 +670,10 @@ export const SettingsSection: React.FC<SettingsSectionProps> = ({ onToast }) => 
             href="/brochure.html"
             target="_blank"
             rel="noopener noreferrer"
-            className="px-3.5 py-2 bg-white/10 hover:bg-white/20 text-white rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 border border-white/20 transition-all cursor-pointer"
+            className="px-3.5 py-2 bg-white hover:bg-[#F8FAFC] text-[#10213F] rounded-lg text-xs font-medium flex items-center justify-center gap-1.5 border border-[#CBD5E1] transition-colors cursor-pointer"
             title="Open Printable A4 Product Brochure"
           >
-            <FileText className="w-4 h-4 text-blue-200" />
+            <FileText className="w-3.5 h-3.5 text-[#64748B]" />
             <span>Sales Brochure</span>
           </a>
 
@@ -688,9 +683,9 @@ export const SettingsSection: React.FC<SettingsSectionProps> = ({ onToast }) => 
               setInstallModalTab(typeof navigator !== 'undefined' && /win/i.test(navigator.userAgent) ? 'windows' : 'pwa');
               setIsInstallModalOpen(true);
             }}
-            className="w-full sm:w-auto px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-black flex items-center justify-center gap-2 shadow-xs transition-colors shrink-0 cursor-pointer active:scale-95"
+            className="w-full sm:w-auto px-4 py-2 bg-[#2161E8] hover:bg-[#174FC5] text-white rounded-lg text-xs font-medium flex items-center justify-center gap-2 transition-colors shrink-0 cursor-pointer"
           >
-            <Download className="w-4 h-4 text-emerald-200" />
+            <Download className="w-3.5 h-3.5" />
             <span>{isInstalled || isStandalone ? 'App Ready • Open Info' : 'Download / Install App'}</span>
           </button>
         </div>
@@ -742,72 +737,72 @@ export const SettingsSection: React.FC<SettingsSectionProps> = ({ onToast }) => 
       id: 'general' as const,
       title: 'General Settings',
       subtitle: 'All ON/OFF toggles: Zero Stock Billing, Update SP from Cart, Fast Add & POS rules in list view',
-      icon: <Settings className="w-5 h-5 text-[#2563EB]" />,
-      iconBg: 'bg-blue-50 text-[#2563EB] border-blue-200',
+      icon: <Settings className="w-4 h-4 text-[#475569]" />,
+      iconBg: 'bg-[#F8FAFC] text-[#475569] border-[#E2E8F0]',
       meta: 'All Toggles'
     },
     {
       id: 'appearance' as const,
       title: 'Appearance',
       subtitle: 'Choose Classic or Compact desktop billing layout per device (saved in browser)',
-      icon: <Monitor className="w-5 h-5 text-[#2161E8]" />,
-      iconBg: 'bg-blue-50 text-[#2161E8] border-blue-200',
+      icon: <Monitor className="w-4 h-4 text-[#2161E8]" />,
+      iconBg: 'bg-[#EFF6FF] text-[#2161E8] border-[#DBEAFE]',
       meta: billingTheme === 'compact' ? 'Compact' : 'Classic'
     },
     {
       id: 'staff' as const,
       title: 'Staff & Roles (Admin Panel)',
       subtitle: 'Add & edit Manager, Salesperson, Cashier roles and control per-user permissions',
-      icon: <ShieldCheck className="w-5 h-5 text-[#7C3AED]" />,
-      iconBg: 'bg-purple-50 text-[#7C3AED] border-purple-200',
+      icon: <ShieldCheck className="w-4 h-4 text-[#475569]" />,
+      iconBg: 'bg-[#F8FAFC] text-[#475569] border-[#E2E8F0]',
       meta: 'RBAC Admin'
     },
     {
       id: 'shop' as const,
       title: 'Shop Profile & Header',
       subtitle: 'Store name, address, GSTIN, phone, bank details & invoice tagline',
-      icon: <Store className="w-5 h-5 text-[#2563EB]" />,
-      iconBg: 'bg-blue-50 text-[#2563EB] border-blue-200',
+      icon: <Store className="w-4 h-4 text-[#475569]" />,
+      iconBg: 'bg-[#F8FAFC] text-[#475569] border-[#E2E8F0]',
       meta: shopProfile.shopName || 'Configured'
     },
     {
       id: 'billing' as const,
       title: 'Invoice & Tax Modes',
       subtitle: 'Counter document modes (GST/Simple), statutory modes & WhatsApp receipt format',
-      icon: <Receipt className="w-5 h-5 text-[#16A34A]" />,
-      iconBg: 'bg-emerald-50 text-[#16A34A] border-emerald-200',
+      icon: <Receipt className="w-4 h-4 text-[#475569]" />,
+      iconBg: 'bg-[#F8FAFC] text-[#475569] border-[#E2E8F0]',
       meta: billingForm.defaultInvoiceType === 'gst' ? 'GST Mode' : 'Simple Mode'
     },
     {
       id: 'print' as const,
       title: 'Print & Paper Settings',
       subtitle: 'Paper size (A5 / 80mm / 58mm), Windows silent printing, auto-cut & cash drawer',
-      icon: <Printer className="w-5 h-5 text-[#D97706]" />,
-      iconBg: 'bg-amber-50 text-[#D97706] border-amber-200',
+      icon: <Printer className="w-4 h-4 text-[#475569]" />,
+      iconBg: 'bg-[#F8FAFC] text-[#475569] border-[#E2E8F0]',
       meta: printSettings?.paperSize || 'A5'
     },
     {
       id: 'hardware' as const,
       title: 'Machines & Hardware Integration',
       subtitle: 'USB/Bluetooth Barcode Scanners, Thermal Receipt Printers & Barcode Label Printers',
-      icon: <ScanBarcode className="w-5 h-5 text-[#0284C7]" />,
-      iconBg: 'bg-cyan-50 text-[#0284C7] border-cyan-200',
+      icon: <ScanBarcode className="w-4 h-4 text-[#475569]" />,
+      iconBg: 'bg-[#F8FAFC] text-[#475569] border-[#E2E8F0]',
       meta: 'Scanner & Printer'
     },
     {
       id: 'backup' as const,
       title: 'Data Backup & Restore',
       subtitle: 'Export JSON v2.0 database backup, restore records & Supabase cloud sync',
-      icon: <Download className="w-5 h-5 text-[#7C3AED]" />,
-      iconBg: 'bg-purple-50 text-[#7C3AED] border-purple-200',
+      icon: <Download className="w-4 h-4 text-[#475569]" />,
+      iconBg: 'bg-[#F8FAFC] text-[#475569] border-[#E2E8F0]',
       meta: 'Backup v2.0'
     },
     {
       id: 'sound' as const,
       title: 'Sound & Audio Effects',
       subtitle: 'Barcode scanner beep, cash register chime & sound feedback toggles',
-      icon: soundOn ? <Volume2 className="w-5 h-5 text-[#4F46E5]" /> : <VolumeX className="w-5 h-5 text-[#94A3B8]" />,
-      iconBg: soundOn ? 'bg-indigo-50 text-[#4F46E5] border-indigo-200' : 'bg-slate-100 text-[#94A3B8] border-slate-200',
+      icon: soundOn ? <Volume2 className="w-4 h-4 text-[#475569]" /> : <VolumeX className="w-4 h-4 text-[#94A3B8]" />,
+      iconBg: 'bg-[#F8FAFC] text-[#475569] border-[#E2E8F0]',
       meta: soundOn ? 'Sound ON' : 'Muted'
     },
     {
@@ -929,12 +924,12 @@ export const SettingsSection: React.FC<SettingsSectionProps> = ({ onToast }) => 
                 className="p-3 bg-white hover:bg-[#F8FAFC] border border-[#D8E1EC] hover:border-[#2563EB]/50 rounded-xl cursor-pointer transition-all shadow-2xs hover:shadow-sm flex items-center justify-between gap-2.5 group"
               >
                 <div className="flex items-center gap-2.5 min-w-0">
-                  <div className={`w-9 h-9 rounded-lg border flex items-center justify-center shrink-0 shadow-2xs ${cat.iconBg} group-hover:scale-105 transition-transform`}>
+                  <div className={`w-9 h-9 rounded-lg border flex items-center justify-center shrink-0 ${cat.iconBg}`}>
                     {cat.icon}
                   </div>
                   <div className="min-w-0">
                     <div className="flex items-center gap-1.5">
-                      <h3 className="text-[13px] font-extrabold text-[#172B4D] group-hover:text-[#2563EB] transition-colors truncate">
+                      <h3 className="text-[13px] font-semibold text-[#10213F] group-hover:text-[#2161E8] transition-colors truncate">
                         {cat.title}
                       </h3>
                     </div>
@@ -946,11 +941,11 @@ export const SettingsSection: React.FC<SettingsSectionProps> = ({ onToast }) => 
 
                 <div className="flex items-center gap-1.5 shrink-0">
                   {cat.meta && (
-                    <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-[#F1F5F9] text-[#334155] border border-[#CBD5E1] group-hover:bg-[#EFF6FF] group-hover:text-[#2563EB] group-hover:border-[#BFDBFE] transition-colors">
+                    <span className="text-[10px] font-medium px-2 py-0.5 rounded-full bg-[#F8FAFC] text-[#475569] border border-[#E2E8F0] group-hover:bg-[#EFF6FF] group-hover:text-[#2161E8] group-hover:border-[#BFDBFE] transition-colors">
                       {cat.meta}
                     </span>
                   )}
-                  <div className="w-6 h-6 rounded-md bg-[#EFF6FF] group-hover:bg-[#2563EB] text-[#2563EB] group-hover:text-white flex items-center justify-center transition-all">
+                  <div className="w-6 h-6 rounded-md bg-[#F8FAFC] group-hover:bg-[#2161E8] text-[#64748B] group-hover:text-white flex items-center justify-center transition-colors">
                     <ChevronRight className="w-3.5 h-3.5" />
                   </div>
                 </div>
@@ -1007,7 +1002,7 @@ export const SettingsSection: React.FC<SettingsSectionProps> = ({ onToast }) => 
             </div>
 
             <div className="flex items-center gap-2">
-              <span className="text-xs font-extrabold text-[#172B4D] uppercase tracking-wider flex items-center gap-1.5">
+              <span className="text-xs font-semibold text-[#10213F] flex items-center gap-1.5">
                 {activeTab === 'general' && <><Settings className="w-4 h-4 text-[#2563EB]" /> General Settings</>}
                 {activeTab === 'appearance' && <><Monitor className="w-4 h-4 text-[#2161E8]" /> Appearance</>}
                 {activeTab === 'staff' && <><ShieldCheck className="w-4 h-4 text-[#7C3AED]" /> Staff & Roles (Admin Panel)</>}

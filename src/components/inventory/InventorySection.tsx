@@ -13,6 +13,9 @@ import { auditAndReconcileAllStock } from '../../lib/stockAuditEngine';
 import { StockMovement } from '../../types';
 import type { Product } from '../../types';
 import { Badge } from '../common/Badge';
+import { Button } from '../common/Button';
+import { Input } from '../common/Input';
+import { Card } from '../common/Card';
 import { formatCurrency, formatDate, matchesProductFreeText } from '../../utils/formatters';
 import { PurchaseBillScannerModal } from './PurchaseBillScannerModal';
 import { PurchaseInvoicesModal } from './PurchaseInvoicesModal';
@@ -409,9 +412,9 @@ export const InventorySection: React.FC<InventorySectionProps> = ({ onToast }) =
   return (
     <div className="flex flex-col min-h-[calc(100vh-4rem)] gap-3 font-sans text-[#172B4D] pb-28 md:pb-4">
       {/* Header Actions Bar */}
-      <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between bg-white border border-[#E2E8F0] rounded-xl p-4 shadow-2xs shrink-0 gap-3">
+      <Card padding="md" className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between shadow-2xs shrink-0 gap-3">
         <div>
-          <h2 className="text-base font-semibold text-[#0F172A] tracking-tight">
+          <h2 className="text-base font-bold text-[#10213F] tracking-tight">
             Retail Inventory & Valuation
           </h2>
           <p className="text-xs text-[#64748B] mt-0.5">
@@ -419,59 +422,60 @@ export const InventorySection: React.FC<InventorySectionProps> = ({ onToast }) =
           </p>
         </div>
 
-        <div ref={menuContainerRef} className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
-          <button
-            type="button"
+        <div ref={menuContainerRef} className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2 w-full sm:w-auto">
+          <Button
+            variant="outline"
+            size="sm"
             onClick={() => {
               setOpenMenu(null);
               setIsPurchasesOpen(true);
             }}
-            className="flex-1 sm:flex-initial px-3 py-1.5 bg-white hover:bg-[#F8FAFC] text-[#334155] border border-[#E2E8F0] rounded-lg text-xs font-medium flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
+            leftIcon={<FileText className="w-3.5 h-3.5 text-[#64748B]" />}
             title="Select Supplier, Create Purchase Memo or Upload/Scan Invoice"
           >
-            <FileText className="w-3.5 h-3.5 text-[#64748B]" />
-            <span>Purchases</span>
-          </button>
+            Purchases
+          </Button>
 
-          <button
-            type="button"
+          <Button
+            variant="outline"
+            size="sm"
             onClick={() => {
               setOpenMenu(null);
               setIsReorderOpen(true);
             }}
-            className="flex-1 sm:flex-initial px-3 py-1.5 bg-white hover:bg-[#F8FAFC] text-[#334155] border border-[#E2E8F0] rounded-lg text-xs font-medium flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
+            leftIcon={<AlertTriangle className="w-3.5 h-3.5 text-[#B45309]" />}
             title="Open Smart Low-Stock Reorder PO Assistant"
           >
-            <AlertTriangle className="w-3.5 h-3.5 text-[#B45309]" />
             <span>Reorder PO</span>
             {lowStockItems.length + outOfStockItems.length > 0 && (
               <span className="font-mono tabular-nums text-[11px] font-semibold text-[#B45309]">
                 {lowStockItems.length + outOfStockItems.length}
               </span>
             )}
-          </button>
+          </Button>
 
-          <button
-            type="button"
+          <Button
+            variant="outline"
+            size="sm"
             onClick={() => setScanStockState({ open: true, barcode: '' })}
-            className="px-3 py-1.5 bg-white hover:bg-[#F8FAFC] text-[#334155] border border-[#E2E8F0] rounded-lg text-xs font-medium flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
+            leftIcon={<Barcode className="w-3.5 h-3.5 text-[#64748B]" />}
             title="Scan barcode to view MRP & add/reduce stock"
           >
-            <Barcode className="w-3.5 h-3.5 text-[#64748B]" />
-            <span>Scan Stock</span>
-          </button>
+            Scan Stock
+          </Button>
 
           {/* Primary Action: Add Stock */}
-          <div className="relative flex-1 sm:flex-initial">
-            <button
-              type="button"
+          <div className="relative">
+            <Button
+              variant="primary"
+              size="sm"
+              fullWidth
               onClick={() => setOpenMenu((prev) => (prev === 'add' ? null : 'add'))}
-              className="w-full px-3.5 py-1.5 bg-[#2563EB] hover:bg-[#1D4ED8] text-white rounded-lg text-xs font-medium flex items-center justify-center gap-1.5 shadow-2xs cursor-pointer transition-colors"
+              leftIcon={<Plus className="w-3.5 h-3.5" />}
+              rightIcon={<ChevronDown className={`w-3.5 h-3.5 transition-transform ${openMenu === 'add' ? 'rotate-180' : ''}`} />}
             >
-              <Plus className="w-3.5 h-3.5" />
-              <span>Add Stock</span>
-              <ChevronDown className={`w-3.5 h-3.5 transition-transform ${openMenu === 'add' ? 'rotate-180' : ''}`} />
-            </button>
+              Add Stock
+            </Button>
             {openMenu === 'add' && (
               <div className="absolute right-0 top-full mt-1.5 w-56 bg-white border border-[#D8E1EC] rounded-xl shadow-xl p-1.5 z-30 space-y-1">
                 <button
@@ -608,48 +612,48 @@ export const InventorySection: React.FC<InventorySectionProps> = ({ onToast }) =
             )}
           </div>
         </div>
-      </div>
+      </Card>
 
       {/* Metrics Row - Clean Ledger Stats */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 shrink-0">
-        <div className="p-4 bg-white border border-[#E2E8F0] rounded-xl flex flex-col justify-between">
+        <Card padding="md" className="flex flex-col justify-between">
           <span className="text-xs font-medium text-[#64748B]">Total items</span>
           <div className="mt-1.5">
-            <div className="text-xl sm:text-2xl font-semibold text-[#0F172A] font-mono tabular-nums tracking-tight flex items-baseline gap-1.5">
+            <div className="text-xl sm:text-2xl font-bold text-[#10213F] font-mono tabular-nums tracking-tight flex items-baseline gap-1.5">
               <span>{products.length.toLocaleString('en-IN')}</span>
               <span className="text-xs font-normal text-[#64748B] font-sans">SKUs</span>
             </div>
             <p className="text-[11px] text-[#64748B] mt-0.5 truncate">Active product catalog</p>
           </div>
-        </div>
+        </Card>
 
-        <div className="p-4 bg-white border border-[#E2E8F0] rounded-xl flex flex-col justify-between">
+        <Card padding="md" className="flex flex-col justify-between">
           <span className="text-xs font-medium text-[#64748B]">Low stock</span>
           <div className="mt-1.5">
-            <div className="text-xl sm:text-2xl font-semibold text-[#B45309] font-mono tabular-nums tracking-tight flex items-baseline gap-1.5">
+            <div className="text-xl sm:text-2xl font-bold text-[#B45309] font-mono tabular-nums tracking-tight flex items-baseline gap-1.5">
               <span>{lowStockItems.length.toLocaleString('en-IN')}</span>
               <span className="text-xs font-normal text-[#64748B] font-sans">items</span>
             </div>
             <p className="text-[11px] text-[#64748B] mt-0.5 truncate">Below reorder minimum</p>
           </div>
-        </div>
+        </Card>
 
-        <div className="p-4 bg-white border border-[#E2E8F0] rounded-xl flex flex-col justify-between">
+        <Card padding="md" className="flex flex-col justify-between">
           <span className="text-xs font-medium text-[#64748B]">Out of stock</span>
           <div className="mt-1.5">
-            <div className="text-xl sm:text-2xl font-semibold text-[#B91C1C] font-mono tabular-nums tracking-tight flex items-baseline gap-1.5">
+            <div className="text-xl sm:text-2xl font-bold text-[#B91C1C] font-mono tabular-nums tracking-tight flex items-baseline gap-1.5">
               <span>{outOfStockItems.length.toLocaleString('en-IN')}</span>
               <span className="text-xs font-normal text-[#64748B] font-sans">items</span>
             </div>
             <p className="text-[11px] text-[#64748B] mt-0.5 truncate">Requires replenishment</p>
           </div>
-        </div>
+        </Card>
 
-        <div className="p-4 bg-white border border-[#E2E8F0] rounded-xl flex flex-col justify-between">
+        <Card padding="md" className="flex flex-col justify-between">
           <span className="text-xs font-medium text-[#64748B] truncate">Stock valuation</span>
           <div className="mt-1.5 min-w-0">
             <div
-              className="text-xl sm:text-2xl font-semibold text-[#15803D] font-mono tabular-nums tracking-tight truncate leading-tight"
+              className="text-xl sm:text-2xl font-bold text-[#15803D] font-mono tabular-nums tracking-tight truncate leading-tight"
               title={`Cost Valuation: ${formatCurrency(totalCostValuation, true)}`}
             >
               {formatCurrency(totalCostValuation, false)}
@@ -661,22 +665,22 @@ export const InventorySection: React.FC<InventorySectionProps> = ({ onToast }) =
               MRP {formatCurrency(totalMrpValuation, false)}
             </p>
           </div>
-        </div>
+        </Card>
       </div>
 
       {/* Main Content Split: Stock List & Movement Log */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 flex-1 min-h-0">
         {/* Stock Status Table & Valuation Tab */}
-        <div className="col-span-1 lg:col-span-9 bg-white border border-[#D8E1EC] rounded-xl overflow-hidden flex flex-col shadow-xs self-start">
-          <div className="p-3 bg-[#F5F9FF] border-b border-[#D8E1EC] flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2">
-            <div className="flex items-center gap-1 bg-white p-0.5 rounded-lg border border-[#D8E1EC] text-xs">
+        <div className="col-span-1 lg:col-span-9 bg-white border border-[#E2E8F0] rounded-xl overflow-hidden flex flex-col self-start">
+          <div className="p-3 bg-[#F8FAFC] border-b border-[#E2E8F0] flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2">
+            <div className="flex items-center gap-1 bg-white p-0.5 rounded-lg border border-[#E2E8F0] text-xs">
               <button
                 type="button"
                 onClick={() => setInventoryTab('stock')}
-                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded font-black transition-all cursor-pointer whitespace-nowrap ${
+                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded font-semibold transition-all cursor-pointer whitespace-nowrap ${
                   inventoryTab === 'stock'
-                    ? 'bg-[#2563EB] text-white shadow-xs'
-                    : 'text-[#64748B] hover:text-[#172B4D]'
+                    ? 'bg-[#2161E8] text-white'
+                    : 'text-[#64748B] hover:text-[#10213F]'
                 }`}
               >
                 <Boxes className="w-3.5 h-3.5 shrink-0" />
@@ -685,10 +689,10 @@ export const InventorySection: React.FC<InventorySectionProps> = ({ onToast }) =
               <button
                 type="button"
                 onClick={() => setInventoryTab('valuation')}
-                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded font-black transition-all cursor-pointer whitespace-nowrap ${
+                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded font-semibold transition-all cursor-pointer whitespace-nowrap ${
                   inventoryTab === 'valuation'
-                    ? 'bg-[#2563EB] text-white shadow-xs'
-                    : 'text-[#64748B] hover:text-[#172B4D]'
+                    ? 'bg-[#2161E8] text-white'
+                    : 'text-[#64748B] hover:text-[#10213F]'
                 }`}
               >
                 <IndianRupee className="w-3.5 h-3.5 shrink-0" />
@@ -697,28 +701,32 @@ export const InventorySection: React.FC<InventorySectionProps> = ({ onToast }) =
             </div>
 
             {inventoryTab === 'stock' && (
-              <div className="flex flex-wrap items-center gap-1 bg-white p-0.5 rounded-lg border border-[#D8E1EC] text-[11px] self-stretch sm:self-auto justify-between">
+              <div className="flex flex-wrap items-center gap-1 bg-white p-0.5 rounded-lg border border-[#E2E8F0] text-[11px] self-stretch sm:self-auto justify-between">
                 <button
+                  type="button"
                   onClick={() => setStockFilter('all')}
-                  className={`px-2 py-1 rounded transition-colors font-bold cursor-pointer text-center flex-1 sm:flex-initial ${stockFilter === 'all' ? 'bg-[#2563EB] text-white' : 'text-[#64748B] hover:text-[#172B4D]'}`}
+                  className={`px-2 py-1 rounded transition-colors font-medium cursor-pointer text-center flex-1 sm:flex-initial ${stockFilter === 'all' ? 'bg-[#2161E8] text-white' : 'text-[#64748B] hover:text-[#10213F]'}`}
                 >
                   All ({products.length})
                 </button>
                 <button
+                  type="button"
                   onClick={() => setStockFilter('low')}
-                  className={`px-2 py-1 rounded transition-colors font-bold cursor-pointer text-center flex-1 sm:flex-initial ${stockFilter === 'low' ? 'bg-[#B45309] text-white' : 'text-[#64748B] hover:text-[#172B4D]'}`}
+                  className={`px-2 py-1 rounded transition-colors font-medium cursor-pointer text-center flex-1 sm:flex-initial ${stockFilter === 'low' ? 'bg-[#B45309] text-white' : 'text-[#64748B] hover:text-[#10213F]'}`}
                 >
                   Low ({lowStockItems.length})
                 </button>
                 <button
+                  type="button"
                   onClick={() => setStockFilter('out')}
-                  className={`px-2 py-1 rounded transition-colors font-bold cursor-pointer text-center flex-1 sm:flex-initial ${stockFilter === 'out' ? 'bg-[#B91C1C] text-white' : 'text-[#64748B] hover:text-[#172B4D]'}`}
+                  className={`px-2 py-1 rounded transition-colors font-medium cursor-pointer text-center flex-1 sm:flex-initial ${stockFilter === 'out' ? 'bg-[#B91C1C] text-white' : 'text-[#64748B] hover:text-[#10213F]'}`}
                 >
                   Out ({outOfStockItems.length})
                 </button>
                 <button
+                  type="button"
                   onClick={() => setStockFilter('dead')}
-                  className={`px-2 py-1 rounded transition-colors font-bold cursor-pointer text-center flex-1 sm:flex-initial ${stockFilter === 'dead' ? 'bg-[#475569] text-white' : 'text-[#64748B] hover:text-[#172B4D]'}`}
+                  className={`px-2 py-1 rounded transition-colors font-medium cursor-pointer text-center flex-1 sm:flex-initial ${stockFilter === 'dead' ? 'bg-[#475569] text-white' : 'text-[#64748B] hover:text-[#10213F]'}`}
                   title="Items in stock with zero sales in the last 30 days"
                 >
                   Dead 30d+ ({deadStockItems.length})
@@ -729,21 +737,22 @@ export const InventorySection: React.FC<InventorySectionProps> = ({ onToast }) =
 
           {/* Search & Category Filter Bar */}
           {inventoryTab === 'stock' && (
-            <div className="px-3 py-2 bg-[#F8FAFC] border-b border-[#D8E1EC] flex flex-col sm:flex-row items-stretch sm:items-center gap-2 shrink-0">
-              <div className="relative flex-1">
-                <Search className="w-3.5 h-3.5 text-[#64748B] absolute left-2.5 top-1/2 -translate-y-1/2" />
-                <input
+            <div className="px-3 py-2 bg-[#F8FAFC] border-b border-[#E2E8F0] flex flex-col sm:flex-row items-stretch sm:items-center gap-2 shrink-0">
+              <div className="flex-1">
+                <Input
                   type="text"
+                  inputSize="sm"
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                   placeholder="Search item name, SKU, or scan barcode..."
-                  className="w-full pl-8 pr-3 py-1.5 bg-white border border-[#D8E1EC] rounded-lg text-xs text-[#172B4D] focus:outline-none focus:border-[#2563EB]"
+                  leftIcon={<Search className="w-3.5 h-3.5" />}
+                  className="text-xs"
                 />
               </div>
               <select
                 value={categoryFilter}
                 onChange={(e) => setCategoryFilter(e.target.value)}
-                className="px-2.5 py-1.5 bg-white border border-[#D8E1EC] rounded-lg text-xs font-semibold text-[#172B4D] focus:outline-none focus:border-[#2563EB]"
+                className="h-8 px-2.5 bg-white border border-[#CBD5E1] rounded-lg text-xs font-normal text-[#10213F] focus:outline-none focus:border-[#2161E8]"
               >
                 <option value="ALL">All Categories ({categories.length})</option>
                 {categories.map((cat) => (
@@ -758,12 +767,12 @@ export const InventorySection: React.FC<InventorySectionProps> = ({ onToast }) =
               {/* Desktop Table View */}
               <div className="hidden md:block overflow-y-auto max-h-[360px]">
                 <table className="w-full text-left border-collapse text-xs">
-                  <thead className="bg-[#F1F5F9] text-[#172B4D] uppercase font-bold sticky top-0 border-b border-[#D8E1EC] text-[11px]">
+                  <thead className="bg-[#F8FAFC] text-[#475569] font-medium sticky top-0 border-b border-[#E2E8F0] text-[11px]">
                     <tr>
-                      <th className="p-2.5">Item Name</th>
+                      <th className="p-2.5">Item name</th>
                       <th className="p-2.5">Category</th>
-                      <th className="p-2.5 text-right">Current Stock</th>
-                      <th className="p-2.5 text-right">Min Level</th>
+                      <th className="p-2.5 text-right">Current stock</th>
+                      <th className="p-2.5 text-right">Min level</th>
                       <th className="p-2.5 text-center">Status</th>
                       <th className="p-2.5 text-center">Actions</th>
                     </tr>
@@ -849,13 +858,22 @@ export const InventorySection: React.FC<InventorySectionProps> = ({ onToast }) =
                             </div>
                           </td>
                           <td className="p-2.5 text-right font-mono text-[#64748B]">{p.minStockLevel} {p.unit}</td>
-                          <td className="p-2.5 text-center font-mono whitespace-nowrap">
+                          <td className="p-2.5 text-center whitespace-nowrap">
                             {isOut ? (
-                              <Badge variant="rose">OUT OF STOCK</Badge>
+                              <span className="inline-flex items-center gap-1.5 text-[11px] font-medium text-[#B91C1C]">
+                                <span className="w-1.5 h-1.5 rounded-full bg-[#B91C1C]" />
+                                Out of stock
+                              </span>
                             ) : isLow ? (
-                              <Badge variant="amber">LOW STOCK</Badge>
+                              <span className="inline-flex items-center gap-1.5 text-[11px] font-medium text-[#B45309]">
+                                <span className="w-1.5 h-1.5 rounded-full bg-[#B45309]" />
+                                Low stock
+                              </span>
                             ) : (
-                              <Badge variant="emerald">HEALTHY</Badge>
+                              <span className="inline-flex items-center gap-1.5 text-[11px] font-medium text-[#15803D]">
+                                <span className="w-1.5 h-1.5 rounded-full bg-[#15803D]" />
+                                Healthy
+                              </span>
                             )}
                           </td>
                           <td className="p-2.5 text-center">
@@ -906,14 +924,14 @@ export const InventorySection: React.FC<InventorySectionProps> = ({ onToast }) =
                   const isOut = p.stockQty <= 0;
                   const isLow = p.stockQty > 0 && p.stockQty <= p.minStockLevel;
                   return (
-                    <div key={p.id} className="p-2.5 bg-[#F8FAFC] border border-[#D8E1EC] rounded-xl flex items-center justify-between gap-2 shadow-2xs hover:bg-white transition-colors">
+                    <Card key={p.id} padding="sm" className="flex items-center justify-between gap-2">
                       <div className="min-w-0 flex-1 pr-1">
-                        <div className="text-xs font-bold text-[#172B4D] truncate">{p.name}</div>
-                        <div className="text-[10px] text-[#64748B] mt-0.5 truncate">
-                          {p.category} • <span className="font-mono">Min: {p.minStockLevel} {p.unit}</span>
+                        <div className="text-xs font-semibold text-[#10213F] truncate">{p.name}</div>
+                        <div className="text-[11px] text-[#64748B] mt-0.5 truncate">
+                          {p.category} • <span className="font-mono tabular-nums">Min: {p.minStockLevel} {p.unit}</span>
                         </div>
                         {p.barcode && (
-                          <div className="text-[10px] font-mono text-[#2563EB] mt-0.5 truncate">
+                          <div className="text-[10px] font-mono text-[#2161E8] mt-0.5 truncate">
                             Barcode: {p.barcode}
                           </div>
                         )}
@@ -924,57 +942,60 @@ export const InventorySection: React.FC<InventorySectionProps> = ({ onToast }) =
                             type="button"
                             disabled={savingRowId === p.id || p.stockQty <= 0}
                             onClick={() => handleInlineStep(p, -1)}
-                            className="w-6 h-6 rounded bg-[#F1F5F9] text-[#0F172A] disabled:opacity-40 flex items-center justify-center font-bold"
+                            className="w-6 h-6 rounded border border-[#E2E8F0] bg-[#F8FAFC] text-[#10213F] disabled:opacity-40 flex items-center justify-center font-semibold cursor-pointer"
                           >
                             -
                           </button>
-                          <div className="text-xs font-mono font-black text-[#172B4D] min-w-[44px] text-center">
-                            {p.stockQty} <span className="font-sans font-medium text-[10px] text-[#64748B]">{p.unit}</span>
+                          <div className="text-xs font-mono font-bold tabular-nums text-[#10213F] min-w-[44px] text-center">
+                            {p.stockQty} <span className="font-sans font-normal text-[10px] text-[#64748B]">{p.unit}</span>
                           </div>
                           <button
                             type="button"
                             disabled={savingRowId === p.id}
                             onClick={() => handleInlineStep(p, 1)}
-                            className="w-6 h-6 rounded bg-[#F1F5F9] text-[#0F172A] disabled:opacity-40 flex items-center justify-center font-bold"
+                            className="w-6 h-6 rounded border border-[#E2E8F0] bg-[#F8FAFC] text-[#10213F] disabled:opacity-40 flex items-center justify-center font-semibold cursor-pointer"
                           >
                             +
                           </button>
                         </div>
                         {isOut ? (
-                          <span className="text-[9px] min-w-[36px] text-center px-1.5 py-0.5 rounded-full bg-red-100 text-red-700 font-bold border border-red-200">OUT</span>
+                          <span className="text-[9px] min-w-[36px] text-center px-1.5 py-0.5 rounded-full bg-red-100 text-red-700 font-semibold border border-red-200">OUT</span>
                         ) : isLow ? (
-                          <span className="text-[9px] min-w-[36px] text-center px-1.5 py-0.5 rounded-full bg-amber-100 text-amber-800 font-bold border border-amber-200">LOW</span>
+                          <span className="text-[9px] min-w-[36px] text-center px-1.5 py-0.5 rounded-full bg-amber-100 text-amber-800 font-semibold border border-amber-200">LOW</span>
                         ) : (
-                          <span className="text-[9px] min-w-[36px] text-center px-1.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800 font-bold border border-emerald-200">OK</span>
+                          <span className="text-[9px] min-w-[36px] text-center px-1.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800 font-semibold border border-emerald-200">OK</span>
                         )}
                         <div className="flex items-center gap-1 mt-0.5">
-                          <button
-                            type="button"
+                          <Button
+                            variant="outline"
+                            size="xs"
                             onClick={() => setBatchTarget(p)}
-                            className="px-2 py-0.5 bg-[#F0FDF4] text-[#15803D] border border-[#86EFAC] rounded-md text-[9px] font-bold cursor-pointer active:scale-95"
+                            className="h-6 px-2 text-[10px]"
                           >
                             Batch{(() => {
                               const c = batchCountByProductId.get(p.id) || 0;
                               return c > 0 ? ` (${c})` : '';
                             })()}
-                          </button>
-                          <button
-                            type="button"
+                          </Button>
+                          <Button
+                            variant="outline"
+                            size="xs"
                             onClick={() => setBarcodeTarget(p)}
-                            className="px-2 py-0.5 bg-[#DBEAFE] text-[#1E40AF] border border-[#93C5FD] rounded-md text-[9px] font-bold cursor-pointer active:scale-95"
+                            className="h-6 px-2 text-[10px]"
                           >
                             Barcode
-                          </button>
-                          <button
-                            type="button"
+                          </Button>
+                          <Button
+                            variant="outline"
+                            size="xs"
                             onClick={() => setAdjustTarget(p)}
-                            className="px-2 py-0.5 bg-[#EDE9FE] text-[#7C3AED] border border-[#C4B5FD] rounded-md text-[9px] font-bold cursor-pointer active:scale-95"
+                            className="h-6 px-2 text-[10px]"
                           >
                             ± Adjust
-                          </button>
+                          </Button>
                         </div>
                       </div>
-                    </div>
+                    </Card>
                   );
                 })}
               </div>

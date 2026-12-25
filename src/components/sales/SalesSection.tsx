@@ -549,7 +549,7 @@ export const SalesSection: React.FC<SalesSectionProps> = ({ onToast, onNavigateT
                     onClick={() => setPaymentFilter(pm)}
                     className={`px-2.5 py-1 rounded-full text-xs font-semibold whitespace-nowrap transition-all shrink-0 cursor-pointer ${
                       isSelected
-                        ? 'bg-[#10213F] text-white shadow-2xs'
+                        ? 'bg-[#2161E8] text-white shadow-2xs'
                         : 'bg-white text-[#475569] border border-[#E2E8F0] hover:text-[#10213F]'
                     }`}
                   >
@@ -770,37 +770,25 @@ export const SalesSection: React.FC<SalesSectionProps> = ({ onToast, onNavigateT
               ) : (
                 paginatedInvoices.map((inv) => (
                   <tr key={inv.id} className="odd:bg-white even:bg-[#F8FAFC] hover:bg-[#EFF6FF] transition-colors">
-                    <td className="p-3 font-mono font-bold text-[#2563EB]">{inv.invoiceNumber}</td>
-                    <td className="p-3 font-mono uppercase text-[11px]">
-                      <span className={`px-2 py-0.5 rounded font-bold ${
-                        inv.invoiceType === 'gst'
-                          ? 'bg-[#DBEAFE] text-[#123B70] border border-[#BFDBFE]'
-                          : inv.invoiceType === 'credit_note'
-                          ? 'bg-emerald-100 text-emerald-800 border border-emerald-300'
-                          : inv.invoiceType === 'bill_of_supply'
-                          ? 'bg-purple-100 text-purple-800 border border-purple-200'
-                          : inv.invoiceType === 'delivery_challan'
-                          ? 'bg-orange-100 text-orange-800 border border-orange-200'
-                          : inv.invoiceType === 'quotation'
-                          ? 'bg-[#FEF3C7] text-[#92400E] border border-[#FDE68A]'
-                          : 'bg-[#F1F5F9] text-[#64748B] border border-[#D8E1EC]'
-                      }`}>
-                        {inv.invoiceType === 'gst' ? 'GST' : inv.invoiceType === 'credit_note' ? 'CREDIT NOTE' : inv.invoiceType === 'bill_of_supply' ? 'B.O.S' : inv.invoiceType === 'delivery_challan' ? 'CHALLAN' : inv.invoiceType === 'quotation' ? 'QUOTATION' : 'SIMPLE'}
+                    <td className="p-3 font-mono font-semibold text-[#2161E8]">{inv.invoiceNumber}</td>
+                    <td className="p-3 text-[11px]">
+                      <span className="px-2 py-0.5 rounded font-medium bg-[#F8FAFC] text-[#475569] border border-[#E2E8F0]">
+                        {inv.invoiceType === 'gst' ? 'GST' : inv.invoiceType === 'credit_note' ? 'Credit Note' : inv.invoiceType === 'bill_of_supply' ? 'B.O.S' : inv.invoiceType === 'delivery_challan' ? 'Challan' : inv.invoiceType === 'quotation' ? 'Quotation' : 'Simple'}
                       </span>
                     </td>
-                    <td className="p-3 font-mono text-[#64748B]">{formatDate(inv.date)} {inv.time}</td>
-                    <td className="p-3 font-semibold text-[#172B4D]">
+                    <td className="p-3 font-mono text-[#64748B] tabular-nums">{formatDate(inv.date)} {inv.time}</td>
+                    <td className="p-3 font-medium text-[#10213F]">
                       <div>{inv.customerName || 'Cash Customer'}</div>
                       {inv.customerMobile && <div className="text-[11px] text-[#64748B] font-mono font-normal">{inv.customerMobile}</div>}
                     </td>
                     <td className="p-3">
                       {inv.createdBy ? (
                         <div>
-                          <div className="font-bold text-[#172B4D]">{inv.createdBy}</div>
+                          <div className="font-medium text-[#10213F]">{inv.createdBy}</div>
                           {inv.createdByRole && (
-                            <span className="inline-block mt-0.5 text-[10px] px-1.5 py-0.2 rounded font-bold uppercase bg-slate-100 text-[#475569] border border-[#CBD5E1]">
-                              {inv.createdByRole}
-                            </span>
+                            <div className="text-[10px] text-[#64748B] capitalize">
+                              {inv.createdByRole.toLowerCase()}
+                            </div>
                           )}
                         </div>
                       ) : (
@@ -809,31 +797,37 @@ export const SalesSection: React.FC<SalesSectionProps> = ({ onToast, onNavigateT
                     </td>
                     <td className="p-3">
                       {inv.notes ? (
-                        <span className="inline-block px-2.5 py-0.5 rounded-md text-[11px] font-bold bg-[#FEF3C7] text-[#92400E] border border-[#FDE68A] max-w-[170px] truncate" title={inv.notes}>
+                        <span className="inline-block px-2 py-0.5 rounded-md text-[11px] font-medium bg-[#FFFBEB] text-[#92400E] border border-[#FDE68A] max-w-[170px] truncate" title={inv.notes}>
                           {inv.notes}
                         </span>
                       ) : (
                         <span className="text-[#94A3B8] font-mono text-xs">—</span>
                       )}
                     </td>
-                    <td className="p-3 text-center uppercase font-mono text-xs">
-                      <Badge variant={inv.paymentMode === 'cash' ? 'emerald' : inv.paymentMode === 'upi' ? 'indigo' : 'cyan'}>
-                        {inv.paymentMode}
-                      </Badge>
+                    <td className="p-3 text-center text-xs">
+                      <span className="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-medium bg-[#F8FAFC] text-[#334155] border border-[#E2E8F0] capitalize">
+                        {inv.paymentMode === 'upi' ? 'UPI' : inv.paymentMode}
+                      </span>
                       {inv.paymentMode === 'split' && (
-                        <div className="text-[10px] text-[#1E40AF] font-bold mt-0.5">
-                          ₹{Number(inv.cashAmount || 0).toFixed(0)} Cash + ₹{Number(inv.upiAmount || 0).toFixed(0)} Online
+                        <div className="text-[10px] text-[#475569] font-mono tabular-nums mt-0.5">
+                          ₹{Number(inv.cashAmount || 0).toFixed(0)} Cash + ₹{Number(inv.upiAmount || 0).toFixed(0)} UPI
                         </div>
                       )}
                       {inv.transactionRef && <div className="text-[10px] text-[#64748B] mt-0.5 truncate max-w-[100px]" title={inv.transactionRef}>Ref: {inv.transactionRef}</div>}
                     </td>
-                    <td className="p-3 text-right font-mono text-[#172B4D]">{inv.items.length} items</td>
-                    <td className="p-3 text-right font-mono font-extrabold text-[#15803D]">₹{inv.netPayable.toLocaleString('en-IN')}</td>
-                    <td className="p-3 text-center font-mono">
+                    <td className="p-3 text-right font-mono tabular-nums text-[#10213F]">{inv.items.length}</td>
+                    <td className="p-3 text-right font-mono font-semibold tabular-nums text-[#15803D]">₹{inv.netPayable.toLocaleString('en-IN')}</td>
+                    <td className="p-3 text-center">
                       {inv.status === 'completed' ? (
-                        <Badge variant="emerald">COMPLETED</Badge>
+                        <span className="inline-flex items-center gap-1.5 text-[11px] font-medium text-[#15803D]">
+                          <span className="w-1.5 h-1.5 rounded-full bg-[#15803D]" />
+                          Completed
+                        </span>
                       ) : (
-                        <Badge variant="rose">CANCELLED</Badge>
+                        <span className="inline-flex items-center gap-1.5 text-[11px] font-medium text-[#B91C1C]">
+                          <span className="w-1.5 h-1.5 rounded-full bg-[#B91C1C]" />
+                          Cancelled
+                        </span>
                       )}
                     </td>
                     <td className="p-3 text-center">

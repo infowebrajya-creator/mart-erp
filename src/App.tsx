@@ -623,12 +623,12 @@ export function App() {
                 className="absolute right-0 top-full mt-2 w-72 sm:w-80 bg-white rounded-xl shadow-2xl border border-slate-200 p-1.5 text-slate-800 z-50 animate-in fade-in zoom-in-95 duration-150"
                 role="menu"
               >
-                <div className="px-3 py-2 border-b border-slate-100 flex items-center justify-between">
-                  <span className="text-[11px] font-black uppercase tracking-wider text-slate-400">
-                    Quick Tools & Services
+                <div className="px-3 py-2 border-b border-[#E2E8F0] flex items-center justify-between">
+                  <span className="text-[11px] font-semibold text-[#64748B]">
+                    Quick tools & services
                   </span>
-                  <span className="text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200/60">
-                    6 Tools
+                  <span className="text-[10px] font-medium px-1.5 py-0.5 rounded bg-[#F1F5F9] text-[#475569]">
+                    6 tools
                   </span>
                 </div>
 
@@ -641,21 +641,21 @@ export function App() {
                       toggleChatbot(true);
                       setIsToolsMenuOpen(false);
                     }}
-                    className="w-full flex items-center gap-3 p-2 rounded-lg text-left hover:bg-indigo-50 border border-transparent hover:border-indigo-200 transition-all group cursor-pointer"
+                    className="w-full flex items-center gap-3 p-2 rounded-lg text-left hover:bg-[#F8FAFC] border border-transparent hover:border-[#E2E8F0] transition-colors group cursor-pointer"
                   >
-                    <div className="w-9 h-9 rounded-lg bg-white p-1 flex items-center justify-center shrink-0 shadow-xs border border-slate-200 group-hover:scale-105 transition-transform">
+                    <div className="w-9 h-9 rounded-lg bg-white p-1 flex items-center justify-center shrink-0 border border-[#E2E8F0]">
                       <img src="/logo.png" alt="WebRajya Logo" className="w-full h-full object-contain" />
                     </div>
                     <div className="flex-1 min-w-0">
                       <div className="flex items-center justify-between gap-1">
-                        <span className="font-bold text-xs text-slate-800 group-hover:text-indigo-950 flex items-center gap-1.5">
+                        <span className="font-semibold text-xs text-[#0F172A]">
                           WebRajya AI Chatbot
                         </span>
-                        <span className="text-[10px] font-extrabold uppercase px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800">
-                          Free AI
+                        <span className="text-[10px] font-medium px-1.5 py-0.5 rounded bg-[#F1F5F9] text-[#475569]">
+                          AI
                         </span>
                       </div>
-                      <p className="text-[11px] text-slate-500 truncate mt-0.5">
+                      <p className="text-[11px] text-[#64748B] truncate mt-0.5">
                         Ask questions, software directions & store help
                       </p>
                     </div>
@@ -671,21 +671,21 @@ export function App() {
                         setIsInstallModalOpen(true);
                         setIsToolsMenuOpen(false);
                       }}
-                      className="w-full flex items-center gap-3 p-2 rounded-lg text-left hover:bg-emerald-50 border border-transparent hover:border-emerald-200 transition-all group cursor-pointer"
+                      className="w-full flex items-center gap-3 p-2 rounded-lg text-left hover:bg-[#F8FAFC] border border-transparent hover:border-[#E2E8F0] transition-colors group cursor-pointer"
                     >
-                      <div className="w-9 h-9 rounded-lg bg-emerald-100 text-emerald-700 border border-emerald-200 flex items-center justify-center shrink-0 group-hover:bg-emerald-600 group-hover:text-white transition-colors">
+                      <div className="w-9 h-9 rounded-lg bg-[#F1F5F9] text-[#10213F] border border-[#E2E8F0] flex items-center justify-center shrink-0 group-hover:bg-[#10213F] group-hover:text-white transition-colors">
                         <Download className="w-4 h-4" />
                       </div>
                       <div className="flex-1 min-w-0">
                         <div className="flex items-center justify-between gap-1">
-                          <span className="font-bold text-xs text-slate-800 group-hover:text-emerald-950">
+                          <span className="font-semibold text-xs text-[#0F172A]">
                             {isInstalled || isStandalone ? 'App Ready' : 'Download / Install App'}
                           </span>
-                          <span className="text-[10px] font-extrabold uppercase px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800">
+                          <span className="text-[10px] font-medium px-1.5 py-0.5 rounded bg-[#F1F5F9] text-[#475569]">
                             {isInstalled || isStandalone ? 'Ready' : 'PC & Mobile'}
                           </span>
                         </div>
-                        <p className="text-[11px] text-slate-500 truncate mt-0.5">
+                        <p className="text-[11px] text-[#64748B] truncate mt-0.5">
                           Windows desktop .exe & Mobile PWA
                         </p>
                       </div>
