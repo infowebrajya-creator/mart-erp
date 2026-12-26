@@ -2954,9 +2954,12 @@ export const SettingsSection: React.FC<SettingsSectionProps> = ({ onToast }) => 
             <div className="p-4 bg-white border border-[#E2E8F0] rounded-xl space-y-3">
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div>
-                  <div className="font-bold text-[#0F172A] flex items-center gap-2">
+                  <div className="font-bold text-[#0F172A] flex flex-wrap items-center gap-2">
                     <FileText size={16} className="text-[#2161E8]" />
-                    Agreement &amp; Legal Annexures (SMART POS)
+                    <span>Agreement &amp; Legal Annexures (SMART POS)</span>
+                    <span className="px-2 py-0.5 bg-[#EFF6FF] text-[#2161E8] border border-[#BFDBFE] rounded text-[11px] font-mono font-semibold">
+                      License: POS-2026-001
+                    </span>
                   </div>
                   <p className="text-[11px] text-[#64748B] mt-0.5">
                     Download the combined legal annexures PDF (Annexures A–E) or individual editable DOCX schedules for SMART POS.
