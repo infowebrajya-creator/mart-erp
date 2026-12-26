@@ -60,7 +60,7 @@ export const SettingsSection: React.FC<SettingsSectionProps> = ({ onToast }) => 
   const { syncWithSupabase: syncProducts } = useProductStore();
   const { syncInvoicesWithSupabase: syncInvoices } = useSalesStore();
 
-  const [activeTab, setActiveTab] = useState<'general' | 'appearance' | 'staff' | 'shop' | 'billing' | 'print' | 'hardware' | 'backup' | 'sound' | 'ai' | 'shortcuts' | 'legal' | null>(null);
+  const [activeTab, setActiveTab] = useState<'general' | 'appearance' | 'staff' | 'shop' | 'billing' | 'print' | 'hardware' | 'backup' | 'sound' | 'ai' | 'shortcuts' | null>(null);
   const [billingTheme, setBillingTheme] = useBillingTheme();
   const [soundOn, setSoundOn] = useState<boolean>(() => isSoundEnabled());
   const [isSetPinModalOpen, setIsSetPinModalOpen] = useState(false);
@@ -820,14 +820,6 @@ export const SettingsSection: React.FC<SettingsSectionProps> = ({ onToast }) => 
       icon: <Keyboard className="w-5 h-5 text-[#2563EB]" />,
       iconBg: 'bg-blue-50 text-[#2563EB] border-blue-200',
       meta: 'F2 – F11'
-    },
-    {
-      id: 'legal' as const,
-      title: 'License & Legal Annexures',
-      subtitle: 'SMART POS · License POS-2026-001 · Download Combined PDF & DOCX (Annexures A–E)',
-      icon: <FileText className="w-5 h-5 text-[#2161E8]" />,
-      iconBg: 'bg-blue-50 text-[#2161E8] border-blue-200',
-      meta: 'POS-2026-001'
     }
   ];
 
@@ -869,6 +861,11 @@ export const SettingsSection: React.FC<SettingsSectionProps> = ({ onToast }) => 
                   {soundOn ? <Volume2 className="w-3.5 h-3.5 text-indigo-500" /> : <VolumeX className="w-3.5 h-3.5 text-slate-400" />}
                   <span className="text-[#64748B] font-medium">Audio:</span>
                   <span className="font-bold text-[#172B4D]">{soundOn ? 'On' : 'Muted'}</span>
+                </div>
+                <div className="px-3 py-1.5 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] flex items-center gap-2 text-xs">
+                  <ShieldCheck className="w-3.5 h-3.5 text-[#2161E8]" />
+                  <span className="text-[#64748B] font-medium">License:</span>
+                  <span className="font-bold font-mono text-[#172B4D]">POS-2026-001</span>
                 </div>
               </div>
             </div>
@@ -1022,7 +1019,6 @@ export const SettingsSection: React.FC<SettingsSectionProps> = ({ onToast }) => 
                 {activeTab === 'sound' && <><Volume2 className="w-4 h-4 text-[#4F46E5]" /> Sound & Audio</>}
                 {activeTab === 'ai' && <><Sparkles className="w-4 h-4 text-[#8B5CF6]" /> AI & Gemini Configuration</>}
                 {activeTab === 'shortcuts' && <><Keyboard className="w-4 h-4 text-[#2563EB]" /> POS Shortcuts & Hotkeys</>}
-                {activeTab === 'legal' && <><FileText className="w-4 h-4 text-[#2161E8]" /> License & Legal Annexures</>}
               </span>
             </div>
           </div>
@@ -2960,49 +2956,6 @@ export const SettingsSection: React.FC<SettingsSectionProps> = ({ onToast }) => 
               </div>
             )}
 
-            <div className="p-4 bg-white border border-[#E2E8F0] rounded-xl space-y-3">
-              <div className="flex flex-wrap items-start justify-between gap-3">
-                <div>
-                  <div className="font-bold text-[#0F172A] flex flex-wrap items-center gap-2">
-                    <FileText size={16} className="text-[#2161E8]" />
-                    <span>Agreement &amp; Legal Annexures (SMART POS)</span>
-                    <span className="px-2 py-0.5 bg-[#EFF6FF] text-[#2161E8] border border-[#BFDBFE] rounded text-[11px] font-mono font-semibold">
-                      License: POS-2026-001
-                    </span>
-                  </div>
-                  <p className="text-[11px] text-[#64748B] mt-0.5">
-                    Download the combined legal annexures PDF (Annexures A–E) or individual editable DOCX schedules for SMART POS.
-                  </p>
-                </div>
-                <a
-                  href="/legal/SMART_POS_All_Annexures.pdf"
-                  download="SMART_POS_All_Annexures.pdf"
-                  className="px-4 py-2 bg-[#2161E8] hover:bg-[#1D4ED8] text-white rounded-lg text-xs font-bold inline-flex items-center gap-1.5 shadow-xs transition-colors"
-                >
-                  <Download size={14} /> Download All Annexures (PDF)
-                </a>
-              </div>
-              <div className="pt-2 border-t border-[#F1F5F9] flex flex-wrap items-center gap-2">
-                <span className="text-[11px] font-medium text-[#64748B] mr-1">Editable DOCX:</span>
-                {[
-                  { file: 'Annexure_A_Software_Features.docx', label: 'Annexure A (Features)' },
-                  { file: 'Annexure_B_Commercial_Details.docx', label: 'Annexure B (Commercial)' },
-                  { file: 'Annexure_C_Support_Policy.docx', label: 'Annexure C (Support)' },
-                  { file: 'Annexure_D_Technical_Requirements.docx', label: 'Annexure D (Technical)' },
-                  { file: 'Annexure_E_Delivery_Acceptance.docx', label: 'Annexure E (Delivery)' },
-                ].map((doc) => (
-                  <a
-                    key={doc.file}
-                    href={`/legal/${doc.file}`}
-                    download={doc.file}
-                    className="px-2.5 py-1 bg-[#F8FAFC] hover:bg-[#EFF6FF] text-[#334155] hover:text-[#2161E8] border border-[#E2E8F0] rounded-md text-[11px] font-medium inline-flex items-center gap-1 transition-colors"
-                  >
-                    <Download size={11} /> {doc.label}
-                  </a>
-                ))}
-              </div>
-            </div>
-
             <div className="p-4 bg-[#EFF6FF] border border-[#BFDBFE] rounded-xl space-y-3">
               <div className="font-bold text-[#1E40AF]">Reset Local Cache & Re-Sync with Cloud</div>
               <p className="text-[11px] text-[#1E40AF]/80">If another phone or computer shows different stock or products, tap here to wipe local temporary cache and re-download clean master data from Supabase.</p>
@@ -3338,65 +3291,6 @@ export const SettingsSection: React.FC<SettingsSectionProps> = ({ onToast }) => 
                   High-density single-screen layout designed for 1366×768 laptops — dark Navy Net Payable card, compact summary bar, and only the item table scrolls.
                 </p>
               </button>
-            </div>
-          </div>
-        )}
-
-        {activeTab === 'legal' && (
-          <div className="max-w-4xl space-y-6">
-            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#D8E1EC] pb-2">
-              <div>
-                <h3 className="text-sm font-extrabold text-[#172B4D] uppercase tracking-wider flex items-center gap-2">
-                  <FileText className="w-4 h-4 text-[#2161E8]" /> SMART POS License &amp; Legal Annexures
-                </h3>
-                <p className="text-[11px] text-[#64748B] mt-0.5">
-                  Download the combined legal annexures PDF (Annexures A–E) or individual editable DOCX schedules.
-                </p>
-              </div>
-              <span className="text-xs font-mono font-bold px-2.5 py-1 rounded-md border bg-[#EFF6FF] text-[#2161E8] border-[#BFDBFE]">
-                License: POS-2026-001
-              </span>
-            </div>
-
-            <div className="p-5 bg-white border border-[#E2E8F0] rounded-xl space-y-4">
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <div>
-                  <div className="font-bold text-[#0F172A]">Combined Legal Annexures (Annexures A–E)</div>
-                  <p className="text-xs text-[#64748B] mt-0.5">
-                    Includes Software Features, Commercial Details, Support Policy, Technical Requirements, and Delivery &amp; Acceptance Certificate.
-                  </p>
-                </div>
-                <a
-                  href="/legal/SMART_POS_All_Annexures.pdf"
-                  download="SMART_POS_All_Annexures.pdf"
-                  className="px-4 py-2 bg-[#2161E8] hover:bg-[#1D4ED8] text-white rounded-lg text-xs font-bold inline-flex items-center gap-1.5 shadow-xs transition-colors"
-                >
-                  <Download size={14} /> Download All Annexures (PDF)
-                </a>
-              </div>
-
-              <div className="pt-3 border-t border-[#F1F5F9]">
-                <div className="text-xs font-semibold text-[#334155] mb-2">Individual Editable Word Documents (.docx)</div>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                  {[
-                    { file: 'Annexure_A_Software_Features.docx', label: 'Annexure A — Software Features & Specs' },
-                    { file: 'Annexure_B_Commercial_Details.docx', label: 'Annexure B — Commercial & Payment Terms' },
-                    { file: 'Annexure_C_Support_Policy.docx', label: 'Annexure C — Support & Warranty Policy' },
-                    { file: 'Annexure_D_Technical_Requirements.docx', label: 'Annexure D — Technical Requirements' },
-                    { file: 'Annexure_E_Delivery_Acceptance.docx', label: 'Annexure E — Delivery & Acceptance' },
-                  ].map((doc) => (
-                    <a
-                      key={doc.file}
-                      href={`/legal/${doc.file}`}
-                      download={doc.file}
-                      className="px-3 py-2 bg-[#F8FAFC] hover:bg-[#EFF6FF] text-[#334155] hover:text-[#2161E8] border border-[#E2E8F0] rounded-lg text-xs font-medium flex items-center justify-between gap-2 transition-colors"
-                    >
-                      <span className="truncate">{doc.label}</span>
-                      <Download size={13} className="shrink-0" />
-                    </a>
-                  ))}
-                </div>
-              </div>
             </div>
           </div>
         )}
