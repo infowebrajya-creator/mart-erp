@@ -21,7 +21,7 @@ import { db } from '../../lib/db';
 import { getSupabaseClient } from '../../lib/supabase';
 import { auditAndReconcileAllStock } from '../../lib/stockAuditEngine';
 import { StockMovement } from '../../types';
-import type { Product } from '../../types';
+import type { Product, Supplier } from '../../types';
 import { Badge } from '../common/Badge';
 import { Button } from '../common/Button';
 import { Input } from '../common/Input';
@@ -30,6 +30,7 @@ import { formatCurrency, formatDate, matchesProductFreeText } from '../../utils/
 import { PurchaseBillScannerModal } from './PurchaseBillScannerModal';
 import { PurchaseInvoicesModal } from './PurchaseInvoicesModal';
 import { ReorderAssistantModal } from './ReorderAssistantModal';
+import { VendorDirectoryModal } from './VendorDirectoryModal';
 import { StockAdjustmentModal } from './StockAdjustmentModal';
 import { StockTakeModal } from './StockTakeModal';
 import { ProductBarcodeModal } from './ProductBarcodeModal';
@@ -65,6 +66,8 @@ export const InventorySection: React.FC<InventorySectionProps> = ({ onToast }) =
   const [isStockTakeOpen, setIsStockTakeOpen] = useState(false);
   const [isChangeLogOpen, setIsChangeLogOpen] = useState(false);
   const [isPurchasesOpen, setIsPurchasesOpen] = useState(false);
+  const [isVendorsOpen, setIsVendorsOpen] = useState(false);
+  const [poInitialVendor, setPoInitialVendor] = useState<Supplier | null>(null);
   const [isQuickStockExcelOpen, setIsQuickStockExcelOpen] = useState(false);
   const [scanStockState, setScanStockState] = useState<{ open: boolean; barcode: string }>({
     open: false,
@@ -790,6 +793,11 @@ export const InventorySection: React.FC<InventorySectionProps> = ({ onToast }) =
         title="Stock options"
         items={[
           {
+            id: 'vendors',
+            label: 'Vendors & Product Lists',
+            onSelect: () => setIsVendorsOpen(true),
+          },
+          {
             id: 'purchases',
             label: 'Purchases',
             subtitle: 'Supplier bills & purchase memos',
@@ -857,6 +865,19 @@ export const InventorySection: React.FC<InventorySectionProps> = ({ onToast }) =
         </div>
 
         <div ref={menuContainerRef} className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2 w-full sm:w-auto">
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => {
+              setOpenMenu(null);
+              setIsVendorsOpen(true);
+            }}
+            leftIcon={<FileText className="w-3.5 h-3.5 text-[#2161E8]" />}
+            title="Vendor Database, Vendor Product Catalogs & Balance Payments"
+          >
+            Vendors
+          </Button>
+
           <Button
             variant="outline"
             size="sm"
@@ -1657,9 +1678,24 @@ export const InventorySection: React.FC<InventorySectionProps> = ({ onToast }) =
       {/* Smart Low-Stock Reorder PO Assistant Modal */}
       <ReorderAssistantModal
         isOpen={isReorderOpen}
-        onClose={() => setIsReorderOpen(false)}
+        onClose={() => {
+          setIsReorderOpen(false);
+          setPoInitialVendor(null);
+        }}
         products={products}
         shopProfile={shopProfile}
+        initialVendor={poInitialVendor}
+        onToast={onToast}
+      />
+
+      {/* Vendor Database & Product Catalog Modal */}
+      <VendorDirectoryModal
+        isOpen={isVendorsOpen}
+        onClose={() => setIsVendorsOpen(false)}
+        onCreatePoForVendor={(sup) => {
+          setPoInitialVendor(sup);
+          setIsReorderOpen(true);
+        }}
         onToast={onToast}
       />
 

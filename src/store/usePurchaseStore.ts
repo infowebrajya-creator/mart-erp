@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import type { PurchaseInvoice, PurchaseInvoiceItem, Supplier, Product, StockMovement } from '../types';
+import type { PurchaseInvoice, PurchaseInvoiceItem, PurchaseOrder, PurchaseOrderItem, Supplier, VendorPayment, VendorProduct, GstRate, Product, StockMovement } from '../types';
 import { db } from '../lib/db';
 import { getSupabaseClient } from '../lib/supabase';
 import { useProductStore } from './useProductStore';
@@ -11,6 +11,9 @@ export type AiVisionProvider = 'gemini' | 'openai';
 interface PurchaseState {
   purchaseInvoices: PurchaseInvoice[];
   suppliers: Supplier[];
+  vendorProducts: VendorProduct[];
+  purchaseOrders: PurchaseOrder[];
+  vendorPayments: VendorPayment[];
   isLoading: boolean;
   geminiApiKey: string;
   openaiApiKey: string;
@@ -22,6 +25,47 @@ interface PurchaseState {
   addSupplier: (data: Omit<Supplier, 'id' | 'createdAt'>) => Promise<Supplier>;
   updateSupplier: (id: string, patch: Partial<Omit<Supplier, 'id' | 'createdAt'>>) => Promise<Supplier>;
   deleteSupplier: (id: string) => Promise<void>;
+  loadVendorProducts: (supplierId?: string) => Promise<VendorProduct[]>;
+  upsertVendorProduct: (params: {
+    supplierId: string;
+    product: Product;
+    purchaseRate?: number;
+    mrp?: number;
+    gstRate?: GstRate;
+    discountPct?: number;
+    addSuppliedQty?: number;
+  }) => Promise<VendorProduct>;
+  removeVendorProduct: (id: string) => Promise<void>;
+  loadPurchaseOrders: () => Promise<PurchaseOrder[]>;
+  savePurchaseOrder: (
+    po: Omit<PurchaseOrder, 'id' | 'createdAt' | 'updatedAt'> & { id?: string }
+  ) => Promise<PurchaseOrder>;
+  receivePurchaseOrder: (params: {
+    poId: string;
+    receivedItems: Array<{
+      productId: string;
+      receiveNowQty: number;
+      freeQty: number;
+      purchaseRate: number;
+      mrp: number;
+      hsnCode: string;
+      discountMode: 'pct' | 'flat';
+      discountValue: number;
+      gstRate: GstRate;
+    }>;
+    cashPaid: number;
+    onlinePaid: number;
+    isTaxHidden: boolean;
+  }) => Promise<PurchaseOrder>;
+  deletePurchaseOrder: (id: string) => Promise<void>;
+  loadVendorPayments: (supplierId?: string) => Promise<VendorPayment[]>;
+  recordVendorPayment: (params: {
+    supplierId: string;
+    poId?: string;
+    cashAmount: number;
+    onlineAmount: number;
+    note?: string;
+  }) => Promise<VendorPayment>;
   addPurchaseFromCloud: (purchase: PurchaseInvoice) => Promise<void>;
   setGeminiApiKey: (key: string) => void;
   setOpenaiApiKey: (key: string) => void;
@@ -68,6 +112,9 @@ function readStorageStr(key: string, fallback = ''): string {
 export const usePurchaseStore = create<PurchaseState>((set, get) => ({
   purchaseInvoices: [],
   suppliers: [],
+  vendorProducts: [],
+  purchaseOrders: [],
+  vendorPayments: [],
   isLoading: false,
   geminiApiKey: ENV_API_KEY,
   openaiApiKey: ENV_OPENAI_KEY,
@@ -805,5 +852,533 @@ export const usePurchaseStore = create<PurchaseState>((set, get) => ({
     } catch (err) {
       console.warn('[addPurchaseFromCloud] error:', err);
     }
+  },
+
+  loadVendorProducts: async (supplierId?: string) => {
+    try {
+      const client = getSupabaseClient();
+      if (client) {
+        let query = client.from('vendor_products').select('*').order('last_supplied_at', { ascending: false });
+        if (supplierId) query = query.eq('supplier_id', supplierId);
+        const { data, error } = await query;
+        if (!error && Array.isArray(data)) {
+          for (const row of data as any[]) {
+            await db.vendorProducts.put({
+              id: String(row.id),
+              supplierId: String(row.supplier_id),
+              productId: String(row.product_id),
+              productName: String(row.product_name || ''),
+              sku: row.sku || undefined,
+              barcode: row.barcode || undefined,
+              hsnCode: row.hsn_code || undefined,
+              lastPurchaseRate: Number(row.last_purchase_rate || 0),
+              lastMrp: Number(row.last_mrp || 0),
+              lastGstRate: Number(row.last_gst_rate || 0) as GstRate,
+              lastDiscountPct: Number(row.last_discount_pct || 0),
+              totalQtySupplied: Number(row.total_qty_supplied || 0),
+              lastSuppliedAt: row.last_supplied_at || undefined,
+              createdAt: String(row.created_at || new Date().toISOString()),
+            });
+          }
+        }
+      }
+      const all = supplierId
+        ? await db.vendorProducts.where('supplierId').equals(supplierId).toArray()
+        : await db.vendorProducts.toArray();
+      const full = await db.vendorProducts.toArray();
+      set({ vendorProducts: full });
+      return all;
+    } catch (err) {
+      console.warn('[usePurchaseStore] loadVendorProducts failed:', err);
+      const fallback = await db.vendorProducts.toArray().catch(() => []);
+      set({ vendorProducts: fallback });
+      return supplierId ? fallback.filter((v) => v.supplierId === supplierId) : fallback;
+    }
+  },
+
+  upsertVendorProduct: async ({ supplierId, product, purchaseRate, mrp, gstRate, discountPct, addSuppliedQty }) => {
+    const now = new Date().toISOString();
+    const existing = await db.vendorProducts
+      .where('[supplierId+productId]')
+      .equals([supplierId, product.id])
+      .first()
+      .catch(() => undefined);
+
+    const record: VendorProduct = {
+      id: existing?.id || `vp_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+      supplierId,
+      productId: product.id,
+      productName: product.name,
+      sku: product.sku || existing?.sku,
+      barcode: product.barcode || existing?.barcode,
+      hsnCode: product.hsnCode || existing?.hsnCode,
+      lastPurchaseRate: purchaseRate ?? existing?.lastPurchaseRate ?? product.purchaseRate ?? 0,
+      lastMrp: mrp ?? existing?.lastMrp ?? product.mrp ?? 0,
+      lastGstRate: (gstRate ?? existing?.lastGstRate ?? product.gstRate ?? 0) as GstRate,
+      lastDiscountPct: discountPct ?? existing?.lastDiscountPct ?? 0,
+      totalQtySupplied: Number(existing?.totalQtySupplied || 0) + Number(addSuppliedQty || 0),
+      lastSuppliedAt: now,
+      createdAt: existing?.createdAt || now,
+    };
+
+    await db.vendorProducts.put(record);
+    const all = await db.vendorProducts.toArray();
+    set({ vendorProducts: all });
+
+    const client = getSupabaseClient();
+    if (client) {
+      try {
+        await client.from('vendor_products').upsert(
+          {
+            id: record.id,
+            supplier_id: record.supplierId,
+            product_id: record.productId,
+            product_name: record.productName,
+            sku: record.sku || '',
+            barcode: record.barcode || '',
+            hsn_code: record.hsnCode || '',
+            last_purchase_rate: record.lastPurchaseRate,
+            last_mrp: record.lastMrp,
+            last_gst_rate: record.lastGstRate,
+            last_discount_pct: record.lastDiscountPct || 0,
+            total_qty_supplied: record.totalQtySupplied,
+            last_supplied_at: record.lastSuppliedAt,
+            created_at: record.createdAt,
+          },
+          { onConflict: 'supplier_id,product_id' }
+        );
+      } catch (e) {
+        console.warn('[usePurchaseStore] vendor_products upsert:', e);
+      }
+    }
+    return record;
+  },
+
+  removeVendorProduct: async (id: string) => {
+    await db.vendorProducts.delete(id);
+    const all = await db.vendorProducts.toArray();
+    set({ vendorProducts: all });
+    const client = getSupabaseClient();
+    if (client) {
+      try {
+        await client.from('vendor_products').delete().eq('id', id);
+      } catch {
+        // ignore offline delete error
+      }
+    }
+  },
+
+  loadPurchaseOrders: async () => {
+    try {
+      const client = getSupabaseClient();
+      if (client) {
+        const { data, error } = await client
+          .from('purchase_orders')
+          .select('*')
+          .order('created_at', { ascending: false })
+          .limit(200);
+        if (!error && Array.isArray(data)) {
+          for (const row of data as any[]) {
+            await db.purchaseOrders.put({
+              id: String(row.id),
+              poNumber: String(row.po_number || ''),
+              supplierId: row.supplier_id || undefined,
+              supplierName: String(row.supplier_name || ''),
+              supplierMobile: row.supplier_mobile || undefined,
+              status: (row.status || 'ordered') as PurchaseOrder['status'],
+              isTaxHidden: Boolean(row.is_tax_hidden),
+              items: Array.isArray(row.items) ? row.items : [],
+              subtotal: Number(row.subtotal || 0),
+              totalGst: Number(row.total_gst || 0),
+              grandTotal: Number(row.grand_total || 0),
+              cashPaid: Number(row.cash_paid || 0),
+              onlinePaid: Number(row.online_paid || 0),
+              balanceDue: Number(row.balance_due || 0),
+              receivedAt: row.received_at || undefined,
+              createdAt: String(row.created_at || new Date().toISOString()),
+              updatedAt: String(row.updated_at || new Date().toISOString()),
+            });
+          }
+        }
+      }
+      const list = await db.purchaseOrders.orderBy('createdAt').reverse().toArray();
+      set({ purchaseOrders: list });
+      return list;
+    } catch (err) {
+      console.warn('[usePurchaseStore] loadPurchaseOrders failed:', err);
+      const fallback = await db.purchaseOrders.orderBy('createdAt').reverse().toArray().catch(() => []);
+      set({ purchaseOrders: fallback });
+      return fallback;
+    }
+  },
+
+  savePurchaseOrder: async (poInput) => {
+    const now = new Date().toISOString();
+    const existing = poInput.id ? await db.purchaseOrders.get(poInput.id) : undefined;
+    const record: PurchaseOrder = {
+      ...poInput,
+      id: poInput.id || `po_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+      createdAt: existing?.createdAt || now,
+      updatedAt: now,
+    };
+
+    await db.purchaseOrders.put(record);
+    const list = await db.purchaseOrders.orderBy('createdAt').reverse().toArray();
+    set({ purchaseOrders: list });
+
+    if (record.supplierId) {
+      const productStore = useProductStore.getState();
+      for (const item of record.items) {
+        const prod = productStore.products.find((p) => p.id === item.productId);
+        if (prod) {
+          await get().upsertVendorProduct({
+            supplierId: record.supplierId,
+            product: prod,
+            purchaseRate: item.purchaseRate,
+            mrp: item.mrp,
+            gstRate: item.gstRate,
+            discountPct: item.discountMode === 'pct' ? item.discountValue : 0,
+            addSuppliedQty: 0,
+          });
+        }
+      }
+    }
+
+    const client = getSupabaseClient();
+    if (client) {
+      try {
+        await client.from('purchase_orders').upsert({
+          id: record.id,
+          po_number: record.poNumber,
+          supplier_id: record.supplierId || null,
+          supplier_name: record.supplierName,
+          supplier_mobile: record.supplierMobile || '',
+          status: record.status,
+          is_tax_hidden: Boolean(record.isTaxHidden),
+          items: record.items,
+          subtotal: record.subtotal,
+          total_gst: record.totalGst,
+          grand_total: record.grandTotal,
+          cash_paid: record.cashPaid,
+          online_paid: record.onlinePaid,
+          balance_due: record.balanceDue,
+          received_at: record.receivedAt || null,
+          created_at: record.createdAt,
+          updated_at: record.updatedAt,
+        });
+      } catch (e) {
+        console.warn('[usePurchaseStore] purchase_orders upsert:', e);
+      }
+    }
+
+    return record;
+  },
+
+  receivePurchaseOrder: async ({ poId, receivedItems, cashPaid, onlinePaid, isTaxHidden }) => {
+    const existing = await db.purchaseOrders.get(poId);
+    if (!existing) throw new Error('Purchase order not found.');
+
+    const now = new Date().toISOString();
+    const productStore = useProductStore.getState();
+    const recMap = new Map(receivedItems.map((r) => [r.productId, r]));
+
+    let subtotal = 0;
+    let totalGst = 0;
+    let allReceived = true;
+    const movementsToSync: StockMovement[] = [];
+    const productsToSync: Product[] = [];
+
+    const updatedItems: PurchaseOrderItem[] = existing.items.map((item) => {
+      const edit = recMap.get(item.productId);
+      const recvNow = Math.max(0, Number(edit?.receiveNowQty ?? 0));
+      const freeNow = Math.max(0, Number(edit?.freeQty ?? item.freeQty ?? 0));
+      const newReceivedQty = Number(item.receivedQty || 0) + recvNow;
+      if (newReceivedQty < item.orderedQty) allReceived = false;
+
+      const rate = Number(edit?.purchaseRate ?? item.purchaseRate ?? 0);
+      const mrp = Number(edit?.mrp ?? item.mrp ?? 0);
+      const hsnCode = edit?.hsnCode ?? item.hsnCode ?? '';
+      const discountMode = edit?.discountMode ?? item.discountMode ?? 'pct';
+      const discountValue = Number(edit?.discountValue ?? item.discountValue ?? 0);
+      const gstRate = (isTaxHidden ? 0 : (edit?.gstRate ?? item.gstRate ?? 0)) as GstRate;
+
+      const gross = newReceivedQty * rate;
+      const discAmt =
+        discountMode === 'pct'
+          ? (gross * Math.min(100, Math.max(0, discountValue))) / 100
+          : Math.min(gross, Math.max(0, discountValue));
+      const taxable = Math.max(0, gross - discAmt);
+      const gstAmt = isTaxHidden ? 0 : taxable * (Number(gstRate) / 100);
+      const total = Math.round((taxable + gstAmt) * 100) / 100;
+
+      subtotal += taxable;
+      totalGst += gstAmt;
+
+      return {
+        ...item,
+        receivedQty: newReceivedQty,
+        freeQty: freeNow,
+        purchaseRate: rate,
+        mrp,
+        hsnCode,
+        discountMode,
+        discountValue,
+        gstRate,
+        total,
+      };
+    });
+
+    const grandTotal = Math.round((subtotal + totalGst) * 100) / 100;
+    const totalPaidNow = Math.max(0, Number(cashPaid || 0)) + Math.max(0, Number(onlinePaid || 0));
+    const cumulativeCash = Number(existing.cashPaid || 0) + Math.max(0, Number(cashPaid || 0));
+    const cumulativeOnline = Number(existing.onlinePaid || 0) + Math.max(0, Number(onlinePaid || 0));
+    const balanceDue = Math.max(0, Math.round((grandTotal - (cumulativeCash + cumulativeOnline)) * 100) / 100);
+    const prevBalanceDue = Number(existing.balanceDue || 0);
+    const balanceDelta = balanceDue - prevBalanceDue;
+
+    const updatedPo: PurchaseOrder = {
+      ...existing,
+      status: allReceived ? 'received' : 'partial',
+      isTaxHidden,
+      items: updatedItems,
+      subtotal: Math.round(subtotal * 100) / 100,
+      totalGst: Math.round(totalGst * 100) / 100,
+      grandTotal,
+      cashPaid: cumulativeCash,
+      onlinePaid: cumulativeOnline,
+      balanceDue,
+      receivedAt: now,
+      updatedAt: now,
+    };
+
+    await db.transaction('rw', [db.products, db.stockMovements, db.purchaseOrders], async () => {
+      for (const edit of receivedItems) {
+        const qtyToAdd = Math.max(0, Number(edit.receiveNowQty || 0)) + Math.max(0, Number(edit.freeQty || 0));
+        if (qtyToAdd <= 0) continue;
+        const prod = await db.products.get(edit.productId);
+        if (!prod) continue;
+        const prevStock = Number(prod.stockQty || 0);
+        const nextStock = prevStock + qtyToAdd;
+        const nextProd: Product = {
+          ...prod,
+          stockQty: nextStock,
+          purchaseRate: edit.purchaseRate > 0 ? edit.purchaseRate : prod.purchaseRate,
+          mrp: edit.mrp > 0 ? edit.mrp : prod.mrp,
+          hsnCode: edit.hsnCode || prod.hsnCode,
+          updatedAt: now,
+          synced: false,
+        };
+        await db.products.put(nextProd);
+        productsToSync.push(nextProd);
+
+        const movement: StockMovement = {
+          id: `sm_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+          productId: prod.id,
+          productName: prod.name,
+          type: 'purchase',
+          quantityChange: qtyToAdd,
+          previousStock: prevStock,
+          newStock: nextStock,
+          reason: `PO Receive ${existing.poNumber}${isTaxHidden ? ' (Tax-Saving)' : ''}`,
+          referenceId: existing.id,
+          createdAt: now,
+        };
+        await db.stockMovements.put(movement);
+        movementsToSync.push(movement);
+      }
+      await db.purchaseOrders.put(updatedPo);
+    });
+
+    if (existing.supplierId) {
+      const sup = await db.suppliers.get(existing.supplierId);
+      if (sup && balanceDelta !== 0) {
+        await get().updateSupplier(sup.id, {
+          balancePayable: Math.max(0, Math.round((Number(sup.balancePayable || 0) + balanceDelta) * 100) / 100),
+        });
+      }
+      for (const edit of receivedItems) {
+        if (edit.receiveNowQty <= 0 && edit.freeQty <= 0) continue;
+        const prod = productStore.products.find((p) => p.id === edit.productId);
+        if (prod) {
+          await get().upsertVendorProduct({
+            supplierId: existing.supplierId,
+            product: prod,
+            purchaseRate: edit.purchaseRate,
+            mrp: edit.mrp,
+            gstRate: edit.gstRate,
+            discountPct: edit.discountMode === 'pct' ? edit.discountValue : 0,
+            addSuppliedQty: Number(edit.receiveNowQty || 0) + Number(edit.freeQty || 0),
+          });
+        }
+      }
+      if (totalPaidNow > 0) {
+        await get().recordVendorPayment({
+          supplierId: existing.supplierId,
+          poId: existing.id,
+          cashAmount: cashPaid,
+          onlineAmount: onlinePaid,
+          note: `PO Receive ${existing.poNumber}`,
+        });
+      }
+    }
+
+    await useProductStore.getState().loadProducts();
+    const list = await db.purchaseOrders.orderBy('createdAt').reverse().toArray();
+    set({ purchaseOrders: list });
+
+    const client = getSupabaseClient();
+    if (client) {
+      try {
+        await client.from('purchase_orders').upsert({
+          id: updatedPo.id,
+          po_number: updatedPo.poNumber,
+          supplier_id: updatedPo.supplierId || null,
+          supplier_name: updatedPo.supplierName,
+          supplier_mobile: updatedPo.supplierMobile || '',
+          status: updatedPo.status,
+          is_tax_hidden: Boolean(updatedPo.isTaxHidden),
+          items: updatedPo.items,
+          subtotal: updatedPo.subtotal,
+          total_gst: updatedPo.totalGst,
+          grand_total: updatedPo.grandTotal,
+          cash_paid: updatedPo.cashPaid,
+          online_paid: updatedPo.onlinePaid,
+          balance_due: updatedPo.balanceDue,
+          received_at: updatedPo.receivedAt || null,
+          created_at: updatedPo.createdAt,
+          updated_at: updatedPo.updatedAt,
+        });
+
+        if (productsToSync.length > 0) {
+          await client.from('products').upsert(
+            productsToSync.map((p) => ({
+              id: p.id,
+              name: p.name,
+              barcode: p.barcode || null,
+              category: p.category,
+              mrp: p.mrp,
+              purchase_rate: p.purchaseRate,
+              sale_rate: p.saleRate,
+              stock_qty: p.stockQty,
+              stock_quantity: p.stockQty,
+              hsn_code: p.hsnCode || null,
+              updated_at: now,
+            })),
+            { onConflict: 'id' }
+          );
+        }
+        if (movementsToSync.length > 0) {
+          await client.from('stock_movements').insert(
+            movementsToSync.map((m) => ({
+              product_id: m.productId,
+              product_name: m.productName,
+              type: m.type,
+              quantity_change: m.quantityChange,
+              previous_stock: m.previousStock,
+              new_stock: m.newStock,
+              reason: m.reason,
+              reference_id: m.referenceId,
+              created_at: m.createdAt,
+            }))
+          );
+        }
+      } catch (e) {
+        console.warn('[usePurchaseStore] receivePurchaseOrder cloud sync note:', e);
+      }
+    }
+
+    return updatedPo;
+  },
+
+  deletePurchaseOrder: async (id: string) => {
+    await db.purchaseOrders.delete(id);
+    const list = await db.purchaseOrders.orderBy('createdAt').reverse().toArray();
+    set({ purchaseOrders: list });
+    const client = getSupabaseClient();
+    if (client) {
+      try {
+        await client.from('purchase_orders').delete().eq('id', id);
+      } catch {
+        // ignore offline delete error
+      }
+    }
+  },
+
+  loadVendorPayments: async (supplierId?: string) => {
+    try {
+      const client = getSupabaseClient();
+      if (client) {
+        let q = client.from('vendor_payments').select('*').order('created_at', { ascending: false }).limit(200);
+        if (supplierId) q = q.eq('supplier_id', supplierId);
+        const { data, error } = await q;
+        if (!error && Array.isArray(data)) {
+          for (const row of data as any[]) {
+            await db.vendorPayments.put({
+              id: String(row.id),
+              supplierId: String(row.supplier_id),
+              poId: row.po_id || undefined,
+              cashAmount: Number(row.cash_amount || 0),
+              onlineAmount: Number(row.online_amount || 0),
+              paymentDate: String(row.payment_date || ''),
+              note: row.note || undefined,
+              createdAt: String(row.created_at || new Date().toISOString()),
+            });
+          }
+        }
+      }
+      const all = await db.vendorPayments.orderBy('createdAt').reverse().toArray();
+      set({ vendorPayments: all });
+      return supplierId ? all.filter((p) => p.supplierId === supplierId) : all;
+    } catch {
+      const fallback = await db.vendorPayments.orderBy('createdAt').reverse().toArray().catch(() => []);
+      set({ vendorPayments: fallback });
+      return supplierId ? fallback.filter((p) => p.supplierId === supplierId) : fallback;
+    }
+  },
+
+  recordVendorPayment: async ({ supplierId, poId, cashAmount, onlineAmount, note }) => {
+    const now = new Date().toISOString();
+    const record: VendorPayment = {
+      id: `vpay_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+      supplierId,
+      poId,
+      cashAmount: Math.max(0, Number(cashAmount || 0)),
+      onlineAmount: Math.max(0, Number(onlineAmount || 0)),
+      paymentDate: new Date().toLocaleDateString('en-CA'),
+      note: note?.trim() || undefined,
+      createdAt: now,
+    };
+    await db.vendorPayments.put(record);
+    const all = await db.vendorPayments.orderBy('createdAt').reverse().toArray();
+    set({ vendorPayments: all });
+
+    if (!poId) {
+      const sup = await db.suppliers.get(supplierId);
+      const totalSettled = record.cashAmount + record.onlineAmount;
+      if (sup && totalSettled > 0) {
+        await get().updateSupplier(sup.id, {
+          balancePayable: Math.max(0, Math.round((Number(sup.balancePayable || 0) - totalSettled) * 100) / 100),
+        });
+      }
+    }
+
+    const client = getSupabaseClient();
+    if (client) {
+      try {
+        await client.from('vendor_payments').upsert({
+          id: record.id,
+          supplier_id: record.supplierId,
+          po_id: record.poId || null,
+          cash_amount: record.cashAmount,
+          online_amount: record.onlineAmount,
+          payment_date: record.paymentDate,
+          note: record.note || '',
+          created_at: record.createdAt,
+        });
+      } catch {
+        // ignore offline payment sync error
+      }
+    }
+    return record;
   }
 }));

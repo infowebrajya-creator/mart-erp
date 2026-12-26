@@ -411,6 +411,72 @@ export interface Supplier {
   createdAt: string;
 }
 
+export interface VendorProduct {
+  id: string;
+  supplierId: string;
+  productId: string;
+  productName: string;
+  sku?: string;
+  barcode?: string;
+  hsnCode?: string;
+  lastPurchaseRate: number;
+  lastMrp: number;
+  lastGstRate: GstRate;
+  lastDiscountPct?: number;
+  totalQtySupplied: number;
+  lastSuppliedAt?: string;
+  createdAt: string;
+}
+
+export interface PurchaseOrderItem {
+  productId: string;
+  productName: string;
+  sku?: string;
+  barcode?: string;
+  unit?: UnitType;
+  orderedQty: number;
+  receivedQty: number;
+  freeQty: number;
+  mrp: number;
+  hsnCode: string;
+  purchaseRate: number;
+  discountMode: 'pct' | 'flat';
+  discountValue: number;
+  gstRate: GstRate;
+  total: number;
+}
+
+export interface PurchaseOrder {
+  id: string;
+  poNumber: string;
+  supplierId?: string;
+  supplierName: string;
+  supplierMobile?: string;
+  status: 'ordered' | 'partial' | 'received' | 'cancelled';
+  isTaxHidden?: boolean;
+  items: PurchaseOrderItem[];
+  subtotal: number;
+  totalGst: number;
+  grandTotal: number;
+  cashPaid: number;
+  onlinePaid: number;
+  balanceDue: number;
+  receivedAt?: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface VendorPayment {
+  id: string;
+  supplierId: string;
+  poId?: string;
+  cashAmount: number;
+  onlineAmount: number;
+  paymentDate: string;
+  note?: string;
+  createdAt: string;
+}
+
 export interface PurchaseInvoiceItem {
   id: string;
   purchaseInvoiceId?: string;
@@ -442,6 +508,7 @@ export interface PurchaseInvoice {
   grandTotal: number;
   billImageUrl?: string;
   status: 'completed' | 'draft' | 'cancelled';
+  isTaxHidden?: boolean;
   items: PurchaseInvoiceItem[];
   createdAt: string;
   synced?: boolean;
