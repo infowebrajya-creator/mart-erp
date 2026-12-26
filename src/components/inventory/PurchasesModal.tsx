@@ -5,7 +5,8 @@ import { useProductStore } from '../../store/useProductStore';
 import { formatCurrency, matchesProductFreeText, scoreProductSearchMatch } from '../../utils/formatters';
 import { QuickAddProductModal } from '../billing/QuickAddProductModal';
 import { BulkImportModal } from '../products/BulkImportModal';
-import type { GstRate, Product, PurchaseInvoiceItem, UnitType } from '../../types';
+import { VendorModal } from './VendorModal';
+import type { GstRate, Product, PurchaseInvoiceItem, Supplier, UnitType } from '../../types';
 
 interface PurchasesModalProps {
   isOpen: boolean;
@@ -36,6 +37,10 @@ export const PurchasesModal: React.FC<PurchasesModalProps> = ({
   const [showNewProdMenu, setShowNewProdMenu] = useState(false);
   const [isQuickAddOpen, setIsQuickAddOpen] = useState(false);
   const [isCsvImportOpen, setIsCsvImportOpen] = useState(false);
+  const [vendorModalState, setVendorModalState] = useState<{ open: boolean; vendor: Supplier | null }>({
+    open: false,
+    vendor: null,
+  });
 
   useEffect(() => {
     if (isOpen) {
@@ -186,9 +191,25 @@ export const PurchasesModal: React.FC<PurchasesModalProps> = ({
           {/* Supplier & Invoice Bar */}
           <div className="grid grid-cols-1 sm:grid-cols-12 gap-2.5 bg-[#F8FAFC] border border-[#E2E8F0] rounded-xl p-3">
             <div className="sm:col-span-4 relative">
-              <label className="block text-[10px] font-bold uppercase text-[#64748B] mb-1">
-                Supplier / Distributor Name *
-              </label>
+              <div className="flex items-center justify-between mb-1">
+                <label className="block text-[10px] font-bold uppercase text-[#64748B]">
+                  Supplier / Distributor Name *
+                </label>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const matched = suppliers.find(
+                      (s) => s.name.trim().toLowerCase() === supplierName.trim().toLowerCase()
+                    ) || null;
+                    setVendorModalState({ open: true, vendor: matched });
+                  }}
+                  className="text-[10px] font-semibold text-[#2161E8] hover:underline cursor-pointer"
+                >
+                  {suppliers.some((s) => s.name.trim().toLowerCase() === supplierName.trim().toLowerCase())
+                    ? 'Edit Vendor'
+                    : '+ Add Vendor'}
+                </button>
+              </div>
               <input
                 type="text"
                 value={supplierName}
@@ -504,6 +525,18 @@ export const PurchasesModal: React.FC<PurchasesModalProps> = ({
         onClose={() => setIsCsvImportOpen(false)}
         existingProducts={products}
         onCommitImport={commitBatchImport}
+        onToast={onToast}
+      />
+
+      <VendorModal
+        isOpen={vendorModalState.open}
+        vendor={vendorModalState.vendor}
+        onClose={() => setVendorModalState({ open: false, vendor: null })}
+        onSaved={(saved) => {
+          setSupplierName(saved.name);
+          setSupplierMobile(saved.mobile || '');
+          setSupplierGstin(saved.gstin || '');
+        }}
         onToast={onToast}
       />
     </div>

@@ -404,6 +404,9 @@ export interface Supplier {
   mobile?: string;
   gstin?: string;
   address?: string;
+  email?: string;
+  contactPerson?: string;
+  notes?: string;
   balancePayable: number;
   createdAt: string;
 }

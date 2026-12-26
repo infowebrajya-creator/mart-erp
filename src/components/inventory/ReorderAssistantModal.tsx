@@ -1,15 +1,24 @@
-import React, { useState, useMemo } from 'react';
-import { 
-  PackageCheck, AlertTriangle, Send, Download, Printer, 
-  Trash2, Plus, Search, CheckCircle2, Phone, Building2 
+import React, { useState, useMemo, useEffect } from 'react';
+import {
+  PackageCheck, Send, Download, Printer, Trash2, Plus, Search,
+  Phone, Building2, RotateCcw, AlertTriangle
 } from 'lucide-react';
 import { Modal } from '../common/Modal';
-import { Product, ShopProfile } from '../../types';
-import { formatCurrency } from '../../utils/formatters';
+import { Button } from '../common/Button';
+import { usePurchaseStore } from '../../store/usePurchaseStore';
+import { GstRate, Product, ShopProfile } from '../../types';
+import { formatCurrency, matchesProductFreeText, scoreProductSearchMatch } from '../../utils/formatters';
 
 interface ReorderItem {
   product: Product;
   orderQty: number;
+  freeQty: number;
+  mrp: number;
+  hsnCode: string;
+  purchaseRate: number;
+  discountMode: 'pct' | 'flat';
+  discountValue: number;
+  gstRate: GstRate;
 }
 
 interface ReorderAssistantModalProps {
@@ -20,75 +29,178 @@ interface ReorderAssistantModalProps {
   onToast: (type: 'success' | 'error' | 'info', title: string, desc?: string) => void;
 }
 
+const PO_COUNTER_KEY = 'webrajya_po_counter';
+
+function readNextPoNumber(): number {
+  try {
+    const raw = localStorage.getItem(PO_COUNTER_KEY);
+    const num = raw ? parseInt(raw, 10) : 1;
+    return Number.isFinite(num) && num >= 1 ? num : 1;
+  } catch {
+    return 1;
+  }
+}
+
+function savePoCounter(nextNum: number): void {
+  try {
+    localStorage.setItem(PO_COUNTER_KEY, String(Math.max(1, nextNum)));
+  } catch {
+    // Ignore storage errors
+  }
+}
+
+function calcLineTotals(item: ReorderItem) {
+  const gross = Number(item.orderQty || 0) * Number(item.purchaseRate || 0);
+  const discAmt =
+    item.discountMode === 'pct'
+      ? (gross * Math.min(100, Math.max(0, Number(item.discountValue || 0)))) / 100
+      : Math.min(gross, Math.max(0, Number(item.discountValue || 0)));
+  const taxable = Math.max(0, gross - discAmt);
+  const gstAmt = taxable * (Number(item.gstRate || 0) / 100);
+  const total = Math.round((taxable + gstAmt) * 100) / 100;
+  return { taxable, gstAmt, discAmt, total };
+}
+
+function productToReorderItem(prod: Product, defaultQty = 1): ReorderItem {
+  return {
+    product: prod,
+    orderQty: defaultQty,
+    freeQty: 0,
+    mrp: Number(prod.mrp || 0),
+    hsnCode: prod.hsnCode || '',
+    purchaseRate: Number(prod.purchaseRate || 0),
+    discountMode: 'pct',
+    discountValue: 0,
+    gstRate: (prod.gstRate ?? 0) as GstRate,
+  };
+}
+
 export const ReorderAssistantModal: React.FC<ReorderAssistantModalProps> = ({
   isOpen,
   onClose,
   products,
   shopProfile,
-  onToast
+  onToast,
 }) => {
-  const [vendorName, setVendorName] = useState('Clothing Wholesaler / Distributor');
-  const [vendorMobile, setVendorMobile] = useState('');
-  const [searchQuery, setSearchQuery] = useState('');
+  const { suppliers, loadSuppliers } = usePurchaseStore();
 
-  // Initial low stock products
+  const [poNumber, setPoNumber] = useState<string>(() => `PO-${readNextPoNumber()}`);
+  const [vendorName, setVendorName] = useState('');
+  const [vendorMobile, setVendorMobile] = useState('');
+  const [showVendorDropdown, setShowVendorDropdown] = useState(false);
+  const [searchQuery, setSearchQuery] = useState('');
   const [orderItems, setOrderItems] = useState<ReorderItem[]>([]);
 
-  // Populate low-stock items whenever modal opens
-  React.useEffect(() => {
+  // Every time modal opens, start a fresh PO with the next sequential PO number
+  useEffect(() => {
     if (isOpen) {
-      const lowItems = products
-        .filter(p => p.isActive && p.stockQty <= p.minStockLevel)
-        .map(p => {
-          // Suggested formula: double the minimum stock level minus current stock
-          const suggested = Math.max(1, (p.minStockLevel * 2) - Math.max(0, p.stockQty));
-          return { product: p, orderQty: suggested };
-        });
-      setOrderItems(lowItems);
+      void loadSuppliers();
+      setOrderItems([]);
+      setSearchQuery('');
+      setPoNumber(`PO-${readNextPoNumber()}`);
     }
-  }, [isOpen, products]);
+  }, [isOpen, loadSuppliers]);
 
-  // Product search to add items that aren't strictly low stock
+  const matchingVendors = useMemo(() => {
+    const q = vendorName.trim().toLowerCase();
+    if (!q) return suppliers.slice(0, 8);
+    return suppliers
+      .filter(
+        (s) =>
+          s.name.toLowerCase().includes(q) ||
+          (s.mobile || '').includes(q) ||
+          (s.gstin || '').toLowerCase().includes(q)
+      )
+      .slice(0, 8);
+  }, [suppliers, vendorName]);
+
   const searchResults = useMemo(() => {
-    const term = searchQuery.trim().toLowerCase();
+    const term = searchQuery.trim();
     if (!term) return [];
     return products
-      .filter(p => 
-        p.name.toLowerCase().includes(term) ||
-        p.sku.toLowerCase().includes(term)
-      )
-      .slice(0, 6);
+      .filter((p) => matchesProductFreeText(p, term))
+      .sort((a, b) => scoreProductSearchMatch(a, term) - scoreProductSearchMatch(b, term))
+      .slice(0, 8);
   }, [products, searchQuery]);
 
+  const handleStartNewPO = () => {
+    const next = readNextPoNumber() + 1;
+    savePoCounter(next);
+    setPoNumber(`PO-${next}`);
+    setOrderItems([]);
+    setSearchQuery('');
+    onToast('info', `Started ${`PO-${next}`}`, 'Fresh purchase order ready.');
+  };
+
+  const handleLoadLowStock = () => {
+    const lowItems = products
+      .filter((p) => p.isActive && p.stockQty <= p.minStockLevel)
+      .slice(0, 100)
+      .map((p) => {
+        const suggested = Math.max(1, p.minStockLevel * 2 - Math.max(0, p.stockQty));
+        return productToReorderItem(p, suggested);
+      });
+    setOrderItems(lowItems);
+    onToast('info', 'Low Stock Loaded', `Loaded ${lowItems.length} low-stock item(s) into ${poNumber}.`);
+  };
+
   const handleAddItem = (prod: Product) => {
-    setOrderItems(prev => {
-      const exists = prev.find(item => item.product.id === prod.id);
+    setOrderItems((prev) => {
+      const exists = prev.find((item) => item.product.id === prod.id);
       if (exists) {
-        return prev.map(item =>
-          item.product.id === prod.id ? { ...item, orderQty: item.orderQty + 10 } : item
+        return prev.map((item) =>
+          item.product.id === prod.id ? { ...item, orderQty: item.orderQty + 1 } : item
         );
       }
-      return [...prev, { product: prod, orderQty: Math.max(10, prod.minStockLevel || 10) }];
+      return [...prev, productToReorderItem(prod, 1)];
     });
     setSearchQuery('');
   };
 
-  const handleUpdateQty = (id: string, qty: number) => {
-    const validQty = Math.max(1, qty || 1);
-    setOrderItems(prev => prev.map(item => item.product.id === id ? { ...item, orderQty: validQty } : item));
+  const updateItem = (id: string, patch: Partial<ReorderItem>) => {
+    setOrderItems((prev) =>
+      prev.map((item) => (item.product.id === id ? { ...item, ...patch } : item))
+    );
   };
 
   const handleRemoveItem = (id: string) => {
-    setOrderItems(prev => prev.filter(item => item.product.id !== id));
+    setOrderItems((prev) => prev.filter((item) => item.product.id !== id));
   };
 
-  const totalEstCost = useMemo(() => {
-    return orderItems.reduce((acc, it) => acc + (it.product.purchaseRate * it.orderQty), 0);
+  const summary = useMemo(() => {
+    let subtotal = 0;
+    let totalGst = 0;
+    let totalDiscount = 0;
+    let grandTotal = 0;
+    let totalUnits = 0;
+
+    for (const it of orderItems) {
+      const calc = calcLineTotals(it);
+      subtotal += calc.taxable;
+      totalGst += calc.gstAmt;
+      totalDiscount += calc.discAmt;
+      grandTotal += calc.total;
+      totalUnits += Number(it.orderQty || 0) + Number(it.freeQty || 0);
+    }
+
+    return {
+      subtotal: Math.round(subtotal * 100) / 100,
+      totalGst: Math.round(totalGst * 100) / 100,
+      totalDiscount: Math.round(totalDiscount * 100) / 100,
+      grandTotal: Math.round(grandTotal * 100) / 100,
+      totalUnits: Number(totalUnits.toFixed(2)),
+    };
   }, [orderItems]);
 
-  const totalUnits = useMemo(() => {
-    return orderItems.reduce((acc, it) => acc + it.orderQty, 0);
-  }, [orderItems]);
+  const advanceCounterIfNeeded = () => {
+    const match = /^PO-(\d+)$/i.exec(poNumber.trim());
+    if (match) {
+      const current = parseInt(match[1], 10);
+      if (Number.isFinite(current) && current >= readNextPoNumber()) {
+        savePoCounter(current + 1);
+      }
+    }
+  };
 
   // Send PO via WhatsApp
   const handleSendWhatsApp = () => {
@@ -97,11 +209,12 @@ export const ReorderAssistantModal: React.FC<ReorderAssistantModalProps> = ({
       return;
     }
 
+    advanceCounterIfNeeded();
     const cleanPhone = vendorMobile.replace(/\D/g, '');
     const targetPhone = cleanPhone.length === 10 ? `91${cleanPhone}` : cleanPhone;
 
     const messageLines = [
-      `📦 *PURCHASE ORDER (PO)*`,
+      `📦 *PURCHASE ORDER (${poNumber})*`,
       `*Store:* ${shopProfile.shopName.toUpperCase()}`,
       `*Address:* ${shopProfile.address}`,
       shopProfile.phone ? `*Phone:* ${shopProfile.phone}` : '',
@@ -109,101 +222,136 @@ export const ReorderAssistantModal: React.FC<ReorderAssistantModalProps> = ({
       `--------------------------------`,
       `*Vendor:* ${vendorName || 'Distributor'}`,
       `--------------------------------`,
-      `*REQUIRED ITEMS FOR DISPATCH:*`,
-      ...orderItems.map((it, idx) => 
-        `${idx + 1}. *${it.product.name}* (SKU: ${it.product.sku}) - Qty: ${it.orderQty} ${it.product.unit || 'Pcs'} (Est: ₹${(it.product.purchaseRate * it.orderQty).toFixed(2)})`
-      ),
+      `*REQUIRED ITEMS:*`,
+      ...orderItems.map((it, idx) => {
+        const calc = calcLineTotals(it);
+        const freePart = it.freeQty > 0 ? ` + ${it.freeQty} Free` : '';
+        const hsnPart = it.hsnCode ? ` | HSN: ${it.hsnCode}` : '';
+        return `${idx + 1}. *${it.product.name}*${hsnPart} — Qty: ${it.orderQty}${freePart} ${it.product.unit || 'Pcs'} @ ₹${it.purchaseRate.toFixed(2)} (MRP ₹${it.mrp.toFixed(2)}, GST ${it.gstRate}%) = ₹${calc.total.toFixed(2)}`;
+      }),
       `--------------------------------`,
-      `*Total Items:* ${orderItems.length} | *Total Units:* ${totalUnits}`,
-      `*Estimated PO Value:* ₹${totalEstCost.toLocaleString('en-IN')}`,
+      `*Total Items:* ${orderItems.length} | *Total Units:* ${summary.totalUnits}`,
+      `*Taxable:* ₹${summary.subtotal.toFixed(2)} | *GST:* ₹${summary.totalGst.toFixed(2)}`,
+      `*Estimated PO Value:* ₹${summary.grandTotal.toLocaleString('en-IN')}`,
       `--------------------------------`,
-      `Please confirm stock availability and expected dispatch/delivery date. Thank you!`
-    ].filter(Boolean).join('\n');
+      `Please confirm stock availability and expected dispatch date. Thank you!`,
+    ]
+      .filter(Boolean)
+      .join('\n');
 
     const waUrl = targetPhone
       ? `https://wa.me/${targetPhone}?text=${encodeURIComponent(messageLines)}`
       : `https://wa.me/?text=${encodeURIComponent(messageLines)}`;
 
     window.open(waUrl, '_blank');
-    onToast('success', 'WhatsApp PO Ready', 'Opening WhatsApp to share Purchase Order with vendor.');
+    onToast('success', 'WhatsApp PO Ready', `Opening WhatsApp for ${poNumber}.`);
   };
 
   // Export PO to CSV
   const handleExportCSV = () => {
     if (orderItems.length === 0) return;
-    const headers = ['SNo', 'ProductName', 'SKU', 'Barcode', 'CurrentStock', 'MinStock', 'OrderQty', 'Unit', 'EstimatedPurchaseRate', 'TotalEstimatedAmount'];
-    const rows = orderItems.map((it, idx) => [
-      idx + 1,
-      `"${it.product.name.replace(/"/g, '""')}"`,
-      `"${it.product.sku}"`,
-      `"${it.product.barcode || ''}"`,
-      it.product.stockQty,
-      it.product.minStockLevel,
-      it.orderQty,
-      it.product.unit || 'Pcs',
-      it.product.purchaseRate.toFixed(2),
-      (it.product.purchaseRate * it.orderQty).toFixed(2)
-    ]);
+    advanceCounterIfNeeded();
 
-    const csvContent = [headers.join(','), ...rows.map(r => r.join(','))].join('\n');
-    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+    const headers = [
+      'PONumber', 'SNo', 'ProductName', 'SKU', 'Barcode', 'HSN', 'MRP',
+      'CurrentStock', 'OrderQty', 'FreeQty', 'Unit', 'PurchasePrice',
+      'Discount', 'GSTRate', 'TaxableAmount', 'GSTAmount', 'TotalAmount',
+    ];
+    const rows = orderItems.map((it, idx) => {
+      const calc = calcLineTotals(it);
+      return [
+        `"${poNumber}"`,
+        idx + 1,
+        `"${it.product.name.replace(/"/g, '""')}"`,
+        `"${it.product.sku}"`,
+        `"${it.product.barcode || ''}"`,
+        `"${it.hsnCode}"`,
+        it.mrp.toFixed(2),
+        it.product.stockQty,
+        it.orderQty,
+        it.freeQty,
+        it.product.unit || 'Pcs',
+        it.purchaseRate.toFixed(2),
+        calc.discAmt.toFixed(2),
+        `${it.gstRate}%`,
+        calc.taxable.toFixed(2),
+        calc.gstAmt.toFixed(2),
+        calc.total.toFixed(2),
+      ];
+    });
+
+    const csvContent = [headers.join(','), ...rows.map((r) => r.join(','))].join('\n');
+    const blob = new Blob(['\uFEFF' + csvContent], { type: 'text/csv;charset=utf-8;' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `Purchase_Order_${new Date().toISOString().slice(0, 10)}.csv`;
+    a.download = `${poNumber}_${new Date().toISOString().slice(0, 10)}.csv`;
     a.click();
     URL.revokeObjectURL(url);
-    onToast('success', 'PO Exported', 'Purchase order downloaded in CSV format.');
+    onToast('success', 'PO Exported', `${poNumber} downloaded in CSV format.`);
   };
 
   // Print PO Sheet
   const handlePrintPO = () => {
+    if (orderItems.length === 0) return;
+    advanceCounterIfNeeded();
     const printWin = window.open('', '_blank');
     if (!printWin) return;
 
-    const itemsHtml = orderItems.map((it, idx) => `
+    const itemsHtml = orderItems
+      .map((it, idx) => {
+        const calc = calcLineTotals(it);
+        return `
       <tr>
         <td style="padding: 6px; border: 1px solid #cbd5e1; text-align: center;">${idx + 1}</td>
-        <td style="padding: 6px; border: 1px solid #cbd5e1; font-weight: bold;">${it.product.name}</td>
-        <td style="padding: 6px; border: 1px solid #cbd5e1; font-family: monospace;">${it.product.sku}</td>
-        <td style="padding: 6px; border: 1px solid #cbd5e1; text-align: right;">${it.product.stockQty}</td>
-        <td style="padding: 6px; border: 1px solid #cbd5e1; text-align: right; font-weight: bold; background: #eff6ff;">${it.orderQty} ${it.product.unit || 'Pcs'}</td>
-        <td style="padding: 6px; border: 1px solid #cbd5e1; text-align: right;">₹${it.product.purchaseRate.toFixed(2)}</td>
-        <td style="padding: 6px; border: 1px solid #cbd5e1; text-align: right; font-weight: bold;">₹${(it.product.purchaseRate * it.orderQty).toFixed(2)}</td>
+        <td style="padding: 6px; border: 1px solid #cbd5e1; font-weight: 600;">${it.product.name}</td>
+        <td style="padding: 6px; border: 1px solid #cbd5e1; font-family: monospace;">${it.hsnCode || '-'}</td>
+        <td style="padding: 6px; border: 1px solid #cbd5e1; text-align: right;">₹${it.mrp.toFixed(2)}</td>
+        <td style="padding: 6px; border: 1px solid #cbd5e1; text-align: right; font-weight: 700;">${it.orderQty} ${it.product.unit || 'Pcs'}</td>
+        <td style="padding: 6px; border: 1px solid #cbd5e1; text-align: right;">${it.freeQty || 0}</td>
+        <td style="padding: 6px; border: 1px solid #cbd5e1; text-align: right;">₹${it.purchaseRate.toFixed(2)}</td>
+        <td style="padding: 6px; border: 1px solid #cbd5e1; text-align: right;">₹${calc.discAmt.toFixed(2)}</td>
+        <td style="padding: 6px; border: 1px solid #cbd5e1; text-align: center;">${it.gstRate}%</td>
+        <td style="padding: 6px; border: 1px solid #cbd5e1; text-align: right; font-weight: 700;">₹${calc.total.toFixed(2)}</td>
       </tr>
-    `).join('');
+    `;
+      })
+      .join('');
 
     const html = `
       <!DOCTYPE html>
       <html>
       <head>
-        <title>Purchase Order - ${shopProfile.shopName}</title>
+        <title>Purchase Order ${poNumber} - ${shopProfile.shopName}</title>
         <style>
           body { font-family: system-ui, sans-serif; font-size: 12px; margin: 24px; color: #1e293b; }
-          .hdr { border-bottom: 2px solid #2563eb; padding-bottom: 8px; margin-bottom: 16px; }
-          .title { font-size: 18px; font-weight: 900; color: #1e3a8a; }
+          .hdr { border-bottom: 2px solid #10213F; padding-bottom: 8px; margin-bottom: 16px; }
+          .title { font-size: 18px; font-weight: 800; color: #10213F; }
           table { width: 100%; border-collapse: collapse; margin-top: 12px; }
           th { background: #f1f5f9; padding: 6px; border: 1px solid #cbd5e1; text-align: left; font-size: 11px; }
-          .summary { margin-top: 16px; text-align: right; font-size: 14px; font-weight: bold; }
+          .summary { margin-top: 16px; text-align: right; font-size: 13px; font-weight: 700; }
         </style>
       </head>
       <body>
         <div class="hdr">
-          <div class="title">PURCHASE ORDER (PO)</div>
+          <div class="title">PURCHASE ORDER (${poNumber})</div>
           <div><strong>${shopProfile.shopName}</strong> | ${shopProfile.address} | Phone: ${shopProfile.phone || 'N/A'}</div>
-          <div>Date: ${new Date().toLocaleDateString('en-IN')} | Vendor: ${vendorName || 'Distributor'}</div>
+          <div>Date: ${new Date().toLocaleDateString('en-IN')} | Vendor: ${vendorName || 'Distributor'} ${vendorMobile ? `(${vendorMobile})` : ''}</div>
         </div>
 
         <table>
           <thead>
             <tr>
-              <th style="text-align: center;">S.No</th>
+              <th style="text-align: center;">#</th>
               <th>Product Name</th>
-              <th>SKU</th>
-              <th style="text-align: right;">In-Stock</th>
-              <th style="text-align: right;">Order Qty</th>
-              <th style="text-align: right;">Est Rate</th>
-              <th style="text-align: right;">Est Total</th>
+              <th>HSN</th>
+              <th style="text-align: right;">MRP</th>
+              <th style="text-align: right;">Qty</th>
+              <th style="text-align: right;">Free</th>
+              <th style="text-align: right;">Pur. Price</th>
+              <th style="text-align: right;">Disc</th>
+              <th style="text-align: center;">GST</th>
+              <th style="text-align: right;">Total</th>
             </tr>
           </thead>
           <tbody>
@@ -212,7 +360,7 @@ export const ReorderAssistantModal: React.FC<ReorderAssistantModalProps> = ({
         </table>
 
         <div class="summary">
-          Total Items: ${orderItems.length} | Total Units: ${totalUnits} | Estimated Value: ₹${totalEstCost.toLocaleString('en-IN')}
+          Items: ${orderItems.length} | Units: ${summary.totalUnits} | Taxable: ₹${summary.subtotal.toFixed(2)} | GST: ₹${summary.totalGst.toFixed(2)} | Grand Total: ₹${summary.grandTotal.toLocaleString('en-IN')}
         </div>
 
         <script>
@@ -231,176 +379,305 @@ export const ReorderAssistantModal: React.FC<ReorderAssistantModalProps> = ({
     <Modal
       isOpen={isOpen}
       onClose={onClose}
-      title="Smart Low-Stock Reorder PO Assistant"
-      subtitle="Instantly compile replenishment purchase orders and dispatch to suppliers via WhatsApp or CSV"
-      maxWidth="4xl"
+      title="Purchase Order (PO) Builder"
+      subtitle="Every PO starts fresh with sequential numbering, master data auto-fill, and full inline editing"
+      maxWidth="5xl"
     >
-      <div className="space-y-4">
+      <div className="space-y-3.5">
         {/* Top Summary & Vendor Details */}
-        <div className="grid grid-cols-1 md:grid-cols-12 gap-3 p-3 bg-[#F5F9FF] border border-[#D8E1EC] rounded-xl">
-          <div className="md:col-span-4 space-y-1">
-            <label className="text-[11px] font-bold text-[#172B4D] flex items-center gap-1">
-              <Building2 className="w-3.5 h-3.5 text-[#2563EB]" /> Supplier / Distributor Name:
+        <div className="grid grid-cols-1 md:grid-cols-12 gap-3 p-3 bg-[#F8FAFC] border border-[#E2E8F0] rounded-xl items-end">
+          <div className="md:col-span-2 space-y-1">
+            <label className="text-[11px] font-medium text-[#475569]">PO Number</label>
+            <input
+              type="text"
+              value={poNumber}
+              onChange={(e) => setPoNumber(e.target.value)}
+              className="w-full h-9 px-2.5 bg-white border border-[#CBD5E1] rounded-lg text-xs font-mono font-semibold text-[#10213F] focus:outline-none focus:border-[#2161E8]"
+            />
+          </div>
+
+          <div className="md:col-span-4 space-y-1 relative">
+            <label className="text-[11px] font-medium text-[#475569] flex items-center gap-1">
+              <Building2 className="w-3.5 h-3.5 text-[#2161E8]" /> Supplier / Vendor
             </label>
             <input
               type="text"
               value={vendorName}
-              onChange={e => setVendorName(e.target.value)}
-              placeholder="e.g. Surat Garments Wholesaler / Fabric Mills"
-              className="w-full px-2.5 py-1.5 bg-white border border-[#D8E1EC] rounded-lg text-xs font-semibold focus:outline-none focus:border-[#2563EB]"
+              onFocus={() => setShowVendorDropdown(true)}
+              onBlur={() => setTimeout(() => setShowVendorDropdown(false), 180)}
+              onChange={(e) => {
+                setVendorName(e.target.value);
+                setShowVendorDropdown(true);
+              }}
+              placeholder="Select or type vendor name..."
+              className="w-full h-9 px-2.5 bg-white border border-[#CBD5E1] rounded-lg text-xs text-[#10213F] focus:outline-none focus:border-[#2161E8]"
             />
+            {showVendorDropdown && matchingVendors.length > 0 && (
+              <div className="absolute left-0 right-0 top-full mt-1 bg-white border border-[#E2E8F0] rounded-xl shadow-xl z-30 max-h-44 overflow-y-auto divide-y divide-slate-100">
+                {matchingVendors.map((s) => (
+                  <button
+                    key={s.id}
+                    type="button"
+                    onMouseDown={() => {
+                      setVendorName(s.name);
+                      setVendorMobile(s.mobile || '');
+                      setShowVendorDropdown(false);
+                    }}
+                    className="w-full px-3 py-2 text-left hover:bg-[#F8FAFC] flex items-center justify-between text-xs cursor-pointer"
+                  >
+                    <span className="font-medium text-[#10213F]">{s.name}</span>
+                    <span className="text-[11px] text-[#64748B] font-mono">{s.mobile || s.gstin || ''}</span>
+                  </button>
+                ))}
+              </div>
+            )}
           </div>
 
-          <div className="md:col-span-4 space-y-1">
-            <label className="text-[11px] font-bold text-[#172B4D] flex items-center gap-1">
-              <Phone className="w-3.5 h-3.5 text-emerald-600" /> Supplier WhatsApp Phone:
+          <div className="md:col-span-3 space-y-1">
+            <label className="text-[11px] font-medium text-[#475569] flex items-center gap-1">
+              <Phone className="w-3.5 h-3.5 text-[#15803D]" /> Vendor Phone
             </label>
             <input
               type="tel"
               value={vendorMobile}
-              onChange={e => setVendorMobile(e.target.value)}
-              placeholder="10-digit mobile number"
-              className="w-full px-2.5 py-1.5 bg-white border border-[#D8E1EC] rounded-lg text-xs font-mono font-semibold focus:outline-none focus:border-[#2563EB]"
+              onChange={(e) => setVendorMobile(e.target.value)}
+              placeholder="10-digit mobile"
+              className="w-full h-9 px-2.5 bg-white border border-[#CBD5E1] rounded-lg text-xs font-mono text-[#10213F] focus:outline-none focus:border-[#2161E8]"
             />
           </div>
 
-          <div className="md:col-span-4 flex items-center justify-between sm:justify-end gap-3 pt-2 md:pt-0">
-            <div className="text-right">
-              <div className="text-[10px] uppercase font-bold text-[#64748B]">Estimated PO Total</div>
-              <div className="text-base font-black text-[#15803D] font-mono">
-                {formatCurrency(totalEstCost)}
-              </div>
-              <div className="text-[10px] text-[#64748B]">
-                {orderItems.length} items ({totalUnits} units)
-              </div>
+          <div className="md:col-span-3 text-right">
+            <div className="text-[11px] font-medium text-[#64748B]">Estimated PO Total</div>
+            <div className="text-lg font-bold text-[#15803D] font-mono tabular-nums">
+              {formatCurrency(summary.grandTotal)}
+            </div>
+            <div className="text-[11px] text-[#64748B] tabular-nums">
+              {orderItems.length} items · {summary.totalUnits} units · GST {formatCurrency(summary.totalGst)}
             </div>
           </div>
         </div>
 
-        {/* Search & Add Extra Products */}
-        <div className="relative">
-          <Search className="w-4 h-4 absolute left-3 top-2.5 text-[#64748B]" />
-          <input
-            type="text"
-            placeholder="Add more products to this purchase order by name or SKU..."
-            value={searchQuery}
-            onChange={e => setSearchQuery(e.target.value)}
-            className="w-full pl-9 pr-3 py-2 bg-white border border-[#D8E1EC] rounded-xl text-xs text-[#172B4D] placeholder-[#94A3B8] focus:outline-none focus:border-[#2563EB] shadow-xs"
-          />
+        {/* Search + Quick Actions Bar */}
+        <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
+          <div className="relative flex-1">
+            <Search className="w-4 h-4 absolute left-3 top-2.5 text-[#64748B]" />
+            <input
+              type="text"
+              placeholder="Search & add product by name, SKU, barcode, or HSN..."
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              className="w-full h-9 pl-9 pr-3 bg-white border border-[#CBD5E1] rounded-lg text-xs text-[#10213F] placeholder-[#94A3B8] focus:outline-none focus:border-[#2161E8]"
+            />
 
-          {searchResults.length > 0 && (
-            <div className="absolute left-0 right-0 top-10 mt-1 bg-white border border-[#D8E1EC] rounded-xl shadow-lg z-20 max-h-48 overflow-y-auto divide-y divide-[#E2E8F0]">
-              {searchResults.map(prod => (
-                <div
-                  key={prod.id}
-                  onClick={() => handleAddItem(prod)}
-                  className="p-2 hover:bg-[#F5F9FF] cursor-pointer flex items-center justify-between text-xs"
-                >
-                  <div className="min-w-0 pr-2">
-                    <div className="font-bold text-[#172B4D] truncate">{prod.name}</div>
-                    <div className="text-[10px] text-[#64748B]">
-                      Stock: {prod.stockQty} | Min: {prod.minStockLevel} | Purchase Rate: ₹{prod.purchaseRate}
-                    </div>
-                  </div>
-                  <button
-                    type="button"
-                    className="px-2 py-1 bg-[#2563EB] text-white rounded text-[11px] font-bold shrink-0"
+            {searchResults.length > 0 && (
+              <div className="absolute left-0 right-0 top-10 bg-white border border-[#E2E8F0] rounded-xl shadow-lg z-30 max-h-56 overflow-y-auto divide-y divide-[#F1F5F9]">
+                {searchResults.map((prod) => (
+                  <div
+                    key={prod.id}
+                    onClick={() => handleAddItem(prod)}
+                    className="p-2.5 hover:bg-[#F8FAFC] cursor-pointer flex items-center justify-between text-xs"
                   >
-                    + Add to PO
-                  </button>
-                </div>
-              ))}
-            </div>
-          )}
+                    <div className="min-w-0 pr-2">
+                      <div className="font-medium text-[#10213F] truncate">{prod.name}</div>
+                      <div className="text-[11px] text-[#64748B]">
+                        MRP ₹{prod.mrp} · Pur ₹{prod.purchaseRate} · GST {prod.gstRate}% · HSN {prod.hsnCode || '-'} · Stock: {prod.stockQty}
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      className="px-2.5 py-1 bg-[#2161E8] text-white rounded-md text-[11px] font-medium shrink-0 flex items-center gap-1"
+                    >
+                      <Plus className="w-3 h-3" /> Add
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+
+          <div className="flex items-center gap-2 shrink-0">
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={handleLoadLowStock}
+              leftIcon={<AlertTriangle className="w-3.5 h-3.5 text-[#B45309]" />}
+            >
+              Load Low Stock
+            </Button>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={handleStartNewPO}
+              leftIcon={<RotateCcw className="w-3.5 h-3.5 text-[#64748B]" />}
+            >
+              New PO
+            </Button>
+          </div>
         </div>
 
-        {/* PO Items Table */}
-        <div className="bg-white border border-[#D8E1EC] rounded-xl overflow-hidden shadow-xs">
-          <div className="max-h-[50vh] overflow-y-auto">
-            <table className="w-full text-left border-collapse text-xs">
-              <thead className="bg-[#F1F5F9] text-[#172B4D] uppercase font-bold sticky top-0 border-b border-[#D8E1EC] text-[11px]">
+        {/* Editable PO Items Table */}
+        <div className="bg-white border border-[#E2E8F0] rounded-xl overflow-hidden">
+          <div className="max-h-[48vh] overflow-x-auto overflow-y-auto">
+            <table className="w-full text-left border-collapse text-xs min-w-[920px]">
+              <thead className="bg-[#10213F] text-white sticky top-0 text-[11px]">
                 <tr>
-                  <th className="p-2.5">Item Name</th>
-                  <th className="p-2.5 text-center">In-Stock</th>
-                  <th className="p-2.5 text-center">Min Level</th>
-                  <th className="p-2.5 text-center">Order Qty</th>
-                  <th className="p-2.5 text-right">Cost Rate</th>
-                  <th className="p-2.5 text-right">Est Amount</th>
-                  <th className="p-2.5 text-center">Action</th>
+                  <th className="py-2 px-2.5 font-medium w-8 text-center">#</th>
+                  <th className="py-2 px-2.5 font-medium">Item</th>
+                  <th className="py-2 px-2 font-medium text-right w-20">MRP ₹</th>
+                  <th className="py-2 px-2 font-medium w-22">HSN</th>
+                  <th className="py-2 px-2 font-medium text-center w-20">Qty</th>
+                  <th className="py-2 px-2 font-medium text-center w-16">Free</th>
+                  <th className="py-2 px-2 font-medium text-right w-24">Pur. Price ₹</th>
+                  <th className="py-2 px-2 font-medium text-center w-26">Discount</th>
+                  <th className="py-2 px-2 font-medium text-center w-20">GST %</th>
+                  <th className="py-2 px-2.5 font-medium text-right w-24">Total ₹</th>
+                  <th className="py-2 px-2 font-medium text-center w-10">Del</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#E2E8F0]">
+              <tbody className="divide-y divide-[#F1F5F9]">
                 {orderItems.length === 0 ? (
                   <tr>
-                    <td colSpan={7} className="p-8 text-center text-xs text-[#64748B]">
-                      <PackageCheck className="w-8 h-8 text-[#15803D] mx-auto mb-2 opacity-60" />
-                      All products are currently above minimum stock levels. Great inventory health!
+                    <td colSpan={11} className="py-12 text-center text-xs text-[#64748B]">
+                      <PackageCheck className="w-8 h-8 text-[#94A3B8] mx-auto mb-2" />
+                      <div className="font-medium text-[#10213F]">{poNumber} is ready</div>
+                      <p className="mt-0.5">Search & add items above, or click "Load Low Stock" to auto-fill.</p>
                     </td>
                   </tr>
                 ) : (
-                  orderItems.map(item => {
-                    const isCriticallyLow = item.product.stockQty <= 0;
+                  orderItems.map((item, idx) => {
+                    const calc = calcLineTotals(item);
                     return (
                       <tr key={item.product.id} className="hover:bg-[#F8FAFC]">
-                        <td className="p-2.5">
-                          <div className="font-semibold text-[#172B4D]">{item.product.name}</div>
-                          <div className="text-[10px] text-[#64748B] font-mono">{item.product.sku}</div>
+                        <td className="py-2 px-2.5 text-center text-[#64748B] tabular-nums">{idx + 1}</td>
+                        <td className="py-2 px-2.5">
+                          <div className="font-medium text-[#10213F] truncate max-w-[200px]">
+                            {item.product.name}
+                          </div>
+                          <div className="text-[10px] text-[#64748B]">
+                            Stock: {item.product.stockQty} {item.product.unit || 'Pcs'}
+                          </div>
                         </td>
 
-                        <td className="p-2.5 text-center font-mono">
-                          <span className={`inline-block px-2 py-0.5 rounded text-[11px] font-bold ${
-                            isCriticallyLow ? 'bg-red-100 text-red-700' : 'bg-amber-100 text-amber-800'
-                          }`}>
-                            {item.product.stockQty} {item.product.unit || 'Pcs'}
-                          </span>
+                        {/* MRP */}
+                        <td className="py-2 px-2 text-right">
+                          <input
+                            type="number"
+                            min="0"
+                            step="0.01"
+                            value={item.mrp}
+                            onChange={(e) => updateItem(item.product.id, { mrp: parseFloat(e.target.value) || 0 })}
+                            className="w-18 h-7 px-1.5 bg-white border border-[#CBD5E1] rounded text-right font-mono text-xs"
+                          />
                         </td>
 
-                        <td className="p-2.5 text-center font-mono text-[#64748B]">
-                          {item.product.minStockLevel}
+                        {/* HSN */}
+                        <td className="py-2 px-2">
+                          <input
+                            type="text"
+                            value={item.hsnCode}
+                            onChange={(e) => updateItem(item.product.id, { hsnCode: e.target.value })}
+                            placeholder="HSN"
+                            className="w-20 h-7 px-1.5 bg-white border border-[#CBD5E1] rounded font-mono text-xs"
+                          />
                         </td>
 
-                        <td className="p-2.5 text-center">
-                          <div className="inline-flex items-center gap-1">
-                            <button
-                              type="button"
-                              onClick={() => handleUpdateQty(item.product.id, item.orderQty - 5)}
-                              className="w-6 h-6 bg-[#F1F5F9] hover:bg-[#E2E8F0] text-[#172B4D] rounded font-bold"
-                            >
-                              -
-                            </button>
+                        {/* Order Qty */}
+                        <td className="py-2 px-2 text-center">
+                          <input
+                            type="number"
+                            min="0.01"
+                            step="any"
+                            value={item.orderQty}
+                            onChange={(e) =>
+                              updateItem(item.product.id, { orderQty: Math.max(0.01, parseFloat(e.target.value) || 1) })
+                            }
+                            className="w-16 h-7 px-1.5 bg-white border border-[#CBD5E1] rounded text-center font-mono text-xs font-semibold"
+                          />
+                        </td>
+
+                        {/* Free Qty */}
+                        <td className="py-2 px-2 text-center">
+                          <input
+                            type="number"
+                            min="0"
+                            step="any"
+                            value={item.freeQty}
+                            onChange={(e) =>
+                              updateItem(item.product.id, { freeQty: Math.max(0, parseFloat(e.target.value) || 0) })
+                            }
+                            className="w-14 h-7 px-1 bg-white border border-[#CBD5E1] rounded text-center font-mono text-xs text-[#2161E8]"
+                          />
+                        </td>
+
+                        {/* Purchase Price */}
+                        <td className="py-2 px-2 text-right">
+                          <input
+                            type="number"
+                            min="0"
+                            step="0.01"
+                            value={item.purchaseRate}
+                            onChange={(e) =>
+                              updateItem(item.product.id, { purchaseRate: Math.max(0, parseFloat(e.target.value) || 0) })
+                            }
+                            className="w-20 h-7 px-1.5 bg-white border border-[#CBD5E1] rounded text-right font-mono text-xs"
+                          />
+                        </td>
+
+                        {/* Discount */}
+                        <td className="py-2 px-2 text-center">
+                          <div className="inline-flex items-center gap-0.5">
                             <input
                               type="number"
-                              min="1"
-                              value={item.orderQty}
-                              onChange={e => handleUpdateQty(item.product.id, parseInt(e.target.value, 10))}
-                              className="w-16 px-1 py-1 border border-[#D8E1EC] rounded text-center font-bold font-mono text-xs"
+                              min="0"
+                              step="0.01"
+                              value={item.discountValue}
+                              onChange={(e) =>
+                                updateItem(item.product.id, { discountValue: Math.max(0, parseFloat(e.target.value) || 0) })
+                              }
+                              className="w-14 h-7 px-1 bg-white border border-[#CBD5E1] rounded text-center font-mono text-xs"
                             />
                             <button
                               type="button"
-                              onClick={() => handleUpdateQty(item.product.id, item.orderQty + 5)}
-                              className="w-6 h-6 bg-[#F1F5F9] hover:bg-[#E2E8F0] text-[#172B4D] rounded font-bold"
+                              onClick={() =>
+                                updateItem(item.product.id, {
+                                  discountMode: item.discountMode === 'pct' ? 'flat' : 'pct',
+                                })
+                              }
+                              className="h-7 px-1.5 bg-[#F8FAFC] border border-[#E2E8F0] rounded text-[10px] text-[#475569] cursor-pointer"
                             >
-                              +
+                              {item.discountMode === 'pct' ? '%' : '₹'}
                             </button>
                           </div>
                         </td>
 
-                        <td className="p-2.5 text-right font-mono text-[#64748B]">
-                          ₹{item.product.purchaseRate.toFixed(2)}
+                        {/* GST % */}
+                        <td className="py-2 px-2 text-center">
+                          <select
+                            value={item.gstRate}
+                            onChange={(e) => updateItem(item.product.id, { gstRate: Number(e.target.value) as GstRate })}
+                            className="h-7 px-1 bg-white border border-[#CBD5E1] rounded font-mono text-xs"
+                          >
+                            {[0, 5, 12, 18, 28].map((r) => (
+                              <option key={r} value={r}>
+                                {r}%
+                              </option>
+                            ))}
+                          </select>
                         </td>
 
-                        <td className="p-2.5 text-right font-mono font-bold text-[#172B4D]">
-                          ₹{(item.product.purchaseRate * item.orderQty).toFixed(2)}
+                        {/* Total */}
+                        <td className="py-2 px-2.5 text-right font-mono font-semibold tabular-nums text-[#10213F]">
+                          ₹{calc.total.toFixed(2)}
                         </td>
 
-                        <td className="p-2.5 text-center">
+                        <td className="py-2 px-2 text-center">
                           <button
                             type="button"
                             onClick={() => handleRemoveItem(item.product.id)}
-                            className="p-1 text-[#EF4444] hover:bg-red-50 rounded transition-colors cursor-pointer"
+                            className="p-1 text-[#DC2626] hover:bg-red-50 rounded cursor-pointer"
                             title="Remove from PO"
                           >
-                            <Trash2 className="w-4 h-4" />
+                            <Trash2 className="w-3.5 h-3.5" />
                           </button>
                         </td>
                       </tr>
@@ -413,37 +690,38 @@ export const ReorderAssistantModal: React.FC<ReorderAssistantModalProps> = ({
         </div>
 
         {/* Footer Actions */}
-        <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-[#D8E1EC]">
+        <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-[#E2E8F0]">
           <div className="flex items-center gap-2">
-            <button
-              type="button"
+            <Button
+              variant="outline"
+              size="sm"
               onClick={handleExportCSV}
               disabled={orderItems.length === 0}
-              className="px-3.5 py-2 bg-white hover:bg-[#F5F9FF] disabled:opacity-50 text-[#172B4D] border border-[#D8E1EC] rounded-lg text-xs font-bold flex items-center gap-1.5 cursor-pointer shadow-2xs"
+              leftIcon={<Download className="w-3.5 h-3.5 text-[#64748B]" />}
             >
-              <Download className="w-4 h-4 text-[#64748B]" /> Export CSV
-            </button>
+              Export CSV
+            </Button>
 
-            <button
-              type="button"
+            <Button
+              variant="outline"
+              size="sm"
               onClick={handlePrintPO}
               disabled={orderItems.length === 0}
-              className="px-3.5 py-2 bg-white hover:bg-[#F5F9FF] disabled:opacity-50 text-[#172B4D] border border-[#D8E1EC] rounded-lg text-xs font-bold flex items-center gap-1.5 cursor-pointer shadow-2xs"
+              leftIcon={<Printer className="w-3.5 h-3.5 text-[#64748B]" />}
             >
-              <Printer className="w-4 h-4 text-[#64748B]" /> Print PO Sheet
-            </button>
+              Print PO Sheet
+            </Button>
           </div>
 
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              onClick={handleSendWhatsApp}
-              disabled={orderItems.length === 0}
-              className="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white rounded-lg text-xs font-black flex items-center gap-2 shadow-xs transition-colors cursor-pointer"
-            >
-              <Send className="w-4 h-4 text-emerald-200" /> Dispatch PO via WhatsApp
-            </button>
-          </div>
+          <Button
+            variant="success"
+            size="md"
+            onClick={handleSendWhatsApp}
+            disabled={orderItems.length === 0}
+            leftIcon={<Send className="w-3.5 h-3.5" />}
+          >
+            Dispatch PO via WhatsApp
+          </Button>
         </div>
       </div>
     </Modal>

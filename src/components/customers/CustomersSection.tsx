@@ -23,6 +23,7 @@ import { db } from '../../lib/db';
 import { getSupabaseClient } from '../../lib/supabase';
 import { Customer, Supplier } from '../../types';
 import { formatCurrency, formatDate } from '../../utils/formatters';
+import { VendorModal } from '../inventory/VendorModal';
 
 interface CustomersSectionProps {
   onToast: (type: 'success' | 'error' | 'info', title: string, desc?: string) => void;
@@ -41,6 +42,10 @@ export const CustomersSection: React.FC<CustomersSectionProps> = ({ onToast }) =
   const [selectedCustomerId, setSelectedCustomerId] = useState<string | null>(null);
   const [mobileMoreMenuOpen, setMobileMoreMenuOpen] = useState(false);
   const [mobileSheetCustomerId, setMobileSheetCustomerId] = useState<string | null>(null);
+  const [vendorModalState, setVendorModalState] = useState<{ open: boolean; vendor: Supplier | null }>({
+    open: false,
+    vendor: null,
+  });
   const [detailTab, setDetailTab] = useState<'summary' | 'bills' | 'wallet' | 'ledger' | 'details'>('summary');
   
   // Payment Collection Modal State
@@ -372,8 +377,14 @@ export const CustomersSection: React.FC<CustomersSectionProps> = ({ onToast }) =
           trailingActions={
             <button
               type="button"
-              onClick={() => setIsNewCustModalOpen(true)}
-              aria-label="Add customer"
+              onClick={() => {
+                if (ledgerTab === 'suppliers') {
+                  setVendorModalState({ open: true, vendor: null });
+                } else {
+                  setIsNewCustModalOpen(true);
+                }
+              }}
+              aria-label={ledgerTab === 'suppliers' ? 'Add vendor' : 'Add customer'}
               className="w-11 h-11 rounded-full bg-[#0066CC] text-white flex items-center justify-center cursor-pointer"
             >
               <Plus className="w-5 h-5" />
@@ -553,7 +564,9 @@ export const CustomersSection: React.FC<CustomersSectionProps> = ({ onToast }) =
                   <IosEmptyState
                     icon={<BookOpen className="w-6 h-6" />}
                     title="No suppliers found"
-                    description="Suppliers are added automatically when you scan or save purchase bills."
+                    description="Add a vendor or scan a purchase bill to track supplier payables."
+                    actionLabel="Add vendor"
+                    onAction={() => setVendorModalState({ open: true, vendor: null })}
                   />
                 );
               }
@@ -565,7 +578,7 @@ export const CustomersSection: React.FC<CustomersSectionProps> = ({ onToast }) =
                       <IosListRow
                         key={sup.id}
                         title={sup.name}
-                        subtitle={sup.mobile || sup.gstin || 'Supplier'}
+                        subtitle={[sup.contactPerson, sup.mobile, sup.gstin].filter(Boolean).join(' · ') || 'Tap to edit vendor'}
                         trailing={
                           <div className="text-right tabular-nums">
                             <div className={`text-[17px] font-semibold ${payable > 0 ? 'text-[#D70015]' : 'text-[#15803D]'}`}>
@@ -576,6 +589,8 @@ export const CustomersSection: React.FC<CustomersSectionProps> = ({ onToast }) =
                             )}
                           </div>
                         }
+                        showChevron
+                        onClick={() => setVendorModalState({ open: true, vendor: sup })}
                       />
                     );
                   })}
@@ -797,6 +812,13 @@ export const CustomersSection: React.FC<CustomersSectionProps> = ({ onToast }) =
             >
               <Download className="w-3.5 h-3.5" /> Download CSV
             </button>
+            <button
+              type="button"
+              onClick={() => setVendorModalState({ open: true, vendor: null })}
+              className="h-9 px-3.5 rounded-lg bg-[#2161E8] hover:bg-[#174FC5] text-white text-xs font-semibold flex items-center gap-1.5 cursor-pointer"
+            >
+              <Plus className="w-3.5 h-3.5" /> Add Vendor
+            </button>
           </div>
 
           <div className="bg-white border border-[#D8E1EC] rounded-xl overflow-x-auto shadow-xs">
@@ -823,13 +845,28 @@ export const CustomersSection: React.FC<CustomersSectionProps> = ({ onToast }) =
                   })
                   .map((sup: Supplier) => (
                     <tr key={sup.id} className="hover:bg-[#F8FAFC]">
-                      <td className="py-2.5 px-3 font-bold text-[#172B4D]">{sup.name}</td>
+                      <td className="py-2.5 px-3 font-bold text-[#172B4D]">
+                        <div>{sup.name}</div>
+                        {(sup.contactPerson || sup.address) && (
+                          <div className="text-[11px] font-normal text-[#64748B] truncate max-w-[220px]">
+                            {[sup.contactPerson, sup.address].filter(Boolean).join(' · ')}
+                          </div>
+                        )}
+                      </td>
                       <td className="py-2.5 px-3 font-mono text-[#64748B]">{sup.mobile || '—'}</td>
                       <td className="py-2.5 px-3 font-mono text-[#64748B]">{sup.gstin || '—'}</td>
                       <td className="py-2.5 px-3 text-right font-mono font-extrabold text-[#DC2626]">
                         {formatCurrency(sup.balancePayable || 0)}
                       </td>
                       <td className="py-2.5 px-3 text-center">
+                        <div className="inline-flex items-center gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => setVendorModalState({ open: true, vendor: sup })}
+                          className="px-2.5 py-1 rounded bg-white border border-[#CBD5E1] hover:bg-[#F8FAFC] text-[#10213F] text-[11px] font-semibold inline-flex items-center gap-1 cursor-pointer"
+                        >
+                          <Edit2 className="w-3 h-3" /> Edit
+                        </button>
                         {(sup.balancePayable || 0) > 0 ? (
                           <button
                             type="button"
@@ -856,6 +893,7 @@ export const CustomersSection: React.FC<CustomersSectionProps> = ({ onToast }) =
                         ) : (
                           <span className="text-[11px] text-[#15803D] font-bold">Settled</span>
                         )}
+                        </div>
                       </td>
                     </tr>
                   ))}
@@ -1820,6 +1858,12 @@ export const CustomersSection: React.FC<CustomersSectionProps> = ({ onToast }) =
           </div>
         </div>
       )}
+      <VendorModal
+        isOpen={vendorModalState.open}
+        vendor={vendorModalState.vendor}
+        onClose={() => setVendorModalState({ open: false, vendor: null })}
+        onToast={onToast}
+      />
     </div>
   );
 };

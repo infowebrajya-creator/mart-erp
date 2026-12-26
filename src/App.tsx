@@ -4,7 +4,7 @@ import {
   Headphones, LogOut, FileSpreadsheet, Download, Smartphone, Monitor,
   ShieldCheck, X, Calculator, LayoutGrid, ChevronDown, Maximize2, Minimize2,
   Sparkles, Lock, Wrench, Tag, BarChart3, Bell,
-  ChevronRight
+  ChevronRight, ListTodo
 } from 'lucide-react';
 import { BillingSection } from './components/billing/BillingSection';
 import { useBillingTheme } from './hooks/useBillingTheme';
@@ -38,6 +38,7 @@ const InventorySection = lazy(() => import('./components/inventory/InventorySect
 const CustomersSection = lazy(() => import('./components/customers/CustomersSection').then(m => ({ default: m.CustomersSection })));
 const SalesSection = lazy(() => import('./components/sales/SalesSection').then(m => ({ default: m.SalesSection })));
 const PromotionsSection = lazy(() => import('./components/promotions/PromotionsSection').then(m => ({ default: m.PromotionsSection })));
+const TodoSection = lazy(() => import('./components/todos/TodoSection').then(m => ({ default: m.TodoSection })));
 const SettingsSection = lazy(() => import('./components/settings/SettingsSection').then(m => ({ default: m.SettingsSection })));
 
 class WorkspaceErrorBoundary extends Component<
@@ -89,9 +90,9 @@ const InventoryChangeLogModal = lazy(() => import('./components/inventory/Invent
 const NotificationBoxModal = lazy(() => import('./components/common/NotificationBoxModal').then(m => ({ default: m.NotificationBoxModal })));
 import { APP_NOTIFICATIONS, LATEST_NOTIFICATION_ID } from './data/notifications';
 
-export type MainSection = 'billing' | 'products' | 'inventory' | 'customers' | 'sales' | 'promotions' | 'settings';
+export type MainSection = 'billing' | 'products' | 'inventory' | 'customers' | 'sales' | 'promotions' | 'todos' | 'settings';
 
-const VALID_SECTIONS: MainSection[] = ['billing', 'products', 'inventory', 'customers', 'sales', 'promotions', 'settings'];
+const VALID_SECTIONS: MainSection[] = ['billing', 'products', 'inventory', 'customers', 'sales', 'promotions', 'todos', 'settings'];
 
 function getInitialSection(): MainSection {
   // Always open on the Invoicing counter as the primary main home page
@@ -499,9 +500,10 @@ export function App() {
     { id: 'customers', label: 'Khata', icon: <Users className="w-4 h-4 text-current" />, shortcut: '' },
     { id: 'sales', label: 'Sales', icon: <Receipt className="w-4 h-4 text-current" />, shortcut: '' },
     { id: 'promotions', label: 'Offers', icon: <Tag className="w-4 h-4 text-current" />, shortcut: '' },
+    { id: 'todos', label: 'To-Do', icon: <ListTodo className="w-4 h-4 text-current" />, shortcut: '' },
     { id: 'settings', label: 'Settings', icon: <Settings className="w-4 h-4 text-current" />, shortcut: '', adminOnly: true },
   ];
-  const navItems = allNavItems.filter((item) => effectivePermissions[item.id] !== false);
+  const navItems = allNavItems.filter((item) => item.id === 'todos' || effectivePermissions[item.id] !== false);
   const desktopNavItems = navItems.filter((item) => item.id !== 'settings');
   const canAccessSettings = effectivePermissions['settings'] !== false;
 
@@ -519,7 +521,7 @@ export function App() {
     <div className="min-h-screen bg-[#F3F6FC] text-[#15294D] flex flex-col antialiased">
       {/* Unified Single-Row Application Header (#10213F with Gold Bottom Border) */}
       <header className={`ios-nav no-print bg-[#10213F] text-white shrink-0 border-b-2 border-[#E5AD45] shadow-sm sticky top-0 z-40 px-3 lg:px-5 items-center justify-between gap-2 safe-area-pt ${
-        activeSection === 'inventory' || activeSection === 'customers' || activeSection === 'sales' ? 'hidden md:flex' : 'flex'
+        activeSection === 'inventory' || activeSection === 'customers' || activeSection === 'sales' || activeSection === 'todos' ? 'hidden md:flex' : 'flex'
       } ${
         billingTheme === 'compact' ? 'min-h-[52px] md:h-[52px]' : 'min-h-[64px] md:h-[74px]'
       }`}>
@@ -984,6 +986,7 @@ export function App() {
                 {activeSection === 'customers' && <CustomersSection onToast={addToast} />}
                 {activeSection === 'sales' && <SalesSection onToast={addToast} onNavigateToBilling={() => navigateToSection('billing')} />}
                 {activeSection === 'promotions' && <PromotionsSection onToast={addToast} />}
+                {activeSection === 'todos' && <TodoSection onToast={addToast} />}
                 {activeSection === 'settings' && (isAdmin ? (
                   <SettingsSection onToast={addToast} />
                 ) : (
@@ -1021,7 +1024,7 @@ export function App() {
         <button
           type="button"
           className="ios-tab"
-          aria-current={isMobileMoreOpen || ['products', 'promotions', 'settings'].includes(activeSection) ? 'page' : undefined}
+          aria-current={isMobileMoreOpen || ['products', 'promotions', 'todos', 'settings'].includes(activeSection) ? 'page' : undefined}
           onClick={() => setIsMobileMoreOpen((prev) => !prev)}
         >
           <LayoutGrid />
@@ -1040,6 +1043,9 @@ export function App() {
               </button>
               <button type="button" className="ios-row" onClick={() => { setIsMobileMoreOpen(false); navigateToSection('promotions'); }}>
                 <Tag /><span>Offers<ChevronRight /></span>
+              </button>
+              <button type="button" className="ios-row" onClick={() => { setIsMobileMoreOpen(false); navigateToSection('todos'); }}>
+                <ListTodo /><span>To-Do<ChevronRight /></span>
               </button>
             </div>
             <div className="ios-group">
