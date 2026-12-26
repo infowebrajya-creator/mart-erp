@@ -1,8 +1,10 @@
 import React, { useEffect, useState } from 'react';
-import { UserPlus, Edit3, Trash2, Shield, CheckCircle2, XCircle, RefreshCw, Calendar } from 'lucide-react';
+import { UserPlus, Edit3, Trash2, Shield, CheckCircle2, XCircle, RefreshCw, Calendar, ListTodo } from 'lucide-react';
 import { Modal } from '../common/Modal';
 import { useStaffStore, ROLE_PERMISSION_PRESETS } from '../../store/useStaffStore';
+import { useTodoStore } from '../../store/useTodoStore';
 import { EmployeeCalendarModal } from './EmployeeCalendarModal';
+import { TaskFormModal } from '../todos/TaskFormModal';
 import type { RolePermissions, StaffUser, UserRole } from '../../types';
 
 interface StaffRolesPanelProps {
@@ -37,9 +39,11 @@ const ROLE_BADGE_STYLES: Record<UserRole, string> = {
 
 export const StaffRolesPanel: React.FC<StaffRolesPanelProps> = ({ onToast }) => {
   const { staff, isLoading, error, loadStaff, addStaff, updateStaff, deleteStaff } = useStaffStore();
+  const { todos, loadTodos } = useTodoStore();
 
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [isCalendarOpen, setIsCalendarOpen] = useState(false);
+  const [assignTaskTargetId, setAssignTaskTargetId] = useState<string | null>(null);
   const [editingUser, setEditingUser] = useState<StaffUser | null>(null);
   const [name, setName] = useState('');
   const [pin, setPin] = useState('');
@@ -51,7 +55,8 @@ export const StaffRolesPanel: React.FC<StaffRolesPanelProps> = ({ onToast }) => 
 
   useEffect(() => {
     void loadStaff();
-  }, [loadStaff]);
+    void loadTodos();
+  }, [loadStaff, loadTodos]);
 
   const openAddModal = () => {
     setEditingUser(null);
@@ -222,6 +227,22 @@ export const StaffRolesPanel: React.FC<StaffRolesPanelProps> = ({ onToast }) => 
                 </div>
 
                 <div className="flex items-center gap-2 shrink-0">
+                  {(() => {
+                    const pendingForUser = todos.filter(
+                      (t) => !t.completed && (t.assignedToId === u.id || t.assignedToName?.toLowerCase() === u.name.toLowerCase())
+                    ).length;
+                    return (
+                      <button
+                        type="button"
+                        onClick={() => setAssignTaskTargetId(u.id)}
+                        className="px-3 py-1.5 rounded-lg text-xs font-semibold bg-[#EFF6FF] text-[#2161E8] border border-[#BFDBFE] hover:bg-[#DBEAFE] flex items-center gap-1 cursor-pointer"
+                        title={`Assign task or inventory sublist to ${u.name}`}
+                      >
+                        <ListTodo className="w-3.5 h-3.5" />
+                        <span>Assign Task{pendingForUser > 0 ? ` (${pendingForUser})` : ''}</span>
+                      </button>
+                    );
+                  })()}
                   <button
                     type="button"
                     onClick={() => void updateStaff(u.id, { isActive: !u.isActive })}
@@ -381,6 +402,13 @@ export const StaffRolesPanel: React.FC<StaffRolesPanelProps> = ({ onToast }) => 
       <EmployeeCalendarModal
         isOpen={isCalendarOpen}
         onClose={() => setIsCalendarOpen(false)}
+        onToast={onToast}
+      />
+
+      <TaskFormModal
+        isOpen={Boolean(assignTaskTargetId)}
+        onClose={() => setAssignTaskTargetId(null)}
+        defaultAssigneeId={assignTaskTargetId || 'all'}
         onToast={onToast}
       />
     </div>

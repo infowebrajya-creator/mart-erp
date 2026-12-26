@@ -2951,6 +2951,46 @@ export const SettingsSection: React.FC<SettingsSectionProps> = ({ onToast }) => 
               </div>
             )}
 
+            <div className="p-4 bg-white border border-[#E2E8F0] rounded-xl space-y-3">
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <div>
+                  <div className="font-bold text-[#0F172A] flex items-center gap-2">
+                    <FileText size={16} className="text-[#2161E8]" />
+                    Agreement &amp; Legal Annexures (SMART POS)
+                  </div>
+                  <p className="text-[11px] text-[#64748B] mt-0.5">
+                    Download the combined legal annexures PDF (Annexures A–E) or individual editable DOCX schedules for SMART POS.
+                  </p>
+                </div>
+                <a
+                  href="/legal/SMART_POS_All_Annexures.pdf"
+                  download="SMART_POS_All_Annexures.pdf"
+                  className="px-4 py-2 bg-[#2161E8] hover:bg-[#1D4ED8] text-white rounded-lg text-xs font-bold inline-flex items-center gap-1.5 shadow-xs transition-colors"
+                >
+                  <Download size={14} /> Download All Annexures (PDF)
+                </a>
+              </div>
+              <div className="pt-2 border-t border-[#F1F5F9] flex flex-wrap items-center gap-2">
+                <span className="text-[11px] font-medium text-[#64748B] mr-1">Editable DOCX:</span>
+                {[
+                  { file: 'Annexure_A_Software_Features.docx', label: 'Annexure A (Features)' },
+                  { file: 'Annexure_B_Commercial_Details.docx', label: 'Annexure B (Commercial)' },
+                  { file: 'Annexure_C_Support_Policy.docx', label: 'Annexure C (Support)' },
+                  { file: 'Annexure_D_Technical_Requirements.docx', label: 'Annexure D (Technical)' },
+                  { file: 'Annexure_E_Delivery_Acceptance.docx', label: 'Annexure E (Delivery)' },
+                ].map((doc) => (
+                  <a
+                    key={doc.file}
+                    href={`/legal/${doc.file}`}
+                    download={doc.file}
+                    className="px-2.5 py-1 bg-[#F8FAFC] hover:bg-[#EFF6FF] text-[#334155] hover:text-[#2161E8] border border-[#E2E8F0] rounded-md text-[11px] font-medium inline-flex items-center gap-1 transition-colors"
+                  >
+                    <Download size={11} /> {doc.label}
+                  </a>
+                ))}
+              </div>
+            </div>
+
             <div className="p-4 bg-[#EFF6FF] border border-[#BFDBFE] rounded-xl space-y-3">
               <div className="font-bold text-[#1E40AF]">Reset Local Cache & Re-Sync with Cloud</div>
               <p className="text-[11px] text-[#1E40AF]/80">If another phone or computer shows different stock or products, tap here to wipe local temporary cache and re-download clean master data from Supabase.</p>

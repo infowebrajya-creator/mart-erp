@@ -5,6 +5,16 @@ import { getSupabaseClient } from '../lib/supabase';
 export type TodoCategory = 'General' | 'Stock' | 'Vendor' | 'Billing';
 export type TodoPriority = 'low' | 'normal' | 'high';
 
+export interface TodoSubtask {
+  id: string;
+  label: string;
+  productId?: string;
+  qty?: number;
+  unit?: string;
+  completed: boolean;
+  completedAt?: string;
+}
+
 export interface TodoItem {
   id: string;
   title: string;
@@ -12,6 +22,10 @@ export interface TodoItem {
   category: TodoCategory;
   priority: TodoPriority;
   dueDate?: string;
+  assignedToId?: string; // 'all' or StaffUser.id
+  assignedToName?: string;
+  assignedBy?: string;
+  subtasks?: TodoSubtask[];
   completed: boolean;
   createdAt: string;
   completedAt?: string;
@@ -55,8 +69,13 @@ interface TodoState {
     category?: TodoCategory;
     priority?: TodoPriority;
     dueDate?: string;
+    assignedToId?: string;
+    assignedToName?: string;
+    assignedBy?: string;
+    subtasks?: TodoSubtask[];
   }) => Promise<TodoItem>;
   toggleTodo: (id: string) => Promise<void>;
+  toggleSubtask: (todoId: string, subtaskId: string) => Promise<void>;
   updateTodo: (
     id: string,
     patch: Partial<Omit<TodoItem, 'id' | 'createdAt'>>
@@ -120,6 +139,10 @@ export const useTodoStore = create<TodoState>((set, get) => ({
       category: input.category || 'General',
       priority: input.priority || 'normal',
       dueDate: input.dueDate?.trim() || undefined,
+      assignedToId: input.assignedToId || 'all',
+      assignedToName: input.assignedToName || 'All Staff',
+      assignedBy: input.assignedBy || undefined,
+      subtasks: input.subtasks && input.subtasks.length > 0 ? input.subtasks : undefined,
       completed: false,
       createdAt: new Date().toISOString(),
     };
@@ -140,6 +163,24 @@ export const useTodoStore = create<TodoState>((set, get) => ({
           }
         : t
     );
+    set({ todos: next });
+    await persistTodos(next);
+  },
+
+  toggleSubtask: async (todoId, subtaskId) => {
+    const now = new Date().toISOString();
+    const next = get().todos.map((t) => {
+      if (t.id !== todoId || !t.subtasks) return t;
+      const updatedSubtasks = t.subtasks.map((st) =>
+        st.id === subtaskId
+          ? { ...st, completed: !st.completed, completedAt: !st.completed ? now : undefined }
+          : st
+      );
+      return {
+        ...t,
+        subtasks: updatedSubtasks,
+      };
+    });
     set({ todos: next });
     await persistTodos(next);
   },
