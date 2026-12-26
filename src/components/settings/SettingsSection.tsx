@@ -145,13 +145,12 @@ export const SettingsSection: React.FC<SettingsSectionProps> = ({ onToast }) => 
     }
   };
 
+  // SHA-256('webrajya_pos_v1:<developer_password>') — never store raw password in UI/bundle
+  const MASTER_EXPORT_PASSWORD_HASH = '485097b0415604325f95903d3aa8fbe3c5020d5cd5eb761a85421723515649d4';
+
   const triggerMasterAction = (action: { kind: 'export_excel' | 'export_json' | 'import_file'; file?: File }) => {
     if (!isAdminUser) return;
-    if (billingForm.adminPinHash) {
-      setPendingMasterAction(action);
-      return;
-    }
-    void executeMasterAction(action);
+    setPendingMasterAction(action);
   };
 
   // Gemini AI Key State
@@ -3615,12 +3614,15 @@ export const SettingsSection: React.FC<SettingsSectionProps> = ({ onToast }) => 
         }}
       />
 
-      {/* Admin PIN Gate for Master Data Export & Import */}
+      {/* Developer Password Gate for Master Data Export & Import */}
       <PinUnlockModal
         isOpen={pendingMasterAction !== null}
-        title="Admin Master Authorization"
-        subtitle="Enter Admin PIN to export or import complete business database"
-        expectedPinHash={billingForm.adminPinHash || ''}
+        title="Developer Authorization Required"
+        subtitle="Master database export & import requires the unique developer password"
+        description="Contact the software developer to obtain the unique export password."
+        inputLabel="Developer Password"
+        maxLength={20}
+        expectedPinHash={MASTER_EXPORT_PASSWORD_HASH}
         onClose={() => setPendingMasterAction(null)}
         onSuccess={() => {
           const act = pendingMasterAction;

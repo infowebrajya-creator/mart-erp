@@ -7,6 +7,9 @@ interface PinUnlockModalProps {
   isOpen: boolean;
   title?: string;
   subtitle?: string;
+  description?: string;
+  inputLabel?: string;
+  maxLength?: number;
   expectedPinHash: string;
   onSuccess: () => void;
   onClose: () => void;
@@ -16,6 +19,9 @@ export const PinUnlockModal: React.FC<PinUnlockModalProps> = ({
   isOpen,
   title = 'PIN Required',
   subtitle = 'Enter your admin PIN to access this section',
+  description = 'Protected by PIN Lock. Enter your 4–6 digit PIN to continue.',
+  inputLabel = 'Admin PIN',
+  maxLength = 8,
   expectedPinHash,
   onSuccess,
   onClose
@@ -91,19 +97,19 @@ export const PinUnlockModal: React.FC<PinUnlockModalProps> = ({
             <Lock className="w-5 h-5" />
           </div>
           <p className="text-xs text-[#475569] leading-relaxed">
-            Protected by PIN Lock. Enter your 4–6 digit PIN to continue.
+            {description}
           </p>
         </div>
 
         <div>
           <label className="block text-xs font-bold uppercase text-[#475569] mb-1">
-            Admin PIN
+            {inputLabel}
           </label>
           <input
             type="password"
             inputMode="numeric"
             autoFocus
-            maxLength={8}
+            maxLength={maxLength}
             value={pin}
             onChange={(e) => {
               setPin(e.target.value.replace(/\s+/g, ''));
