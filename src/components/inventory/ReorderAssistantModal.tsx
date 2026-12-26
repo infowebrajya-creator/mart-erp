@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useEffect } from 'react';
+import React, { useState, useMemo, useEffect, useRef } from 'react';
 import {
   PackageCheck, Send, Download, Printer, Trash2, Plus, Search,
   Phone, Building2, RotateCcw, AlertTriangle
@@ -90,6 +90,12 @@ export const ReorderAssistantModal: React.FC<ReorderAssistantModalProps> = ({
   const [showVendorDropdown, setShowVendorDropdown] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [orderItems, setOrderItems] = useState<ReorderItem[]>([]);
+  const searchInputRef = useRef<HTMLInputElement>(null);
+
+  const focusProductSearch = () => {
+    searchInputRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    searchInputRef.current?.focus();
+  };
 
   // Every time modal opens, start a fresh PO with the next sequential PO number
   useEffect(() => {
@@ -462,6 +468,7 @@ export const ReorderAssistantModal: React.FC<ReorderAssistantModalProps> = ({
           <div className="relative flex-1">
             <Search className="w-4 h-4 absolute left-3 top-2.5 text-[#64748B]" />
             <input
+              ref={searchInputRef}
               type="text"
               placeholder="Search & add product by name, SKU, barcode, or HSN..."
               value={searchQuery}
@@ -507,6 +514,15 @@ export const ReorderAssistantModal: React.FC<ReorderAssistantModalProps> = ({
             <Button
               variant="outline"
               size="sm"
+              onClick={() => setOrderItems([])}
+              disabled={orderItems.length === 0}
+              leftIcon={<Trash2 className="w-3.5 h-3.5 text-[#DC2626]" />}
+            >
+              Clear Items
+            </Button>
+            <Button
+              variant="outline"
+              size="sm"
               onClick={handleStartNewPO}
               leftIcon={<RotateCcw className="w-3.5 h-3.5 text-[#64748B]" />}
             >
@@ -540,7 +556,15 @@ export const ReorderAssistantModal: React.FC<ReorderAssistantModalProps> = ({
                     <td colSpan={11} className="py-12 text-center text-xs text-[#64748B]">
                       <PackageCheck className="w-8 h-8 text-[#94A3B8] mx-auto mb-2" />
                       <div className="font-medium text-[#10213F]">{poNumber} is ready</div>
-                      <p className="mt-0.5">Search & add items above, or click "Load Low Stock" to auto-fill.</p>
+                      <p className="mt-0.5 mb-3">Search &amp; add items above, or click below to add products.</p>
+                      <Button
+                        variant="primary"
+                        size="sm"
+                        onClick={focusProductSearch}
+                        leftIcon={<Plus className="w-3.5 h-3.5" />}
+                      >
+                        Add Product
+                      </Button>
                     </td>
                   </tr>
                 ) : (
@@ -691,7 +715,26 @@ export const ReorderAssistantModal: React.FC<ReorderAssistantModalProps> = ({
 
         {/* Footer Actions */}
         <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-[#E2E8F0]">
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <Button
+              variant="primary"
+              size="sm"
+              onClick={focusProductSearch}
+              leftIcon={<Plus className="w-3.5 h-3.5" />}
+            >
+              Add Product
+            </Button>
+
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => setOrderItems([])}
+              disabled={orderItems.length === 0}
+              leftIcon={<Trash2 className="w-3.5 h-3.5 text-[#DC2626]" />}
+            >
+              Clear Items
+            </Button>
+
             <Button
               variant="outline"
               size="sm"
