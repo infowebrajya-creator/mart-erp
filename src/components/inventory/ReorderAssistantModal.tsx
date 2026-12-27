@@ -1,7 +1,7 @@
 import React, { useState, useMemo, useEffect, useRef } from 'react';
 import {
   PackageCheck, Send, Download, Printer, Trash2, Plus, Search,
-  Phone, Building2, RotateCcw, AlertTriangle, Save, CheckCircle2, EyeOff, ArrowLeft, Package
+  Phone, Building2, RotateCcw, AlertTriangle, Save, CheckCircle2, EyeOff, ArrowLeft, Package, Edit3
 } from 'lucide-react';
 import { Modal } from '../common/Modal';
 import { Button } from '../common/Button';
@@ -96,6 +96,7 @@ export const ReorderAssistantModal: React.FC<ReorderAssistantModalProps> = ({
   } = usePurchaseStore();
 
   const [activeMode, setActiveMode] = useState<'create' | 'list'>('create');
+  const [editingPo, setEditingPo] = useState<PurchaseOrder | null>(null);
   const [poNumber, setPoNumber] = useState<string>(() => `PO-${readNextPoNumber()}`);
   const [selectedSupplierId, setSelectedSupplierId] = useState<string | undefined>(undefined);
   const [vendorName, setVendorName] = useState('');
@@ -145,6 +146,7 @@ export const ReorderAssistantModal: React.FC<ReorderAssistantModalProps> = ({
       void loadPurchaseOrders();
       setOrderItems([]);
       setSearchQuery('');
+      setEditingPo(null);
       setPoNumber(`PO-${readNextPoNumber()}`);
       setReceivingPo(null);
       if (initialVendor) {
@@ -181,6 +183,7 @@ export const ReorderAssistantModal: React.FC<ReorderAssistantModalProps> = ({
   const handleStartNewPO = () => {
     const next = readNextPoNumber() + 1;
     savePoCounter(next);
+    setEditingPo(null);
     setPoNumber(`PO-${next}`);
     setOrderItems([]);
     setSearchQuery('');
@@ -313,6 +316,56 @@ export const ReorderAssistantModal: React.FC<ReorderAssistantModalProps> = ({
     );
   };
 
+  const openEditPoScreen = (po: PurchaseOrder) => {
+    setEditingPo(po);
+    setReceivingPo(null);
+    setPoNumber(po.poNumber);
+    setSelectedSupplierId(po.supplierId);
+    setVendorName(po.supplierName);
+    setVendorMobile(po.supplierMobile || '');
+    setIsTaxHidden(Boolean(po.isTaxHidden));
+    setSearchQuery('');
+
+    const mapped: ReorderItem[] = po.items.map((it) => {
+      const prod =
+        products.find((p) => p.id === it.productId) ||
+        ({
+          id: it.productId,
+          sku: it.sku || '',
+          barcode: it.barcode || '',
+          name: it.productName,
+          category: 'General',
+          unit: it.unit || 'Pcs',
+          mrp: it.mrp || 0,
+          purchaseRate: it.purchaseRate || 0,
+          saleRate: it.mrp || 0,
+          gstRate: it.gstRate || 0,
+          hsnCode: it.hsnCode || '',
+          taxType: 'inclusive',
+          stockQty: 0,
+          minStockLevel: 5,
+          isActive: true,
+          createdAt: po.createdAt,
+          updatedAt: po.updatedAt,
+        } as Product);
+
+      return {
+        product: prod,
+        orderQty: it.orderedQty,
+        freeQty: it.freeQty || 0,
+        mrp: it.mrp || prod.mrp || 0,
+        hsnCode: it.hsnCode || prod.hsnCode || '',
+        purchaseRate: it.purchaseRate || prod.purchaseRate || 0,
+        discountMode: it.discountMode || 'pct',
+        discountValue: it.discountValue || 0,
+        gstRate: (it.gstRate ?? prod.gstRate ?? 0) as GstRate,
+      };
+    });
+
+    setOrderItems(mapped);
+    setActiveMode('create');
+  };
+
   const handleSavePoToDb = async (openReceiveAfter = false) => {
     if (orderItems.length === 0) {
       onToast('error', 'No Items', 'Add at least one item to save the Purchase Order.');
@@ -324,7 +377,12 @@ export const ReorderAssistantModal: React.FC<ReorderAssistantModalProps> = ({
     }
     setIsSavingPo(true);
     try {
-      advanceCounterIfNeeded();
+      if (!editingPo) {
+        advanceCounterIfNeeded();
+      }
+      const prevRecvMap = new Map(
+        (editingPo?.items || []).map((it) => [it.productId, it.receivedQty || 0])
+      );
       const poItems: PurchaseOrderItem[] = orderItems.map((it) => {
         const calc = calcLineTotals(it, isTaxHidden);
         return {
@@ -334,7 +392,7 @@ export const ReorderAssistantModal: React.FC<ReorderAssistantModalProps> = ({
           barcode: it.product.barcode,
           unit: it.product.unit,
           orderedQty: it.orderQty,
-          receivedQty: 0,
+          receivedQty: prevRecvMap.get(it.product.id) || 0,
           freeQty: it.freeQty,
           mrp: it.mrp,
           hsnCode: it.hsnCode,
@@ -346,23 +404,36 @@ export const ReorderAssistantModal: React.FC<ReorderAssistantModalProps> = ({
         };
       });
 
+      const prevCash = Number(editingPo?.cashPaid || 0);
+      const prevOnline = Number(editingPo?.onlinePaid || 0);
+      const anyRecv = poItems.some((it) => (it.receivedQty || 0) > 0);
+      const allRecv = poItems.length > 0 && poItems.every((it) => (it.receivedQty || 0) >= it.orderedQty);
+      const nextStatus: PurchaseOrder['status'] = allRecv ? 'received' : anyRecv ? 'partial' : 'ordered';
+
       const saved = await savePurchaseOrder({
+        id: editingPo?.id,
         poNumber: poNumber.trim() || `PO-${readNextPoNumber()}`,
         supplierId: selectedSupplierId,
         supplierName: vendorName.trim(),
         supplierMobile: vendorMobile.trim() || undefined,
-        status: 'ordered',
+        status: nextStatus,
         isTaxHidden,
         items: poItems,
         subtotal: summary.subtotal,
         totalGst: summary.totalGst,
         grandTotal: summary.grandTotal,
-        cashPaid: 0,
-        onlinePaid: 0,
-        balanceDue: summary.grandTotal,
+        cashPaid: prevCash,
+        onlinePaid: prevOnline,
+        balanceDue: Math.max(0, Math.round((summary.grandTotal - (prevCash + prevOnline)) * 100) / 100),
+        receivedAt: editingPo?.receivedAt,
       });
 
-      onToast('success', `${saved.poNumber} Saved`, 'Purchase order saved to database & linked to vendor.');
+      onToast(
+        'success',
+        editingPo ? `${saved.poNumber} Updated` : `${saved.poNumber} Saved`,
+        editingPo ? 'Quantities and items updated in the same PO.' : 'Purchase order saved to database & linked to vendor.'
+      );
+      setEditingPo(null);
       setOrderItems([]);
       setPoNumber(`PO-${readNextPoNumber()}`);
       setActiveMode('list');
@@ -643,7 +714,7 @@ export const ReorderAssistantModal: React.FC<ReorderAssistantModalProps> = ({
                 activeMode === 'create' ? 'bg-white text-[#10213F] shadow-xs' : 'text-[#64748B] hover:text-[#10213F]'
               }`}
             >
-              Create New PO
+              {editingPo ? `Editing ${editingPo.poNumber}` : 'Create New PO'}
             </button>
             <button
               type="button"
@@ -702,18 +773,28 @@ export const ReorderAssistantModal: React.FC<ReorderAssistantModalProps> = ({
                   </div>
                 </div>
 
-                <button
-                  type="button"
-                  onClick={() => setRecvTaxHidden((v) => !v)}
-                  className={`px-3 py-1.5 rounded-lg border text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer ${
-                    recvTaxHidden
-                      ? 'bg-[#FEF3C7] text-[#B45309] border-[#FCD34D]'
-                      : 'bg-white text-[#475569] border-[#CBD5E1]'
-                  }`}
-                >
-                  <EyeOff className="w-3.5 h-3.5" />
-                  {recvTaxHidden ? 'Hide from Tax: ON' : 'Normal GST'}
-                </button>
+                <div className="flex items-center gap-2">
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => openEditPoScreen(receivingPo)}
+                    leftIcon={<Edit3 className="w-3.5 h-3.5 text-[#2161E8]" />}
+                  >
+                    Edit / Add Qty
+                  </Button>
+                  <button
+                    type="button"
+                    onClick={() => setRecvTaxHidden((v) => !v)}
+                    className={`px-3 py-1.5 rounded-lg border text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer ${
+                      recvTaxHidden
+                        ? 'bg-[#FEF3C7] text-[#B45309] border-[#FCD34D]'
+                        : 'bg-white text-[#475569] border-[#CBD5E1]'
+                    }`}
+                  >
+                    <EyeOff className="w-3.5 h-3.5" />
+                    {recvTaxHidden ? 'Hide from Tax: ON' : 'Normal GST'}
+                  </button>
+                </div>
               </div>
 
               <div className="bg-white border border-[#E2E8F0] rounded-xl overflow-hidden">
@@ -946,13 +1027,23 @@ export const ReorderAssistantModal: React.FC<ReorderAssistantModalProps> = ({
                             </span>
                           </td>
                           <td className="py-2.5 px-3 text-right">
-                            <Button
-                              variant={po.status === 'received' ? 'outline' : 'primary'}
-                              size="sm"
-                              onClick={() => openReceiveScreen(po)}
-                            >
-                              {po.status === 'received' ? 'View / Edit' : 'Receive Stock'}
-                            </Button>
+                            <div className="inline-flex items-center gap-1.5">
+                              <Button
+                                variant="outline"
+                                size="sm"
+                                onClick={() => openEditPoScreen(po)}
+                                leftIcon={<Edit3 className="w-3 h-3" />}
+                              >
+                                Edit / Add Qty
+                              </Button>
+                              <Button
+                                variant={po.status === 'received' ? 'outline' : 'primary'}
+                                size="sm"
+                                onClick={() => openReceiveScreen(po)}
+                              >
+                                {po.status === 'received' ? 'View / Recv' : 'Receive Stock'}
+                              </Button>
+                            </div>
                           </td>
                         </tr>
                       ))
@@ -1350,7 +1441,7 @@ export const ReorderAssistantModal: React.FC<ReorderAssistantModalProps> = ({
               disabled={orderItems.length === 0 || isSavingPo}
               leftIcon={<Save className="w-3.5 h-3.5 text-[#2161E8]" />}
             >
-              {isSavingPo ? 'Saving...' : 'Save PO'}
+              {isSavingPo ? 'Saving...' : editingPo ? 'Update PO' : 'Save PO'}
             </Button>
 
             <Button
@@ -1360,7 +1451,7 @@ export const ReorderAssistantModal: React.FC<ReorderAssistantModalProps> = ({
               disabled={orderItems.length === 0 || isSavingPo}
               leftIcon={<CheckCircle2 className="w-3.5 h-3.5" />}
             >
-              Save &amp; Receive
+              {editingPo ? 'Update & Receive' : 'Save & Receive'}
             </Button>
 
             <Button
