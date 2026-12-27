@@ -96,6 +96,7 @@ export const ProductsSection: React.FC<ProductsSectionProps> = ({
     taxType: 'inclusive' as TaxType,
     stockQty: 25,
     minStockLevel: 5,
+    expiryDate: '',
     isActive: true
   });
   const [formErrors, setFormErrors] = useState<Record<string, string>>({});
@@ -160,6 +161,7 @@ export const ProductsSection: React.FC<ProductsSectionProps> = ({
       taxType: 'inclusive',
       stockQty: 25,
       minStockLevel: 5,
+      expiryDate: '',
       isActive: true
     });
     setFormErrors({});
@@ -183,6 +185,7 @@ export const ProductsSection: React.FC<ProductsSectionProps> = ({
       taxType: prod.taxType,
       stockQty: prod.stockQty,
       minStockLevel: prod.minStockLevel,
+      expiryDate: prod.expiryDate || '',
       isActive: prod.isActive
     });
     setFormErrors({});
@@ -258,6 +261,7 @@ export const ProductsSection: React.FC<ProductsSectionProps> = ({
           taxType: 'inclusive',
           stockQty: 25,
           minStockLevel: 5,
+          expiryDate: '',
           isActive: true
         });
         setFormErrors({});
@@ -1404,6 +1408,18 @@ export const ProductsSection: React.FC<ProductsSectionProps> = ({
                 type="number"
                 value={formData.minStockLevel}
                 onChange={(e) => setFormData({ ...formData, minStockLevel: parseInt(e.target.value) || 0 })}
+                className="w-full px-3 py-2 bg-white border border-[#D8E1EC] rounded-lg text-xs font-mono text-[#172B4D] focus:outline-none focus:border-[#2563EB]"
+              />
+            </div>
+
+            <div>
+              <label className="block text-xs font-bold text-[#172B4D] mb-1">
+                Expiry Date <span className="text-[#64748B] text-[11px] font-normal">(Optional)</span>
+              </label>
+              <input
+                type="date"
+                value={formData.expiryDate}
+                onChange={(e) => setFormData({ ...formData, expiryDate: e.target.value })}
                 className="w-full px-3 py-2 bg-white border border-[#D8E1EC] rounded-lg text-xs font-mono text-[#172B4D] focus:outline-none focus:border-[#2563EB]"
               />
             </div>

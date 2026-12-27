@@ -25,6 +25,7 @@ export interface Product {
   taxType: TaxType;
   stockQty: number;
   minStockLevel: number;
+  expiryDate?: string;
   isActive: boolean;
   createdAt: string;
   updatedAt: string;
