@@ -460,6 +460,8 @@ export const usePurchaseStore = create<PurchaseState>((set, get) => ({
               purchaseRate: item.purchaseRate,
               mrp: item.mrp > 0 ? item.mrp : existing.mrp,
               saleRate: item.saleRate && item.saleRate > 0 ? item.saleRate : existing.saleRate,
+              gstRate: item.gstRate,
+              hsnCode: item.hsnCode || existing.hsnCode,
               updatedAt: now,
               synced: false
             };
@@ -545,15 +547,11 @@ export const usePurchaseStore = create<PurchaseState>((set, get) => ({
       }
     });
 
-    // Refresh products catalog in memory immediately (0ms delay)
     for (const bt of batchTargets) {
       await useBatchStore.getState().addOrIncrementBatchForPurchase(bt);
     }
-    await useProductStore.getState().loadProducts(true);
-    await get().loadPurchases();
-    await get().loadSuppliers();
 
-    // Direct Cloud Write Pipeline: Await Supabase storage (online-first, minimal payload)
+    // Direct Cloud Write Pipeline: Await Supabase storage BEFORE reloading from cloud
     if (client) {
       // Never store raw Base64 image data in Postgres; only store short URLs if present
       const safeCloudImageUrl =
@@ -626,6 +624,10 @@ export const usePurchaseStore = create<PurchaseState>((set, get) => ({
               mrp: prod.mrp,
               purchase_rate: prod.purchaseRate,
               sale_rate: prod.saleRate,
+              gst_rate: prod.gstRate,
+              hsn_code: prod.hsnCode || null,
+              min_stock_level: prod.minStockLevel ?? 5,
+              is_active: prod.isActive ?? true,
               stock_qty: prod.stockQty,
               stock_quantity: prod.stockQty,
               updated_at: now
@@ -638,6 +640,9 @@ export const usePurchaseStore = create<PurchaseState>((set, get) => ({
           .from('products')
           .upsert(productsToUpsert, { onConflict: 'id' });
         if (prodErr) throw new Error(`Supabase product stock sync failed: ${prodErr.message}`);
+        for (const p of productsToUpsert) {
+          await db.products.update(p.id, { synced: true }).catch(() => {});
+        }
       }
 
       // Push purchase stock movements to Supabase for multi-device audit log
@@ -665,6 +670,11 @@ export const usePurchaseStore = create<PurchaseState>((set, get) => ({
 
       await db.purchaseInvoices.update(invoiceId, { synced: true }).catch(() => {});
     }
+
+    // Refresh products, purchases, and suppliers AFTER cloud upserts finish
+    await useProductStore.getState().loadProducts(true);
+    await get().loadPurchases();
+    await get().loadSuppliers();
 
     return {
       success: true,
@@ -718,6 +728,8 @@ export const usePurchaseStore = create<PurchaseState>((set, get) => ({
               purchaseRate: item.purchaseRate > 0 ? item.purchaseRate : existingProd.purchaseRate,
               mrp: item.mrp > 0 ? item.mrp : existingProd.mrp,
               saleRate: item.saleRate && item.saleRate > 0 ? item.saleRate : existingProd.saleRate,
+              gstRate: item.gstRate,
+              hsnCode: item.hsnCode || existingProd.hsnCode,
               updatedAt: now,
               synced: false,
             });
@@ -773,8 +785,6 @@ export const usePurchaseStore = create<PurchaseState>((set, get) => ({
     for (const bt of batchTargets) {
       await useBatchStore.getState().addOrIncrementBatchForPurchase(bt);
     }
-    await useProductStore.getState().loadProducts(true);
-    await get().loadPurchases();
 
     const updatedInvoice = (await db.purchaseInvoices.get(invoiceId)) || existingInv;
     const client = getSupabaseClient();
@@ -791,6 +801,28 @@ export const usePurchaseStore = create<PurchaseState>((set, get) => ({
           })
           .eq('id', invoiceId);
 
+        if (processedNewItems.length > 0) {
+          await client.from('purchase_invoice_items').upsert(
+            processedNewItems.map((it) => ({
+              id: it.id,
+              purchase_invoice_id: invoiceId,
+              product_id: it.productId || null,
+              raw_name: it.rawName,
+              matched_product_name: it.matchedProductName || null,
+              qty: Number(it.qty || 0),
+              free_qty: Number(it.freeQty || 0),
+              unit: it.unit || 'Pcs',
+              purchase_rate: Number(it.purchaseRate || 0),
+              mrp: Number(it.mrp || 0),
+              sale_rate: Number(it.saleRate || 0),
+              gst_rate: Number(it.gstRate || 0),
+              hsn_code: it.hsnCode || null,
+              total_amount: Number(it.totalAmount || 0),
+            })),
+            { onConflict: 'id' }
+          );
+        }
+
         const prodsToSync = [];
         for (const it of processedNewItems) {
           if (it.productId) {
@@ -805,6 +837,10 @@ export const usePurchaseStore = create<PurchaseState>((set, get) => ({
                 mrp: p.mrp,
                 purchase_rate: p.purchaseRate,
                 sale_rate: p.saleRate,
+                gst_rate: p.gstRate,
+                hsn_code: p.hsnCode || null,
+                min_stock_level: p.minStockLevel ?? 5,
+                is_active: p.isActive ?? true,
                 stock_qty: p.stockQty,
                 stock_quantity: p.stockQty,
                 updated_at: now,
@@ -814,6 +850,9 @@ export const usePurchaseStore = create<PurchaseState>((set, get) => ({
         }
         if (prodsToSync.length > 0) {
           await client.from('products').upsert(prodsToSync, { onConflict: 'id' });
+          for (const p of prodsToSync) {
+            await db.products.update(p.id, { synced: true }).catch(() => {});
+          }
         }
         if (movementsToInsert.length > 0) {
           await client.from('stock_movements').insert(
@@ -836,7 +875,10 @@ export const usePurchaseStore = create<PurchaseState>((set, get) => ({
       }
     }
 
-    return updatedInvoice;
+    await useProductStore.getState().loadProducts(true);
+    await get().loadPurchases();
+
+    return (await db.purchaseInvoices.get(invoiceId)) || updatedInvoice;
   },
 
   addPurchaseFromCloud: async (purchase: PurchaseInvoice) => {
