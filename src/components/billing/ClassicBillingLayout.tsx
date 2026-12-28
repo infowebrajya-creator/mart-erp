@@ -62,10 +62,10 @@ export const ClassicBillingLayout: React.FC<BillingLayoutProps> = (props) => {
             <div
               key={cart.id}
               onClick={() => switchCart(cart.id)}
-              className={`group flex items-center gap-2 px-3.5 py-2 rounded-[8px] border text-[13px] font-semibold cursor-pointer transition-colors shrink-0 select-none ${
+              className={`group flex items-center gap-2 px-3.5 py-2 rounded-[6px] border text-[13px] font-medium cursor-pointer transition-colors duration-[80ms] shrink-0 select-none ${
                 isActive
-                  ? 'bg-[#2161E8] text-white border-[#2161E8]'
-                  : 'bg-white text-[#15294D] border-[#DFE6F1] hover:bg-[#F3F6FC]'
+                  ? 'bg-[#1F4E8C] text-white border-[#1F4E8C] font-semibold'
+                  : 'bg-white text-[#171B1F] border-[#CDD2D6] hover:bg-[#EDEFF0]'
               }`}
             >
               <ShoppingCart className={`w-4 h-4 ${isActive ? 'text-white' : 'text-[#15294D]'}`} />
@@ -98,10 +98,10 @@ export const ClassicBillingLayout: React.FC<BillingLayoutProps> = (props) => {
         <button
           type="button"
           onClick={() => addNewCart()}
-          className="px-3.5 py-2 rounded-[8px] bg-white hover:bg-[#E8F0FF] border border-[#DFE6F1] text-[#2161E8] text-[13px] font-semibold flex items-center gap-1.5 cursor-pointer shrink-0 transition-colors"
+          className="px-3.5 py-2 rounded-[6px] bg-white hover:bg-[#ECF0FF] border border-[#CDD2D6] text-[#1F4E8C] text-[13px] font-semibold flex items-center gap-1.5 cursor-pointer shrink-0 transition-colors duration-[80ms]"
           title="Open another billing cart"
         >
-          <Plus className="w-4 h-4 text-[#2161E8]" />
+          <Plus className="w-4 h-4 text-[#1F4E8C]" />
           New Cart
         </button>
 
@@ -730,8 +730,8 @@ export const ClassicBillingLayout: React.FC<BillingLayoutProps> = (props) => {
         <div className="col-span-1">
           <button
             type="submit"
-            className={`w-full h-11 text-white rounded-[8px] text-[13px] font-semibold flex items-center justify-center gap-1.5 transition-colors cursor-pointer ${
-              isReturnMode ? 'bg-[#DC2626] hover:bg-[#B91C1C]' : 'bg-[#2161E8] hover:bg-[#174FC5]'
+            className={`w-full h-11 text-white rounded-[6px] text-[13px] font-semibold flex items-center justify-center gap-1.5 transition-colors duration-[80ms] cursor-pointer ${
+              isReturnMode ? 'bg-[#C62828] hover:bg-[#A61E1E]' : 'bg-[#1F4E8C] hover:bg-[#183E70]'
             }`}
           >
             <Plus className="w-4 h-4" /> Add
@@ -743,19 +743,19 @@ export const ClassicBillingLayout: React.FC<BillingLayoutProps> = (props) => {
       <div className="grid grid-cols-12 gap-3 flex-1 min-h-0">
         {/* Left Column: Scrollable Product Table + Compact Bottom Bill Summary */}
         <div className="col-span-9 min-h-0 h-full flex flex-col gap-2.5">
-        <div className={`flex-1 min-h-0 rounded-[10px] overflow-hidden flex flex-col transition-colors ${
-          isReturnMode ? 'bg-red-50/40 border-2 border-red-300' : 'bg-white border border-[#DFE6F1]'
+        <div className={`flex-1 min-h-0 rounded-[6px] overflow-hidden flex flex-col transition-colors ${
+          isReturnMode ? 'bg-[#FFEDEA]/40 border border-[#C62828]' : 'bg-white border border-[#CDD2D6]'
         }`}>
           <div className={`px-3.5 py-2.5 border-b flex items-center justify-between shrink-0 ${
-            isReturnMode ? 'bg-[#DC2626] border-[#B91C1C]' : 'bg-[#10213F] border-[#0B1830]'
+            isReturnMode ? 'bg-[#C62828] border-[#A61E1E] text-white' : 'bg-white border-[#CDD2D6] text-[#171B1F]'
           }`}>
-            <h3 className="text-[13px] font-semibold text-white uppercase tracking-wider flex items-center gap-2">
+            <h3 className={`text-[14px] font-semibold flex items-center gap-2 ${isReturnMode ? 'text-white' : 'text-[#171B1F]'}`}>
               {isReturnMode ? (
                 <RotateCcw className="w-4 h-4 text-white" />
               ) : (
-                <ShoppingBag className="w-4 h-4 text-[#E5AD45]" />
+                <ShoppingBag className="w-4 h-4 text-[#4C555E]" />
               )}
-              {isReturnMode ? `Return Items Table (${items.length} Items)` : `Product Entry Table (${items.length} Items)`}
+              {isReturnMode ? `Return items table (${items.length} items)` : `Product entry table (${items.length} items)`}
             </h3>
             <div className="flex items-center gap-2.5">
               <button
@@ -1042,15 +1042,15 @@ export const ClassicBillingLayout: React.FC<BillingLayoutProps> = (props) => {
           isReturnMode ? 'bg-red-50/60 border-2 border-red-300' : 'bg-white border border-[#DFE6F1]'
         }`}>
           <div className={`px-3.5 py-2 flex items-center justify-between border-b ${
-            isReturnMode ? 'bg-[#991B1B] border-[#7F1D1D]' : 'bg-[#10213F] border-[#0B1830]'
+            isReturnMode ? 'bg-[#C62828] border-[#A61E1E] text-white' : 'bg-white border-[#CDD2D6] text-[#171B1F]'
           }`}>
             <div className="flex items-center gap-3">
-              <h3 className="text-[12px] font-semibold text-white uppercase tracking-wider flex items-center gap-2">
-                <FileText className="w-3.5 h-3.5 text-[#E5AD45]" />
-                {isReturnMode ? 'Return Summary' : 'Bill Summary'}
+              <h3 className={`text-[13px] font-semibold flex items-center gap-2 ${isReturnMode ? 'text-white' : 'text-[#171B1F]'}`}>
+                <FileText className={`w-3.5 h-3.5 ${isReturnMode ? 'text-white' : 'text-[#4C555E]'}`} />
+                {isReturnMode ? 'Return summary' : 'Bill summary'}
               </h3>
               {items.length > 0 && (
-                <span className="px-2 py-0.5 rounded bg-emerald-500/20 border border-emerald-400/30 text-emerald-200 text-[11px] font-bold tabular-nums">
+                <span className="px-2 py-0.5 rounded-[6px] bg-[#E7F6EC] border border-[#15803D]/25 text-[#15803D] text-[11px] font-semibold tabular-nums">
                   Est. Margin: +₹{cartGrossProfit.toFixed(0)} ({cartMarginPct.toFixed(1)}%)
                 </span>
               )}
@@ -1058,14 +1058,14 @@ export const ClassicBillingLayout: React.FC<BillingLayoutProps> = (props) => {
             <button
               type="button"
               onClick={() => setInvoiceType(invoiceType === 'gst' ? 'simple' : 'gst')}
-              className={`px-2.5 py-1 rounded-[7px] text-[11px] font-semibold flex items-center gap-1.5 transition-colors cursor-pointer border ${
+              className={`px-2.5 py-1 rounded-[6px] text-[11px] font-semibold flex items-center gap-1.5 transition-colors cursor-pointer border ${
                 isGstEnabled
-                  ? 'bg-[#159B55] text-white border-[#159B55] hover:bg-[#128347]'
-                  : 'bg-[#0B1830] text-white/90 border-white/20 hover:bg-[#192F56]'
+                  ? 'bg-[#E7F6EC] text-[#15803D] border-[#15803D]/30 hover:bg-[#DCFCE7]'
+                  : 'bg-[#EDEFF0] text-[#4C555E] border-[#CDD2D6] hover:bg-[#E2E5E7]'
               }`}
               title={isGstEnabled ? 'Click to turn GST OFF' : 'Click to turn GST ON'}
             >
-              <span className={`w-1.5 h-1.5 rounded-full ${isGstEnabled ? 'bg-white' : 'bg-slate-400'}`}></span>
+              <span className={`w-1.5 h-1.5 rounded-full ${isGstEnabled ? 'bg-[#15803D]' : 'bg-[#4C555E]'}`}></span>
               <span>{isGstEnabled ? 'GST: ON' : 'GST: OFF'}</span>
             </button>
           </div>
@@ -1198,18 +1198,18 @@ export const ClassicBillingLayout: React.FC<BillingLayoutProps> = (props) => {
         </div>
 
         {/* Right Clean Payment & Settlement Panel */}
-        <div className={`col-span-3 min-h-0 h-full rounded-[10px] overflow-hidden flex flex-col transition-colors ${
-          isReturnMode ? 'bg-red-50/50 border-2 border-red-300' : 'bg-white border border-[#DFE6F1]'
+        <div className={`col-span-3 min-h-0 h-full rounded-[6px] overflow-hidden flex flex-col transition-colors ${
+          isReturnMode ? 'bg-[#FFEDEA]/50 border border-[#C62828]' : 'bg-white border border-[#CDD2D6]'
         }`}>
           <div className={`px-3.5 py-2.5 flex items-center justify-between border-b shrink-0 ${
-            isReturnMode ? 'bg-[#991B1B] border-[#7F1D1D]' : 'bg-[#10213F] border-[#0B1830]'
+            isReturnMode ? 'bg-[#C62828] border-[#A61E1E] text-white' : 'bg-white border-[#CDD2D6] text-[#171B1F]'
           }`}>
-            <h3 className="text-[13px] font-semibold text-white uppercase tracking-wider flex items-center gap-2">
-              <IndianRupee className="w-4 h-4 text-[#E5AD45]" />
-              {isReturnMode ? 'Return Settlement' : 'Payment & Settle'}
+            <h3 className={`text-[14px] font-semibold flex items-center gap-2 ${isReturnMode ? 'text-white' : 'text-[#171B1F]'}`}>
+              <IndianRupee className={`w-4 h-4 ${isReturnMode ? 'text-white' : 'text-[#4C555E]'}`} />
+              {isReturnMode ? 'Return settlement' : 'Payment & settle'}
             </h3>
-            <span className="text-[11px] font-bold text-blue-200 tabular-nums">
-              {items.length} {items.length === 1 ? 'Item' : 'Items'}
+            <span className={`text-[12px] font-medium tabular-nums ${isReturnMode ? 'text-white/90' : 'text-[#4C555E]'}`}>
+              {items.length} {items.length === 1 ? 'item' : 'items'}
             </span>
           </div>
 
@@ -1277,20 +1277,20 @@ export const ClassicBillingLayout: React.FC<BillingLayoutProps> = (props) => {
             )}
 
             {/* Grand Net Payable / Return Refund Highlight */}
-            <div className={`p-2.5 border rounded-[8px] text-center ${
-              isReturnMode ? 'bg-red-100 border-red-400' : 'bg-[#E8F0FF] border-[#C7DAFF]'
+            <div className={`p-3 border rounded-[6px] text-center ${
+              isReturnMode ? 'bg-[#FFEDEA] border-[#C62828]/40' : 'bg-[#ECF0FF] border-[#CDD2D6]'
             }`}>
-              <span className={`text-[10px] font-bold uppercase tracking-wider ${
-                isReturnMode ? 'text-[#991B1B]' : 'text-[#15294D]'
+              <span className={`text-[12px] font-medium ${
+                isReturnMode ? 'text-[#C62828]' : 'text-[#4C555E]'
               }`}>
                 {isReturnMode
-                  ? 'Total Return Refund'
+                  ? 'Total return refund'
                   : walletAppliedAmount > 0
-                  ? 'Net Payable (After Wallet)'
-                  : 'Net Payable Grand Total'}
+                  ? 'Net payable (after wallet)'
+                  : 'Net payable grand total'}
               </span>
-              <div className={`text-[30px] xl:text-[32px] font-black tabular-nums leading-tight tracking-tight ${
-                isReturnMode ? 'text-[#DC2626]' : 'text-[#10213F]'
+              <div className={`text-[32px] font-bold tabular-nums leading-[36px] tracking-[-0.5px] mt-0.5 ${
+                isReturnMode ? 'text-[#C62828]' : 'text-[#171B1F]'
               }`}>
                 {formatCurrency(isReturnMode ? totals.netPayable : finalPayableAfterWallet)}
               </div>
@@ -1517,7 +1517,7 @@ export const ClassicBillingLayout: React.FC<BillingLayoutProps> = (props) => {
               type="button"
               onClick={() => handleConfirmSaveBill(totals.netPayable, true)}
               disabled={items.length === 0 || isSubmitting}
-              className="w-full py-2.5 bg-[#2161E8] hover:bg-[#174FC5] disabled:opacity-50 text-white rounded-[8px] text-[13px] font-extrabold flex items-center justify-center gap-2 transition-colors cursor-pointer shadow-sm"
+              className="w-full py-2.5 bg-[#1F4E8C] hover:bg-[#183E70] disabled:opacity-50 text-white rounded-[6px] text-[13px] font-semibold flex items-center justify-center gap-2 transition-colors duration-[80ms] cursor-pointer"
               title={`Save bill and print paper receipt [F9]`}
             >
               <Printer className="w-4 h-4" /> Save & Print {paperFormatLabel} [F9]
@@ -1529,7 +1529,7 @@ export const ClassicBillingLayout: React.FC<BillingLayoutProps> = (props) => {
                 type="button"
                 onClick={handleOnlySaveBill}
                 disabled={items.length === 0 || isSubmitting}
-                className="py-2 bg-[#159B55] hover:bg-[#128347] disabled:opacity-50 text-white rounded-[8px] text-[12px] font-extrabold flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+                className="py-2 bg-[#15803D] hover:bg-[#116831] disabled:opacity-50 text-white rounded-[6px] text-[12px] font-semibold flex items-center justify-center gap-1.5 transition-colors duration-[80ms] cursor-pointer"
                 title="Save bill directly without printing [F7]"
               >
                 <Save className="w-3.5 h-3.5" /> Only Save [F7]

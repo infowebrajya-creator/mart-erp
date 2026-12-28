@@ -518,27 +518,25 @@ export function App() {
   }
 
   return (
-    <div className="min-h-screen bg-[#F3F6FC] text-[#15294D] flex flex-col antialiased">
-      {/* Unified Single-Row Application Header (#10213F with Gold Bottom Border) */}
-      <header className={`ios-nav no-print bg-[#10213F] text-white shrink-0 border-b-2 border-[#E5AD45] shadow-sm sticky top-0 z-40 px-3 lg:px-5 items-center justify-between gap-2 safe-area-pt ${
+    <div className="min-h-screen bg-[#F3F6FC] md:bg-[#EDEFF0] text-[#15294D] md:text-[#171B1F] flex flex-col antialiased">
+      {/* Unified Single-Row Application Header (Mobile unchanged; Desktop uses PRO POS #FFFFFF + #1F4E8C + 1px #CDD2D6) */}
+      <header className={`ios-nav no-print bg-[#10213F] md:bg-white text-white md:text-[#171B1F] shrink-0 border-b-2 border-[#E5AD45] md:border-b md:border-[#CDD2D6] shadow-sm md:shadow-none sticky top-0 z-40 px-3 lg:px-4 items-center justify-between gap-2 safe-area-pt ${
         activeSection === 'inventory' || activeSection === 'customers' || activeSection === 'sales' || activeSection === 'todos' ? 'hidden md:flex' : 'flex'
-      } ${
-        billingTheme === 'compact' ? 'min-h-[52px] md:h-[52px]' : 'min-h-[64px] md:h-[74px]'
-      }`}>
+      } min-h-[64px] md:min-h-[56px] md:h-[56px]`}>
         {/* LEFT: Brand Identity + Vertical Separator */}
         <div className="flex items-center gap-2.5 shrink-0">
-          <div className="w-9 h-9 rounded-[8px] bg-white p-0.5 shadow-xs shrink-0 flex items-center justify-center overflow-hidden border border-white/20">
-            <img src="/logo.png" alt="WebRajya Invoice" className="w-full h-full object-contain" />
+          <div className="w-9 h-9 rounded-[8px] md:rounded-[6px] bg-white md:bg-[#1F4E8C] p-0.5 md:p-1.5 shadow-xs md:shadow-none shrink-0 flex items-center justify-center overflow-hidden border border-white/20 md:border-[#1F4E8C]">
+            <img src="/logo.png" alt="WebRajya Invoice" className="w-full h-full object-contain md:brightness-0 md:invert" />
           </div>
           <div className="flex flex-col leading-none">
-            <h1 className="text-[15px] font-bold text-white tracking-wide uppercase leading-tight">
-              WEBRAJYA
+            <h1 className="text-[15px] font-bold md:font-semibold text-white md:text-[#171B1F] tracking-wide md:tracking-normal uppercase md:normal-case leading-tight">
+              WebRajya
             </h1>
-            <span className="text-[11px] font-bold text-[#E5AD45] tracking-[0.14em] uppercase leading-tight">
-              INVOICE
+            <span className="text-[11px] font-bold md:font-medium text-[#E5AD45] md:text-[#4C555E] tracking-[0.14em] md:tracking-normal uppercase md:normal-case leading-tight">
+              Invoice
             </span>
           </div>
-          <div className="hidden md:block h-8 w-px bg-white/15 ml-2 mr-1" />
+          <div className="hidden md:block h-6 w-px bg-[#CDD2D6] ml-2 mr-1" />
         </div>
 
         {/* CENTER: Desktop Navigation Items */}
@@ -552,21 +550,23 @@ export function App() {
                 onClick={() => navigateToSection(item.id)}
                 title={tooltip}
                 aria-label={item.label}
-                className={`relative flex items-center gap-1.5 px-2.5 lg:px-3 py-1.5 rounded-[8px] text-[13px] font-semibold tracking-wide transition-colors cursor-pointer shrink-0 ${
+                className={`relative flex items-center gap-1.5 px-3 py-1.5 rounded-[6px] text-[13px] font-medium transition-colors duration-[80ms] cursor-pointer shrink-0 ${
                   isActive
-                    ? 'bg-[#2161E8] text-white shadow-xs'
-                    : 'text-white/85 hover:bg-white/10 hover:text-white'
+                    ? 'bg-[#1F4E8C] text-white font-semibold'
+                    : 'text-[#4C555E] hover:bg-[#EDEFF0] hover:text-[#171B1F]'
                 }`}
               >
                 {item.icon}
                 <span>{item.label}</span>
                 {item.id === 'billing' && cartItemsCount > 0 && (
-                  <span className="min-w-[18px] h-[18px] px-1.5 rounded-full bg-[#E5484D] text-white text-[10px] tabular-nums font-bold flex items-center justify-center">
+                  <span className={`min-w-[18px] h-[18px] px-1.5 rounded-[4px] text-[11px] tabular-nums font-semibold flex items-center justify-center ${
+                    isActive ? 'bg-white/20 text-white' : 'bg-[#C62828] text-white'
+                  }`}>
                     {cartItemsCount}
                   </span>
                 )}
                 {item.id === 'inventory' && lowStockCount > 0 && (
-                  <span className="min-w-[18px] h-[18px] px-1.5 rounded-full bg-[#F97316] text-white text-[10px] tabular-nums font-bold flex items-center justify-center">
+                  <span className="min-w-[18px] h-[18px] px-1.5 rounded-[4px] bg-[#E8A317] text-[#171B1F] text-[11px] tabular-nums font-semibold flex items-center justify-center">
                     {lowStockCount}
                   </span>
                 )}
@@ -604,20 +604,20 @@ export function App() {
             <button
               type="button"
               onClick={() => setIsToolsMenuOpen((prev) => !prev)}
-              className={`text-[13px] font-medium px-2.5 lg:px-3 py-1.5 rounded-[8px] border flex items-center gap-1.5 whitespace-nowrap transition-colors cursor-pointer ${
+              className={`text-[13px] font-medium px-2.5 lg:px-3 py-1.5 rounded-[6px] border flex items-center gap-1.5 whitespace-nowrap transition-colors duration-[80ms] cursor-pointer ${
                 isToolsMenuOpen
-                  ? 'bg-[#2161E8] text-white border-[#2161E8]'
-                  : 'bg-[#192F56] hover:bg-[#223C6A] text-white/95 hover:text-white border-white/15'
+                  ? 'bg-[#1F4E8C] text-white border-[#1F4E8C]'
+                  : 'bg-white hover:bg-[#EDEFF0] text-[#171B1F] border-[#CDD2D6]'
               }`}
               title="Tools (Install App, CA Reports, Cash Register, Support)"
               aria-expanded={isToolsMenuOpen}
               aria-haspopup="true"
             >
-              <Wrench className="w-3.5 h-3.5 text-white/85 shrink-0" />
+              <Wrench className={`w-3.5 h-3.5 shrink-0 ${isToolsMenuOpen ? 'text-white' : 'text-[#4C555E]'}`} />
               <span>Tools</span>
               <ChevronDown
-                className={`w-3.5 h-3.5 text-white/70 shrink-0 transition-transform duration-200 ${
-                  isToolsMenuOpen ? 'rotate-180' : ''
+                className={`w-3.5 h-3.5 shrink-0 transition-transform duration-200 ${
+                  isToolsMenuOpen ? 'rotate-180 text-white' : 'text-[#4C555E]'
                 }`}
               />
             </button>
@@ -833,26 +833,26 @@ export function App() {
           <button
             type="button"
             onClick={() => setIsNotificationBoxOpen(true)}
-            className="relative inline-flex items-center justify-center p-2 rounded-[8px] border bg-[#192F56] hover:bg-[#223C6A] text-white/95 hover:text-white border-white/15 transition-colors cursor-pointer"
+            className="relative inline-flex items-center justify-center p-2 rounded-[8px] md:rounded-[6px] border bg-[#192F56] md:bg-white hover:bg-[#223C6A] md:hover:bg-[#EDEFF0] text-white/95 md:text-[#171B1F] border-white/15 md:border-[#CDD2D6] transition-colors duration-[80ms] cursor-pointer"
             title="Software Updates & Fixes"
           >
             <Bell className="w-4 h-4" />
             {unreadNotifCount > 0 && (
-              <span className="absolute -top-1 -right-1 min-w-[16px] h-4 px-1 rounded-full bg-rose-600 text-white text-[10px] font-black flex items-center justify-center shadow-xs">
+              <span className="absolute -top-1 -right-1 min-w-[16px] h-4 px-1 rounded-full bg-[#C62828] text-white text-[10px] tabular-nums font-bold flex items-center justify-center">
                 {unreadNotifCount}
               </span>
             )}
           </button>
 
-          {/* Fullscreen Kiosk Mode Toggle (Laptop / Desktop Viewports Only) */}
+          {/* Settings Button (Desktop) */}
           {canAccessSettings && (
             <button
               type="button"
               onClick={() => navigateToSection('settings')}
-              className={`hidden md:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[8px] border text-[13px] font-semibold transition-colors cursor-pointer whitespace-nowrap ${
+              className={`hidden md:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[6px] border text-[13px] font-medium transition-colors duration-[80ms] cursor-pointer whitespace-nowrap ${
                 activeSection === 'settings'
-                  ? 'bg-[#2161E8] text-white border-[#2161E8]'
-                  : 'bg-[#192F56] hover:bg-[#223C6A] text-white/95 hover:text-white border-white/15'
+                  ? 'bg-[#1F4E8C] text-white border-[#1F4E8C] font-semibold'
+                  : 'bg-white hover:bg-[#EDEFF0] text-[#171B1F] border-[#CDD2D6]'
               }`}
               title="Settings"
               aria-label="Settings"
@@ -865,10 +865,10 @@ export function App() {
           <button
             type="button"
             onClick={toggleFullscreen}
-            className={`hidden lg:inline-flex items-center justify-center p-2 rounded-[8px] border transition-colors cursor-pointer ${
+            className={`hidden lg:inline-flex items-center justify-center p-2 rounded-[6px] border transition-colors duration-[80ms] cursor-pointer ${
               isFullscreen
-                ? 'bg-[#2161E8] text-white border-[#2161E8]'
-                : 'bg-[#192F56] hover:bg-[#223C6A] text-white/90 hover:text-white border-white/15'
+                ? 'bg-[#1F4E8C] text-white border-[#1F4E8C]'
+                : 'bg-white hover:bg-[#EDEFF0] text-[#171B1F] border-[#CDD2D6]'
             }`}
             title={isFullscreen ? 'Exit Full Screen (Esc / F11)' : 'Enter Full Screen (F11 Kiosk Mode)'}
             aria-label={isFullscreen ? 'Exit Full Screen' : 'Enter Full Screen'}
@@ -882,10 +882,10 @@ export function App() {
 
           <button
             onClick={() => openClosingModal()}
-            className="hidden md:flex bg-[#192F56] hover:bg-[#223C6A] text-white/95 hover:text-white font-medium text-[13px] px-2.5 lg:px-3 py-1.5 rounded-[8px] border border-white/15 items-center gap-1.5 transition-colors cursor-pointer"
+            className="hidden md:flex bg-white hover:bg-[#EDEFF0] text-[#171B1F] font-medium text-[13px] px-2.5 lg:px-3 py-1.5 rounded-[6px] border border-[#CDD2D6] items-center gap-1.5 transition-colors duration-[80ms] cursor-pointer"
             title="Close Cash Session & Logout"
           >
-            <LogOut className="w-3.5 h-3.5 text-white/85 shrink-0" />
+            <LogOut className="w-3.5 h-3.5 text-[#4C555E] shrink-0" />
             <span className="hidden sm:inline">Logout</span>
           </button>
         </div>
