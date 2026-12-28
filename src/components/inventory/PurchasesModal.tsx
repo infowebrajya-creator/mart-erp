@@ -87,9 +87,11 @@ export const PurchasesModal: React.FC<PurchasesModalProps> = ({
         purchaseRate: p.purchaseRate || 0,
         mrp: p.mrp || p.saleRate || 0,
         saleRate: p.saleRate || p.mrp || 0,
-        gstRate: (p.gstRate || 0) as GstRate,
+        gstRate: (p.gstRate ?? 0) as GstRate,
         hsnCode: p.hsnCode || '',
-        totalAmount: p.purchaseRate || 0
+        totalAmount: Math.round(
+          (p.purchaseRate || 0) * (1 + Number(p.gstRate ?? 0) / 100) * 100
+        ) / 100
       }
     ]);
     setProductQuery('');
@@ -100,7 +102,8 @@ export const PurchasesModal: React.FC<PurchasesModalProps> = ({
       prev.map((row, i) => {
         if (i !== idx) return row;
         const next = { ...row, ...patch };
-        const sub = Number(next.qty || 0) * Number(next.purchaseRate || 0);
+        const billedQty = Math.max(0, Number(next.qty || 0) - Number(next.freeQty || 0));
+        const sub = billedQty * Number(next.purchaseRate || 0);
         const gst = sub * (Number(next.gstRate || 0) / 100);
         next.totalAmount = Math.round((sub + gst) * 100) / 100;
         return next;
@@ -109,13 +112,16 @@ export const PurchasesModal: React.FC<PurchasesModalProps> = ({
   };
 
   const subtotalAmt = Math.round(
-    lines.reduce((sum, l) => sum + Number(l.qty || 0) * Number(l.purchaseRate || 0), 0) * 100
+    lines.reduce((sum, l) => {
+      const billedQty = Math.max(0, Number(l.qty || 0) - Number(l.freeQty || 0));
+      return sum + billedQty * Number(l.purchaseRate || 0);
+    }, 0) * 100
   ) / 100;
   const totalGstAmt = Math.round(
-    lines.reduce(
-      (sum, l) => sum + Number(l.qty || 0) * Number(l.purchaseRate || 0) * (Number(l.gstRate || 0) / 100),
-      0
-    ) * 100
+    lines.reduce((sum, l) => {
+      const billedQty = Math.max(0, Number(l.qty || 0) - Number(l.freeQty || 0));
+      return sum + billedQty * Number(l.purchaseRate || 0) * (Number(l.gstRate || 0) / 100);
+    }, 0) * 100
   ) / 100;
   const grandTotal = Math.round((subtotalAmt + totalGstAmt) * 100) / 100;
 
@@ -147,7 +153,10 @@ export const PurchasesModal: React.FC<PurchasesModalProps> = ({
           invoiceNumber: invoiceNumber.trim(),
           invoiceDate
         },
-        items: lines,
+        items: lines.map((l) => ({
+          ...l,
+          qty: Math.max(0, Number(l.qty || 0) - Number(l.freeQty || 0)),
+        })),
         payment: {
           cashPaid: cashPaidNum,
           onlinePaid: onlinePaidNum,
