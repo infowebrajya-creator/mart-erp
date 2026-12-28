@@ -41,7 +41,7 @@ export const QuickAddProductModal: React.FC<QuickAddProductModalProps> = ({
   const [mrp, setMrp] = useState('');
   const [purchaseRate, setPurchaseRate] = useState('');
   const [gstRate, setGstRate] = useState<GstRate>(5);
-  const [stockQty, setStockQty] = useState('1');
+  const [stockQty, setStockQty] = useState('0');
   const [isSaving, setIsSaving] = useState(false);
 
   useEffect(() => {
@@ -63,7 +63,7 @@ export const QuickAddProductModal: React.FC<QuickAddProductModalProps> = ({
     setMrp('');
     setPurchaseRate('');
     setGstRate(5);
-    setStockQty('1');
+    setStockQty('0');
     setIsSaving(false);
   }, [isOpen, initialQuery]);
 
@@ -108,7 +108,7 @@ export const QuickAddProductModal: React.FC<QuickAddProductModalProps> = ({
         hsnCode: '2106',
         gstRate,
         taxType: 'inclusive',
-        stockQty: Number.isFinite(parsedStock) ? parsedStock : 1,
+        stockQty: Number.isFinite(parsedStock) && parsedStock >= 0 ? parsedStock : 0,
         minStockLevel: 5,
         isActive: true
       });
@@ -295,7 +295,9 @@ export const QuickAddProductModal: React.FC<QuickAddProductModalProps> = ({
             </label>
             <input
               type="number"
+              min="0"
               step="0.001"
+              placeholder="0"
               value={stockQty}
               onChange={(e) => setStockQty(e.target.value)}
               className="w-full h-10 px-3 bg-white border border-[#CBD5E1] rounded-lg text-sm font-mono font-bold focus:border-[#2563EB] focus:outline-none"
