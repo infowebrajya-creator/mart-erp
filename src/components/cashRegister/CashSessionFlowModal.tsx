@@ -11,7 +11,7 @@ import { useAuthStore } from '../../store/useAuthStore';
 import { useExpenseStore, SHOP_EXPENSE_CATEGORIES } from '../../store/useExpenseStore';
 import { db } from '../../lib/db';
 import { flushOfflineBuffer, useRealtimeStore } from '../../lib/realtimeSync';
-import { exportFullLocalBackupJson } from '../../lib/exportProcessor';
+import { exportMasterFullDataExcel } from '../../lib/exportProcessor';
 import { formatCurrency } from '../../utils/formatters';
 import type { ExpenseCategory } from '../../types';
 
@@ -416,7 +416,7 @@ export const CashSessionFlowModal: React.FC = () => {
                   onChange={(e) => setAutoBackupOnLogout(e.target.checked)}
                   className="w-3.5 h-3.5 rounded border-slate-300 text-[#1D4ED8]"
                 />
-                <span>Auto-download shift backup JSON on logout</span>
+                <span>Auto-download Full Excel Backup (.xlsx) on Logout</span>
               </label>
 
               {/* Reset & Submit and Logout */}
@@ -436,7 +436,7 @@ export const CashSessionFlowModal: React.FC = () => {
                   onClick={async () => {
                     await flushOfflineBuffer().catch(() => {});
                     if (autoBackupOnLogout) {
-                      await exportFullLocalBackupJson().catch(() => {});
+                      await exportMasterFullDataExcel().catch(() => {});
                     }
                     submitAndCloseSession(
                       { ...closeDenoms, nonCashSales: nonCashSalesInput },

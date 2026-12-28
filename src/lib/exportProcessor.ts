@@ -230,6 +230,12 @@ export async function exportMasterFullDataExcel(): Promise<{
     shopExpenses,
     staffAttendance,
     auditLogs,
+    vendorProducts,
+    purchaseOrders,
+    vendorPayments,
+    loyaltyTransactions,
+    promotions,
+    todosKv,
   ] = await Promise.all([
     db.products.toArray().catch(() => []),
     db.productBatches.toArray().catch(() => []),
@@ -242,6 +248,12 @@ export async function exportMasterFullDataExcel(): Promise<{
     db.shopExpenses.toArray().catch(() => []),
     db.staffAttendance.toArray().catch(() => []),
     db.auditLogs.toArray().catch(() => []),
+    db.vendorProducts.toArray().catch(() => []),
+    db.purchaseOrders.toArray().catch(() => []),
+    db.vendorPayments.toArray().catch(() => []),
+    db.loyaltyTransactions.toArray().catch(() => []),
+    db.promotions.toArray().catch(() => []),
+    db.keyValueSettings.get('shop_todos_v1').catch(() => undefined),
   ]);
 
   let cashSessions: any[] = [];
@@ -268,11 +280,11 @@ export async function exportMasterFullDataExcel(): Promise<{
   // 1. Products Catalog
   appendSheet(
     'Products Catalog',
-    ['ID', 'SKU', 'Barcode', 'Product Name', 'Category', 'Pack', 'Unit', 'MRP', 'Purchase Rate', 'Sale Rate', 'HSN', 'GST %', 'Tax Type', 'Stock Qty', 'Min Stock', 'Active', 'Updated At'],
+    ['ID', 'SKU', 'Barcode', 'Product Name', 'Category', 'Pack', 'Unit', 'MRP', 'Purchase Rate', 'Sale Rate', 'HSN', 'GST %', 'Tax Type', 'Stock Qty', 'Min Stock', 'Expiry Date', 'Active', 'Updated At'],
     products.map((p) => [
       p.id, p.sku, p.barcode || '', p.name, p.category, p.packInfo || '', p.unit,
       p.mrp, p.purchaseRate, p.saleRate, p.hsnCode, p.gstRate, p.taxType,
-      p.stockQty, p.minStockLevel, p.isActive !== false ? 'YES' : 'NO', p.updatedAt,
+      p.stockQty, p.minStockLevel, p.expiryDate || '', p.isActive !== false ? 'YES' : 'NO', p.updatedAt,
     ])
   );
 
@@ -298,10 +310,10 @@ export async function exportMasterFullDataExcel(): Promise<{
   // 4. Customer Khata & Wallet
   appendSheet(
     'Customer Khata & Wallet',
-    ['Customer ID', 'Name', 'Mobile', 'Email', 'GSTIN', 'Address', 'Khata Balance (Due)', 'Wallet Balance (Advance)', 'Created At'],
+    ['Customer ID', 'Name', 'Mobile', 'Email', 'GSTIN', 'Address', 'Khata Balance (Due)', 'Wallet Balance (Advance)', 'Loyalty Points', 'Created At'],
     customers.map((c) => [
       c.id, c.name, c.mobile || '', c.email || '', c.gstin || '', c.address || '',
-      c.creditBalance || 0, c.walletBalance || 0, c.createdAt,
+      c.creditBalance || 0, c.walletBalance || 0, c.loyaltyPoints || 0, c.createdAt,
     ])
   );
 
@@ -408,21 +420,83 @@ export async function exportMasterFullDataExcel(): Promise<{
     ])
   );
 
+  // 14. Vendor Product Catalogs
+  appendSheet(
+    'Vendor Products',
+    ['ID', 'Supplier ID', 'Product ID', 'Product Name', 'SKU', 'Barcode', 'HSN', 'Last Pur Rate', 'Last MRP', 'Last GST %', 'Total Qty Supplied', 'Last Supplied At'],
+    vendorProducts.map((vp) => [
+      vp.id, vp.supplierId, vp.productId, vp.productName, vp.sku || '', vp.barcode || '',
+      vp.hsnCode || '', vp.lastPurchaseRate, vp.lastMrp, vp.lastGstRate, vp.totalQtySupplied, vp.lastSuppliedAt || '',
+    ])
+  );
+
+  // 15. Purchase Orders
+  appendSheet(
+    'Purchase Orders',
+    ['ID', 'PO Number', 'Supplier', 'Mobile', 'Status', 'Hide From Tax', 'Items Count', 'Subtotal', 'Total GST', 'Grand Total', 'Cash Paid', 'Online Paid', 'Balance Due', 'Created At'],
+    purchaseOrders.map((po) => [
+      po.id, po.poNumber, po.supplierName, po.supplierMobile || '', po.status,
+      po.isTaxHidden ? 'YES' : 'NO', (po.items || []).length, po.subtotal, po.totalGst,
+      po.grandTotal, po.cashPaid || 0, po.onlinePaid || 0, po.balanceDue || 0, po.createdAt,
+    ])
+  );
+
+  // 16. Vendor Payments
+  appendSheet(
+    'Vendor Payments',
+    ['ID', 'Supplier ID', 'PO ID', 'Cash Amount', 'Online Amount', 'Payment Date', 'Note', 'Created At'],
+    vendorPayments.map((p) => [
+      p.id, p.supplierId, p.poId || '', p.cashAmount, p.onlineAmount, p.paymentDate, p.note || '', p.createdAt,
+    ])
+  );
+
+  // 17. Loyalty Transactions
+  appendSheet(
+    'Loyalty Points',
+    ['ID', 'Customer ID', 'Invoice ID', 'Type', 'Points', 'Balance After', 'Note', 'Created At'],
+    loyaltyTransactions.map((t) => [
+      t.id, t.customerId, t.invoiceId || '', t.type, t.points, t.balanceAfter, t.note || '', t.createdAt,
+    ])
+  );
+
+  // 18. To-Do Tasks
+  const todosList: any[] = Array.isArray(todosKv?.value) ? todosKv.value : [];
+  appendSheet(
+    'To-Do Tasks',
+    ['ID', 'Title', 'Category', 'Priority', 'Due Date', 'Assigned To', 'Completed', 'Subtasks', 'Created At'],
+    todosList.map((td) => [
+      td.id, td.title, td.category || 'General', td.priority || 'normal', td.dueDate || '',
+      td.assignedToName || 'All Staff', td.completed ? 'YES' : 'NO',
+      Array.isArray(td.subtasks) ? td.subtasks.map((s: any) => `${s.completed ? '[x]' : '[ ]'} ${s.title}`).join('; ') : '',
+      td.createdAt || '',
+    ])
+  );
+
+  // 19. Promotions & Offers
+  appendSheet(
+    'Promotions & Offers',
+    ['ID', 'Name', 'Type', 'Scope', 'Status', 'Code', 'Start Date', 'End Date', 'Updated At'],
+    promotions.map((pr) => [
+      pr.id, pr.name, pr.promoType, pr.scope, pr.status, pr.code || '', pr.startDate, pr.endDate, pr.updatedAt,
+    ])
+  );
+
   const wbOut = XLSX.write(wb, { bookType: 'xlsx', type: 'array' });
   const blob = new Blob([wbOut], {
     type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
   });
   const url = URL.createObjectURL(blob);
   const link = document.createElement('a');
+  const stamp = new Date().toISOString().slice(0, 16).replace('T', '_').replace(':', '-');
   link.href = url;
-  link.download = `WebRajya_Master_Data_Export_${new Date().toISOString().slice(0, 10)}.xlsx`;
+  link.download = `WebRajya_Full_Backup_${stamp}.xlsx`;
   document.body.appendChild(link);
   link.click();
   document.body.removeChild(link);
   URL.revokeObjectURL(url);
 
   return {
-    totalSheets: 13,
+    totalSheets: 19,
     counts: {
       products: products.length,
       customers: customers.length,
