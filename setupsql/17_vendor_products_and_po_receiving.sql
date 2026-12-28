@@ -77,20 +77,20 @@ BEGIN
     SELECT 1 FROM pg_policies WHERE schemaname = 'public' AND tablename = 'vendor_products' AND policyname = 'Authenticated full access vendor_products'
   ) THEN
     CREATE POLICY "Authenticated full access vendor_products" ON public.vendor_products
-      FOR ALL TO authenticated USING (true) WITH CHECK (true);
+      FOR ALL TO anon, authenticated USING (true) WITH CHECK (true);
   END IF;
 
   IF NOT EXISTS (
     SELECT 1 FROM pg_policies WHERE schemaname = 'public' AND tablename = 'purchase_orders' AND policyname = 'Authenticated full access purchase_orders'
   ) THEN
     CREATE POLICY "Authenticated full access purchase_orders" ON public.purchase_orders
-      FOR ALL TO authenticated USING (true) WITH CHECK (true);
+      FOR ALL TO anon, authenticated USING (true) WITH CHECK (true);
   END IF;
 
   IF NOT EXISTS (
     SELECT 1 FROM pg_policies WHERE schemaname = 'public' AND tablename = 'vendor_payments' AND policyname = 'Authenticated full access vendor_payments'
   ) THEN
     CREATE POLICY "Authenticated full access vendor_payments" ON public.vendor_payments
-      FOR ALL TO authenticated USING (true) WITH CHECK (true);
+      FOR ALL TO anon, authenticated USING (true) WITH CHECK (true);
   END IF;
 END $$;

@@ -33,6 +33,6 @@ BEGIN
     SELECT 1 FROM pg_policies WHERE schemaname = 'public' AND tablename = 'loyalty_transactions' AND policyname = 'Authenticated full access loyalty_transactions'
   ) THEN
     CREATE POLICY "Authenticated full access loyalty_transactions" ON public.loyalty_transactions
-      FOR ALL TO authenticated USING (true) WITH CHECK (true);
+      FOR ALL TO anon, authenticated USING (true) WITH CHECK (true);
   END IF;
 END $$;

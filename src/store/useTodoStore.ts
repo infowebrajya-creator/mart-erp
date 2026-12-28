@@ -34,7 +34,44 @@ export interface TodoItem {
 const STORAGE_KEY = 'webrajya_todos_v1';
 const KV_KEY = 'shop_todos_v1';
 
-async function persistTodos(todos: TodoItem[]): Promise<void> {
+function todoToRow(t: TodoItem, now: string) {
+  return {
+    id: t.id,
+    title: t.title,
+    notes: t.notes || '',
+    category: t.category || 'General',
+    priority: t.priority || 'normal',
+    due_date: t.dueDate || null,
+    completed: Boolean(t.completed),
+    completed_at: t.completedAt || null,
+    assigned_to_id: t.assignedToId || 'all',
+    assigned_to_name: t.assignedToName || 'All Staff',
+    assigned_by: t.assignedBy || null,
+    subtasks: t.subtasks || [],
+    created_at: t.createdAt || now,
+    updated_at: now,
+  };
+}
+
+function rowToTodo(row: any): TodoItem {
+  return {
+    id: String(row.id),
+    title: String(row.title || ''),
+    notes: row.notes || undefined,
+    category: (row.category || 'General') as TodoCategory,
+    priority: (row.priority || 'normal') as TodoPriority,
+    dueDate: row.due_date || undefined,
+    completed: Boolean(row.completed),
+    completedAt: row.completed_at || undefined,
+    assignedToId: row.assigned_to_id || 'all',
+    assignedToName: row.assigned_to_name || 'All Staff',
+    assignedBy: row.assigned_by || undefined,
+    subtasks: Array.isArray(row.subtasks) && row.subtasks.length > 0 ? row.subtasks : undefined,
+    createdAt: String(row.created_at || new Date().toISOString()),
+  };
+}
+
+async function persistTodos(todos: TodoItem[], deletedIds: string[] = []): Promise<void> {
   const now = new Date().toISOString();
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(todos));
@@ -48,28 +85,47 @@ async function persistTodos(todos: TodoItem[]): Promise<void> {
   }
   const client = getSupabaseClient();
   if (client) {
+    let savedToTodosTable = false;
     try {
-      const { data: row } = await client
-        .from('store_settings')
-        .select('id, billing_settings')
-        .limit(1)
-        .maybeSingle();
-      const nextBillingSettings = {
-        ...(row?.billing_settings || {}),
-        todos,
-      };
-      if (row?.id) {
-        await client
-          .from('store_settings')
-          .update({ billing_settings: nextBillingSettings, updated_at: now })
-          .eq('id', row.id);
-      } else {
-        await client
-          .from('store_settings')
-          .insert({ billing_settings: nextBillingSettings, updated_at: now });
+      if (deletedIds.length > 0) {
+        await client.from('todos').delete().in('id', deletedIds);
       }
-    } catch (err) {
-      console.warn('[useTodoStore] Failed to sync todos to Supabase:', err);
+      if (todos.length > 0) {
+        const { error } = await client
+          .from('todos')
+          .upsert(todos.map((t) => todoToRow(t, now)), { onConflict: 'id' });
+        if (!error) savedToTodosTable = true;
+      } else {
+        savedToTodosTable = true;
+      }
+    } catch {
+      // Fallback to store_settings below
+    }
+
+    if (!savedToTodosTable) {
+      try {
+        const { data: row } = await client
+          .from('store_settings')
+          .select('id, billing_settings')
+          .limit(1)
+          .maybeSingle();
+        const nextBillingSettings = {
+          ...(row?.billing_settings || {}),
+          todos,
+        };
+        if (row?.id) {
+          await client
+            .from('store_settings')
+            .update({ billing_settings: nextBillingSettings, updated_at: now })
+            .eq('id', row.id);
+        } else {
+          await client
+            .from('store_settings')
+            .insert({ billing_settings: nextBillingSettings, updated_at: now });
+        }
+      } catch (err) {
+        console.warn('[useTodoStore] Failed to sync todos to Supabase:', err);
+      }
     }
   }
 }
@@ -108,13 +164,25 @@ export const useTodoStore = create<TodoState>((set, get) => ({
     try {
       const client = getSupabaseClient();
       if (client) {
+        const { data: todoRows, error: todoErr } = await client
+          .from('todos')
+          .select('*')
+          .order('created_at', { ascending: false });
+        if (!todoErr && Array.isArray(todoRows) && todoRows.length > 0) {
+          const mapped = todoRows.map(rowToTodo);
+          await db.keyValueSettings.put({ key: KV_KEY, value: mapped });
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(mapped));
+          set({ todos: mapped, isLoading: false });
+          return;
+        }
+
         const { data } = await client
           .from('store_settings')
           .select('billing_settings')
           .limit(1)
           .maybeSingle();
         const cloudTodos = data?.billing_settings?.todos;
-        if (Array.isArray(cloudTodos)) {
+        if (Array.isArray(cloudTodos) && cloudTodos.length > 0) {
           await db.keyValueSettings.put({
             key: KV_KEY,
             value: cloudTodos,
@@ -219,12 +287,13 @@ export const useTodoStore = create<TodoState>((set, get) => ({
   deleteTodo: async (id) => {
     const next = get().todos.filter((t) => t.id !== id);
     set({ todos: next });
-    await persistTodos(next);
+    await persistTodos(next, [id]);
   },
 
   clearCompleted: async () => {
+    const completedIds = get().todos.filter((t) => t.completed).map((t) => t.id);
     const next = get().todos.filter((t) => !t.completed);
     set({ todos: next });
-    await persistTodos(next);
+    await persistTodos(next, completedIds);
   },
 }));
