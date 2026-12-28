@@ -854,13 +854,13 @@ export const InventorySection: React.FC<InventorySectionProps> = ({ onToast }) =
       {/* DESKTOP & TABLET VIEW (>= 768px — UNTOUCHED)                          */}
       {/* ===================================================================== */}
       {/* Header Actions Bar */}
-      <Card padding="md" className="hidden md:flex flex-col sm:flex-row items-stretch sm:items-center justify-between shadow-2xs shrink-0 gap-3">
+      <Card padding="md" className="hidden md:flex flex-col sm:flex-row items-stretch sm:items-center justify-between shadow-none rounded-none border-[#CDD2D6] shrink-0 gap-3">
         <div>
-          <h2 className="text-base font-bold text-[#10213F] tracking-tight">
-            Retail Inventory & Valuation
+          <h2 className="text-[22px] leading-[28px] tracking-[-0.25px] font-semibold text-[#171B1F]">
+            Retail Inventory &amp; Valuation
           </h2>
-          <p className="text-xs text-[#64748B] mt-0.5">
-            Monitor stock balances, cost valuation, and supplier purchase bills
+          <p className="text-sm text-[#4C555E] mt-0.5">
+            Monitor stock balances, cost valuation, and supplier purchase bills.
           </p>
         </div>
 
@@ -1071,50 +1071,50 @@ export const InventorySection: React.FC<InventorySectionProps> = ({ onToast }) =
 
       {/* Metrics Row - Clean Ledger Stats */}
       <div className="hidden md:grid grid-cols-2 lg:grid-cols-4 gap-3 shrink-0">
-        <Card padding="md" className="flex flex-col justify-between">
-          <span className="text-xs font-medium text-[#64748B]">Total items</span>
+        <Card padding="md" className="flex flex-col justify-between rounded-none border-[#CDD2D6] shadow-none">
+          <span className="text-sm font-medium text-[#4C555E]">Total items</span>
           <div className="mt-1.5">
-            <div className="text-xl sm:text-2xl font-bold text-[#10213F] font-mono tabular-nums tracking-tight flex items-baseline gap-1.5">
+            <div className="text-[32px] leading-[36px] tracking-[-0.5px] font-bold text-[#171B1F] tabular-nums flex items-baseline gap-1.5">
               <span>{products.length.toLocaleString('en-IN')}</span>
-              <span className="text-xs font-normal text-[#64748B] font-sans">SKUs</span>
+              <span className="text-sm font-normal text-[#4C555E]">SKUs</span>
             </div>
-            <p className="text-[11px] text-[#64748B] mt-0.5 truncate">Active product catalog</p>
+            <p className="text-xs text-[#4C555E] mt-1 truncate">Active product catalog</p>
           </div>
         </Card>
 
-        <Card padding="md" className="flex flex-col justify-between">
-          <span className="text-xs font-medium text-[#64748B]">Low stock</span>
+        <Card padding="md" className="flex flex-col justify-between rounded-none border-[#CDD2D6] shadow-none">
+          <span className="text-sm font-medium text-[#4C555E]">Low stock</span>
           <div className="mt-1.5">
-            <div className="text-xl sm:text-2xl font-bold text-[#B45309] font-mono tabular-nums tracking-tight flex items-baseline gap-1.5">
+            <div className="text-[32px] leading-[36px] tracking-[-0.5px] font-bold text-[#171B1F] tabular-nums flex items-baseline gap-1.5">
               <span>{lowStockItems.length.toLocaleString('en-IN')}</span>
-              <span className="text-xs font-normal text-[#64748B] font-sans">items</span>
+              <span className="text-sm font-normal text-[#4C555E]">items</span>
             </div>
-            <p className="text-[11px] text-[#64748B] mt-0.5 truncate">Below reorder minimum</p>
+            <p className="text-xs text-[#4C555E] mt-1 truncate">Below reorder minimum</p>
           </div>
         </Card>
 
-        <Card padding="md" className="flex flex-col justify-between">
-          <span className="text-xs font-medium text-[#64748B]">Out of stock</span>
+        <Card padding="md" className="flex flex-col justify-between rounded-none border-[#CDD2D6] shadow-none">
+          <span className="text-sm font-medium text-[#4C555E]">Out of stock</span>
           <div className="mt-1.5">
-            <div className="text-xl sm:text-2xl font-bold text-[#B91C1C] font-mono tabular-nums tracking-tight flex items-baseline gap-1.5">
+            <div className="text-[32px] leading-[36px] tracking-[-0.5px] font-bold text-[#C62828] tabular-nums flex items-baseline gap-1.5">
               <span>{outOfStockItems.length.toLocaleString('en-IN')}</span>
-              <span className="text-xs font-normal text-[#64748B] font-sans">items</span>
+              <span className="text-sm font-normal text-[#4C555E]">items</span>
             </div>
-            <p className="text-[11px] text-[#64748B] mt-0.5 truncate">Requires replenishment</p>
+            <p className="text-xs text-[#4C555E] mt-1 truncate">Requires replenishment</p>
           </div>
         </Card>
 
-        <Card padding="md" className="flex flex-col justify-between">
-          <span className="text-xs font-medium text-[#64748B] truncate">Stock valuation</span>
+        <Card padding="md" className="flex flex-col justify-between rounded-none border-[#CDD2D6] shadow-none">
+          <span className="text-sm font-medium text-[#4C555E] truncate">Stock valuation</span>
           <div className="mt-1.5 min-w-0">
             <div
-              className="text-xl sm:text-2xl font-bold text-[#15803D] font-mono tabular-nums tracking-tight truncate leading-tight"
+              className="text-[32px] leading-[36px] tracking-[-0.5px] font-bold text-[#15803D] tabular-nums truncate"
               title={`Cost Valuation: ${formatCurrency(totalCostValuation, true)}`}
             >
               {formatCurrency(totalCostValuation, false)}
             </div>
             <p
-              className="text-[11px] text-[#64748B] mt-0.5 font-mono tabular-nums truncate"
+              className="text-sm text-[#4C555E] mt-1 tabular-nums truncate"
               title={`Retail MRP: ${formatCurrency(totalMrpValuation, true)}`}
             >
               MRP {formatCurrency(totalMrpValuation, false)}
@@ -1126,62 +1126,62 @@ export const InventorySection: React.FC<InventorySectionProps> = ({ onToast }) =
       {/* Main Content Split: Stock List & Movement Log */}
       <div className="hidden md:grid grid-cols-1 lg:grid-cols-12 gap-3 flex-1 min-h-0">
         {/* Stock Status Table & Valuation Tab */}
-        <div className="col-span-1 lg:col-span-9 bg-white border border-[#E2E8F0] rounded-xl overflow-hidden flex flex-col self-start">
-          <div className="p-3 bg-[#F8FAFC] border-b border-[#E2E8F0] flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2">
-            <div className="flex items-center gap-1 bg-white p-0.5 rounded-lg border border-[#E2E8F0] text-xs">
+        <div className="col-span-1 lg:col-span-9 bg-white border border-[#CDD2D6] rounded-none overflow-hidden flex flex-col self-start">
+          <div className="p-4 bg-white border-b border-[#CDD2D6] flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2">
+            <div className="flex items-center gap-2 text-sm">
               <button
                 type="button"
                 onClick={() => setInventoryTab('stock')}
-                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded font-semibold transition-all cursor-pointer whitespace-nowrap ${
+                className={`inline-flex items-center gap-1.5 px-3 min-h-[40px] rounded-[6px] font-medium border transition-all cursor-pointer whitespace-nowrap ${
                   inventoryTab === 'stock'
-                    ? 'bg-[#2161E8] text-white'
-                    : 'text-[#64748B] hover:text-[#10213F]'
+                    ? 'bg-[#1F4E8C] text-white border-[#1F4E8C]'
+                    : 'bg-white text-[#4C555E] border-[#CDD2D6] hover:bg-[#EDEFF0]'
                 }`}
               >
-                <Boxes className="w-3.5 h-3.5 shrink-0" />
+                <Boxes className="w-4 h-4 shrink-0" />
                 <span>Stock Balances</span>
               </button>
               <button
                 type="button"
                 onClick={() => setInventoryTab('valuation')}
-                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded font-semibold transition-all cursor-pointer whitespace-nowrap ${
+                className={`inline-flex items-center gap-1.5 px-3 min-h-[40px] rounded-[6px] font-medium border transition-all cursor-pointer whitespace-nowrap ${
                   inventoryTab === 'valuation'
-                    ? 'bg-[#2161E8] text-white'
-                    : 'text-[#64748B] hover:text-[#10213F]'
+                    ? 'bg-[#1F4E8C] text-white border-[#1F4E8C]'
+                    : 'bg-white text-[#4C555E] border-[#CDD2D6] hover:bg-[#EDEFF0]'
                 }`}
               >
-                <IndianRupee className="w-3.5 h-3.5 shrink-0" />
+                <IndianRupee className="w-4 h-4 shrink-0" />
                 <span>Valuation Report</span>
               </button>
             </div>
 
             {inventoryTab === 'stock' && (
-              <div className="flex flex-wrap items-center gap-1 bg-white p-0.5 rounded-lg border border-[#E2E8F0] text-[11px] self-stretch sm:self-auto justify-between">
+              <div className="flex flex-wrap items-center gap-1.5 text-xs self-stretch sm:self-auto justify-between">
                 <button
                   type="button"
                   onClick={() => setStockFilter('all')}
-                  className={`px-2 py-1 rounded transition-colors font-medium cursor-pointer text-center flex-1 sm:flex-initial ${stockFilter === 'all' ? 'bg-[#2161E8] text-white' : 'text-[#64748B] hover:text-[#10213F]'}`}
+                  className={`px-2.5 py-1.5 rounded-[6px] border transition-colors font-medium cursor-pointer text-center flex-1 sm:flex-initial tabular-nums ${stockFilter === 'all' ? 'bg-[#1F4E8C] text-white border-[#1F4E8C]' : 'bg-white text-[#4C555E] border-[#CDD2D6] hover:bg-[#EDEFF0]'}`}
                 >
                   All ({products.length})
                 </button>
                 <button
                   type="button"
                   onClick={() => setStockFilter('low')}
-                  className={`px-2 py-1 rounded transition-colors font-medium cursor-pointer text-center flex-1 sm:flex-initial ${stockFilter === 'low' ? 'bg-[#B45309] text-white' : 'text-[#64748B] hover:text-[#10213F]'}`}
+                  className={`px-2.5 py-1.5 rounded-[6px] border transition-colors font-medium cursor-pointer text-center flex-1 sm:flex-initial tabular-nums ${stockFilter === 'low' ? 'bg-[#E8A317] text-[#171B1F] border-[#E8A317]' : 'bg-white text-[#4C555E] border-[#CDD2D6] hover:bg-[#EDEFF0]'}`}
                 >
                   Low ({lowStockItems.length})
                 </button>
                 <button
                   type="button"
                   onClick={() => setStockFilter('out')}
-                  className={`px-2 py-1 rounded transition-colors font-medium cursor-pointer text-center flex-1 sm:flex-initial ${stockFilter === 'out' ? 'bg-[#B91C1C] text-white' : 'text-[#64748B] hover:text-[#10213F]'}`}
+                  className={`px-2.5 py-1.5 rounded-[6px] border transition-colors font-medium cursor-pointer text-center flex-1 sm:flex-initial tabular-nums ${stockFilter === 'out' ? 'bg-[#C62828] text-white border-[#C62828]' : 'bg-white text-[#4C555E] border-[#CDD2D6] hover:bg-[#EDEFF0]'}`}
                 >
                   Out ({outOfStockItems.length})
                 </button>
                 <button
                   type="button"
                   onClick={() => setStockFilter('dead')}
-                  className={`px-2 py-1 rounded transition-colors font-medium cursor-pointer text-center flex-1 sm:flex-initial ${stockFilter === 'dead' ? 'bg-[#475569] text-white' : 'text-[#64748B] hover:text-[#10213F]'}`}
+                  className={`px-2.5 py-1.5 rounded-[6px] border transition-colors font-medium cursor-pointer text-center flex-1 sm:flex-initial tabular-nums ${stockFilter === 'dead' ? 'bg-[#171B1F] text-white border-[#171B1F]' : 'bg-white text-[#4C555E] border-[#CDD2D6] hover:bg-[#EDEFF0]'}`}
                   title="Items in stock with zero sales in the last 30 days"
                 >
                   Dead 30d+ ({deadStockItems.length})
@@ -1192,7 +1192,7 @@ export const InventorySection: React.FC<InventorySectionProps> = ({ onToast }) =
 
           {/* Search & Category Filter Bar */}
           {inventoryTab === 'stock' && (
-            <div className="px-3 py-2 bg-[#F8FAFC] border-b border-[#E2E8F0] flex flex-col sm:flex-row items-stretch sm:items-center gap-2 shrink-0">
+            <div className="px-4 py-2.5 bg-white border-b border-[#CDD2D6] flex flex-col sm:flex-row items-stretch sm:items-center gap-2 shrink-0">
               <div className="flex-1">
                 <Input
                   type="text"
@@ -1200,14 +1200,14 @@ export const InventorySection: React.FC<InventorySectionProps> = ({ onToast }) =
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                   placeholder="Search item name, SKU, or scan barcode..."
-                  leftIcon={<Search className="w-3.5 h-3.5" />}
-                  className="text-xs"
+                  leftIcon={<Search className="w-4 h-4" />}
+                  className="text-sm rounded-[6px] border-[#CDD2D6]"
                 />
               </div>
               <select
                 value={categoryFilter}
                 onChange={(e) => setCategoryFilter(e.target.value)}
-                className="h-8 px-2.5 bg-white border border-[#CBD5E1] rounded-lg text-xs font-normal text-[#10213F] focus:outline-none focus:border-[#2161E8]"
+                className="h-9 px-3 bg-white border border-[#CDD2D6] rounded-[6px] text-sm font-normal text-[#171B1F] focus:outline-none focus:border-[#1F4E8C]"
               >
                 <option value="ALL">All Categories ({categories.length})</option>
                 {categories.map((cat) => (
@@ -1221,8 +1221,8 @@ export const InventorySection: React.FC<InventorySectionProps> = ({ onToast }) =
             <>
               {/* Desktop Table View */}
               <div className="hidden md:block overflow-y-auto max-h-[360px]">
-                <table className="w-full text-left border-collapse text-xs">
-                  <thead className="bg-[#F8FAFC] text-[#475569] font-medium sticky top-0 border-b border-[#E2E8F0] text-[11px]">
+                <table className="w-full text-left border-collapse text-sm">
+                  <thead className="bg-[#EDEFF0] text-[#4C555E] font-medium sticky top-0 border-b border-[#CDD2D6] text-[13px]">
                     <tr>
                       <th className="p-2.5">Item name</th>
                       <th className="p-2.5">Category</th>
@@ -1517,9 +1517,9 @@ export const InventorySection: React.FC<InventorySectionProps> = ({ onToast }) =
               </div>
 
               {/* Valuation Detailed Table */}
-              <div className="hidden md:block border border-[#D8E1EC] rounded-xl overflow-hidden">
-                <table className="w-full text-left border-collapse text-xs">
-                  <thead className="bg-[#F1F5F9] text-[#172B4D] uppercase font-bold sticky top-0 border-b border-[#D8E1EC] text-[10px]">
+              <div className="hidden md:block border border-[#CDD2D6] rounded-none overflow-hidden">
+                <table className="w-full text-left border-collapse text-sm">
+                  <thead className="bg-[#EDEFF0] text-[#4C555E] font-medium sticky top-0 border-b border-[#CDD2D6] text-[13px]">
                     <tr>
                       <th className="p-2">Item</th>
                       <th className="p-2 text-right">In Stock</th>
@@ -1605,10 +1605,10 @@ export const InventorySection: React.FC<InventorySectionProps> = ({ onToast }) =
         </div>
 
         {/* Stock Movement History Log */}
-        <div className="col-span-1 lg:col-span-3 bg-white border border-[#E2E8F0] rounded-xl overflow-hidden flex flex-col self-start">
-          <div className="p-3 bg-[#F8FAFC] border-b border-[#E2E8F0] flex items-center justify-between">
-            <h3 className="text-xs font-semibold text-[#0F172A] flex items-center gap-1.5">
-              <TrendingUp className="w-3.5 h-3.5 text-[#64748B]" /> Recent stock movements
+        <div className="col-span-1 lg:col-span-3 bg-white border border-[#CDD2D6] rounded-none overflow-hidden flex flex-col self-start">
+          <div className="p-3 bg-white border-b border-[#CDD2D6] flex items-center justify-between">
+            <h3 className="text-sm font-semibold text-[#171B1F] flex items-center gap-1.5">
+              <TrendingUp className="w-4 h-4 text-[#1F4E8C]" /> Recent stock movements
             </h3>
             <div className="flex items-center gap-1">
               {movements.length > 0 && (
@@ -1639,16 +1639,16 @@ export const InventorySection: React.FC<InventorySectionProps> = ({ onToast }) =
               </div>
             ) : (
               movements.map((m) => (
-                <div key={m.id} className="p-2.5 bg-[#F8FAFC] border border-[#E2E8F0] rounded-lg space-y-1">
+                <div key={m.id} className="p-2.5 bg-[#EDEFF0]/40 border border-[#CDD2D6] rounded-none space-y-1">
                   <div className="flex items-center justify-between gap-2">
-                    <span className="font-medium text-[#0F172A] truncate">{m.productName}</span>
-                    <span className={`font-mono tabular-nums font-semibold shrink-0 ${m.quantityChange > 0 ? 'text-[#15803D]' : 'text-[#B91C1C]'}`}>
+                    <span className="font-medium text-[#171B1F] truncate">{m.productName}</span>
+                    <span className={`tabular-nums font-semibold shrink-0 ${m.quantityChange > 0 ? 'text-[#15803D]' : 'text-[#C62828]'}`}>
                       {m.quantityChange > 0 ? `+${m.quantityChange}` : m.quantityChange}
                     </span>
                   </div>
-                  <div className="flex items-center justify-between gap-2 text-[10px] text-[#64748B]">
+                  <div className="flex items-center justify-between gap-2 text-[11px] text-[#4C555E]">
                     <span className="truncate">{m.reason}</span>
-                    <span className="font-mono tabular-nums whitespace-nowrap shrink-0">{formatDate(m.createdAt)}</span>
+                    <span className="tabular-nums whitespace-nowrap shrink-0">{formatDate(m.createdAt)}</span>
                   </div>
                 </div>
               ))

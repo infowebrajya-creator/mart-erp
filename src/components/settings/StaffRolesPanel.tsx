@@ -146,134 +146,179 @@ export const StaffRolesPanel: React.FC<StaffRolesPanelProps> = ({ onToast }) => 
     }
   };
 
+  const activeCount = staff.filter((s) => s.isActive).length;
+  const managerCount = staff.filter((s) => s.role === 'manager').length;
+
   return (
-    <div className="max-w-5xl space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#D8E1EC] pb-3">
-        <div>
-          <h3 className="text-sm font-extrabold text-[#172B4D] uppercase tracking-wider flex items-center gap-2">
-            <Shield className="w-4 h-4 text-[#2563EB]" />
-            Admin Panel — Staff, Roles & Permissions
+    <div className="bg-white border border-[#CDD2D6] flex flex-col">
+      {/* Header & Summary Strip */}
+      <div className="px-4 py-3 border-b border-[#CDD2D6] flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center gap-3">
+          <h3 className="text-[22px] leading-[28px] tracking-[-0.25px] font-semibold text-[#171B1F]">
+            Staff &amp; Roles (Admin Panel)
           </h3>
-          <p className="text-xs text-[#64748B] mt-0.5">
-            Create Manager, Salesperson, Cashier, or custom Admin accounts and control exactly what each role can access.
-          </p>
+          <div className="flex items-center gap-2">
+            <span className="px-3 py-1 bg-[#EDEFF0] border border-[#CDD2D6] rounded-[6px] text-sm font-medium text-[#171B1F] tabular-nums">
+              Total Staff: {staff.length}
+            </span>
+            <span className="px-3 py-1 bg-[#E7F6EC] border border-[#15803D] rounded-[6px] text-sm font-medium text-[#171B1F] tabular-nums">
+              Active: {activeCount}
+            </span>
+            <span className="px-3 py-1 bg-[#ECF0FF] border border-[#CDD2D6] rounded-[6px] text-sm font-medium text-[#1F4E8C] tabular-nums">
+              Managers: {managerCount}
+            </span>
+          </div>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
             onClick={() => setIsCalendarOpen(true)}
-            className="px-3 py-2 rounded-lg text-xs font-extrabold bg-emerald-600 hover:bg-emerald-700 text-white flex items-center gap-1.5 shadow-xs cursor-pointer"
+            className="inline-flex items-center gap-1.5 min-h-[40px] px-3 rounded-[6px] border border-[#CDD2D6] bg-white text-[#171B1F] text-sm font-medium hover:bg-[#EDEFF0] cursor-pointer whitespace-nowrap"
           >
-            <Calendar className="w-3.5 h-3.5" />
-            Employee Calendar
+            <Calendar className="w-4 h-4 text-[#4C555E]" />
+            <span>Employee Calendar</span>
           </button>
           <button
             type="button"
             onClick={() => void loadStaff()}
-            className="px-3 py-2 rounded-lg text-xs font-bold bg-slate-100 hover:bg-slate-200 text-[#475569] flex items-center gap-1.5 cursor-pointer"
+            className="inline-flex items-center gap-1.5 min-h-[40px] px-3 rounded-[6px] border border-[#CDD2D6] bg-white text-[#171B1F] text-sm font-medium hover:bg-[#EDEFF0] cursor-pointer whitespace-nowrap"
           >
-            <RefreshCw className={`w-3.5 h-3.5 ${isLoading ? 'animate-spin' : ''}`} />
-            Refresh
+            <RefreshCw className={`w-4 h-4 text-[#4C555E] ${isLoading ? 'animate-spin' : ''}`} />
+            <span>Refresh</span>
           </button>
           <button
             type="button"
             onClick={openAddModal}
-            className="px-4 py-2 rounded-lg text-xs font-extrabold bg-[#2563EB] hover:bg-[#1D4ED8] text-white flex items-center gap-1.5 shadow-xs cursor-pointer"
+            className="inline-flex items-center gap-1.5 min-h-[40px] px-4 rounded-[6px] bg-[#1F4E8C] text-white text-[15px] font-semibold hover:opacity-90 cursor-pointer whitespace-nowrap"
           >
             <UserPlus className="w-4 h-4" />
-            Add Staff / Role
+            <span>Add Staff / Role</span>
           </button>
         </div>
       </div>
 
       {error && (
-        <div className="p-3.5 bg-amber-50 border border-amber-200 rounded-xl text-xs text-amber-900 space-y-1">
-          <div className="font-extrabold">Database Setup Needed for Staff Table:</div>
+        <div className="m-4 p-3.5 bg-[#FFEEDA] border border-[#E8A317] rounded-[6px] text-sm text-[#171B1F] space-y-1">
+          <div className="font-semibold">Database Setup Needed for Staff Table:</div>
           <div>
-            Run <code className="font-mono bg-white px-1.5 py-0.5 rounded border border-amber-200">setupsql/05_staff_roles_rbac.sql</code> in Supabase SQL Editor, then click Refresh. ({error})
+            Run <code className="font-mono bg-white px-1.5 py-0.5 rounded-[4px] border border-[#CDD2D6]">setupsql/05_staff_roles_rbac.sql</code> in Supabase SQL Editor, then click Refresh. ({error})
           </div>
         </div>
       )}
 
-      <div className="bg-white border border-[#D8E1EC] rounded-xl divide-y divide-[#E2E8F0] shadow-2xs overflow-hidden">
+      <div className="overflow-x-auto">
         {staff.length === 0 ? (
-          <div className="p-8 text-center text-xs text-[#64748B]">
+          <div className="p-10 text-center text-sm text-[#4C555E]">
             {isLoading ? 'Loading staff accounts...' : 'No staff accounts added yet. Click "Add Staff / Role" to create Manager or Salesperson logins.'}
           </div>
         ) : (
-          staff.map((u) => {
-            const enabledPages = PAGE_PERMISSION_LABELS.filter((p) => u.permissions[p.key]).map((p) => p.label);
-            return (
-              <div key={u.id} className="px-4 py-3.5 flex flex-wrap items-center justify-between gap-4 hover:bg-[#F8FAFC] transition-colors">
-                <div className="min-w-0 space-y-1">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="text-sm font-extrabold text-[#172B4D] uppercase">{u.name}</span>
-                    <span className={`text-[10px] px-2 py-0.5 rounded-full font-bold uppercase border ${ROLE_BADGE_STYLES[u.role]}`}>
-                      {u.roleLabel || u.role}
-                    </span>
-                    {u.isActive ? (
-                      <span className="inline-flex items-center gap-1 text-[10px] font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-full">
-                        <CheckCircle2 className="w-3 h-3" /> Active
-                      </span>
-                    ) : (
-                      <span className="inline-flex items-center gap-1 text-[10px] font-bold text-rose-700 bg-rose-50 border border-rose-200 px-2 py-0.5 rounded-full">
-                        <XCircle className="w-3 h-3" /> Inactive
-                      </span>
-                    )}
-                  </div>
-                  <div className="text-[11px] text-[#475569]">
-                    <span className="font-bold">Access:</span> {enabledPages.length > 0 ? enabledPages.join(' • ') : 'None'}
-                  </div>
-                </div>
+          <table className="w-full text-left border-collapse">
+            <thead>
+              <tr className="border-b border-[#CDD2D6] bg-[#EDEFF0]">
+                <th className="px-4 py-3 text-sm font-medium text-[#4C555E]">Staff Member</th>
+                <th className="px-4 py-3 text-sm font-medium text-[#4C555E]">Role</th>
+                <th className="px-4 py-3 text-sm font-medium text-[#4C555E]">Status</th>
+                <th className="px-4 py-3 text-sm font-medium text-[#4C555E]">Tasks</th>
+                <th className="px-4 py-3 text-sm font-medium text-[#4C555E] text-right">Actions</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-[#CDD2D6]">
+              {staff.map((u) => {
+                const enabledPages = PAGE_PERMISSION_LABELS.filter((p) => u.permissions[p.key]).map((p) => p.label);
+                const pendingForUser = todos.filter(
+                  (t) => !t.completed && (t.assignedToId === u.id || t.assignedToName?.toLowerCase() === u.name.toLowerCase())
+                ).length;
 
-                <div className="flex items-center gap-2 shrink-0">
-                  {(() => {
-                    const pendingForUser = todos.filter(
-                      (t) => !t.completed && (t.assignedToId === u.id || t.assignedToName?.toLowerCase() === u.name.toLowerCase())
-                    ).length;
-                    return (
-                      <button
-                        type="button"
-                        onClick={() => setAssignTaskTargetId(u.id)}
-                        className="px-3 py-1.5 rounded-lg text-xs font-semibold bg-[#EFF6FF] text-[#2161E8] border border-[#BFDBFE] hover:bg-[#DBEAFE] flex items-center gap-1 cursor-pointer"
-                        title={`Assign task or inventory sublist to ${u.name}`}
-                      >
-                        <ListTodo className="w-3.5 h-3.5" />
-                        <span>Assign Task{pendingForUser > 0 ? ` (${pendingForUser})` : ''}</span>
-                      </button>
-                    );
-                  })()}
-                  <button
-                    type="button"
-                    onClick={() => void updateStaff(u.id, { isActive: !u.isActive })}
-                    className={`px-3 py-1.5 rounded-lg text-xs font-bold border cursor-pointer ${
-                      u.isActive
-                        ? 'bg-white border-[#CBD5E1] text-[#475569] hover:bg-slate-50'
-                        : 'bg-emerald-50 border-emerald-200 text-emerald-700 hover:bg-emerald-100'
-                    }`}
-                  >
-                    {u.isActive ? 'Deactivate' : 'Activate'}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => openEditModal(u)}
-                    className="px-3 py-1.5 rounded-lg text-xs font-extrabold bg-[#DBEAFE] text-[#1D4ED8] hover:bg-blue-200 flex items-center gap-1 cursor-pointer"
-                  >
-                    <Edit3 className="w-3.5 h-3.5" />
-                    Edit Role
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => void handleDelete(u)}
-                    className="p-1.5 rounded-lg text-[#94A3B8] hover:text-[#DC2626] hover:bg-red-50 cursor-pointer"
-                    title="Delete Staff User"
-                  >
-                    <Trash2 className="w-4 h-4" />
-                  </button>
-                </div>
-              </div>
-            );
-          })
+                return (
+                  <tr key={u.id} className="hover:bg-[#EDEFF0]/50 transition-colors">
+                    <td className="px-4 py-3">
+                      <div className="flex items-center gap-3">
+                        <div className={`w-9 h-9 rounded-[6px] flex items-center justify-center font-semibold text-[15px] shrink-0 ${
+                          u.isActive
+                            ? 'bg-[#ECF0FF] text-[#1F4E8C] border border-[#CDD2D6]'
+                            : 'bg-[#EDEFF0] text-[#4C555E] border border-[#CDD2D6]'
+                        }`}>
+                          {u.name.charAt(0).toUpperCase()}
+                        </div>
+                        <div className="flex flex-col min-w-0">
+                          <span className="text-[15px] font-medium text-[#171B1F] uppercase truncate">{u.name}</span>
+                          <span className="text-xs text-[#4C555E] truncate">
+                            {enabledPages.length > 0 ? enabledPages.slice(0, 4).join(' · ') + (enabledPages.length > 4 ? ` +${enabledPages.length - 4}` : '') : 'No permissions'}
+                          </span>
+                        </div>
+                      </div>
+                    </td>
+                    <td className="px-4 py-3">
+                      <span className={`px-2 py-1 rounded-[6px] border text-sm font-medium uppercase ${
+                        u.role === 'admin'
+                          ? 'bg-[#ECF0FF] border-[#CDD2D6] text-[#1F4E8C]'
+                          : 'bg-[#EDEFF0] border-[#CDD2D6] text-[#171B1F]'
+                      }`}>
+                        {u.roleLabel || u.role}
+                      </span>
+                    </td>
+                    <td className="px-4 py-3">
+                      <span className={`px-2 py-1 rounded-[6px] border text-sm font-medium ${
+                        u.isActive
+                          ? 'bg-[#E7F6EC] border-[#15803D] text-[#171B1F]'
+                          : 'bg-[#FFEDEA] border-[#C62828] text-[#171B1F]'
+                      }`}>
+                        {u.isActive ? 'Active' : 'Inactive'}
+                      </span>
+                    </td>
+                    <td className="px-4 py-3">
+                      {pendingForUser > 0 ? (
+                        <span className="px-2 py-1 bg-[#FFEEDA] border border-[#E8A317] rounded-[6px] text-sm font-medium text-[#171B1F] tabular-nums">
+                          {pendingForUser} assigned
+                        </span>
+                      ) : (
+                        <span className="text-sm text-[#4C555E] tabular-nums">0 tasks</span>
+                      )}
+                    </td>
+                    <td className="px-4 py-3 text-right">
+                      <div className="inline-flex items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={() => setAssignTaskTargetId(u.id)}
+                          className="min-h-[40px] px-3 rounded-[6px] bg-[#ECF0FF] text-[#1F4E8C] border border-[#CDD2D6] text-sm font-medium hover:opacity-90 cursor-pointer whitespace-nowrap"
+                          title={`Assign task or inventory sublist to ${u.name}`}
+                        >
+                          Assign Task{pendingForUser > 0 ? ` (${pendingForUser})` : ''}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => void updateStaff(u.id, { isActive: !u.isActive })}
+                          className={`min-h-[40px] px-3 rounded-[6px] text-sm font-medium cursor-pointer whitespace-nowrap ${
+                            u.isActive
+                              ? 'border border-[#CDD2D6] bg-white text-[#171B1F] hover:bg-[#EDEFF0]'
+                              : 'bg-[#15803D] text-white hover:opacity-90'
+                          }`}
+                        >
+                          {u.isActive ? 'Deactivate' : 'Activate'}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => openEditModal(u)}
+                          className="min-h-[40px] px-3 rounded-[6px] border border-[#CDD2D6] bg-white text-[#171B1F] text-sm font-medium hover:bg-[#EDEFF0] cursor-pointer whitespace-nowrap"
+                        >
+                          Edit Role
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => void handleDelete(u)}
+                          aria-label={`Remove ${u.name}`}
+                          className="min-h-[40px] min-w-[40px] inline-flex items-center justify-center rounded-[6px] border border-[#CDD2D6] bg-white text-[#C62828] hover:bg-[#FFEDEA] cursor-pointer"
+                          title="Delete Staff User"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
         )}
       </div>
 

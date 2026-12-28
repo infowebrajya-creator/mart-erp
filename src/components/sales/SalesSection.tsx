@@ -699,109 +699,109 @@ export const SalesSection: React.FC<SalesSectionProps> = ({ onToast, onNavigateT
       {/* ===================================================================== */}
       {/* Top Reporting Dashboard Stats - Calm Ledger Strip */}
       <div className={`hidden md:grid sm:grid-cols-3 ${canViewProfit ? 'lg:grid-cols-6' : 'lg:grid-cols-5'} gap-3 shrink-0 font-sans overflow-x-auto touch-scroll pb-1 no-scrollbar`}>
-        <div className="min-w-[150px] flex-1 p-3.5 bg-white border border-[#E2E8F0] rounded-xl shrink-0 flex flex-col justify-between">
-          <div className="text-xs text-[#64748B] font-medium">
+        <div className="min-w-[150px] flex-1 p-4 bg-white border border-[#CDD2D6] rounded-none shrink-0 flex flex-col justify-between">
+          <div className="text-sm text-[#4C555E] font-medium">
             {dateRange === 'today' ? "Today's sales" : dateRange === 'all' ? 'Total sales' : 'Period sales'}
           </div>
-          <div className="text-lg sm:text-xl font-semibold text-[#15803D] font-mono tabular-nums mt-1 truncate" title={formatCurrency(todayCompletedSalesAmt, true)}>
+          <div className="text-2xl font-bold text-[#15803D] tabular-nums mt-1 truncate" title={formatCurrency(todayCompletedSalesAmt, true)}>
             {formatCurrency(todayCompletedSalesAmt, false)}
           </div>
-          <div className="text-[11px] text-[#64748B] mt-0.5 tabular-nums">{todayCompletedCount} bill(s)</div>
+          <div className="text-xs text-[#4C555E] mt-1 tabular-nums">{todayCompletedCount} bill(s)</div>
         </div>
 
         {canViewProfit && (
-          <div className="min-w-[150px] flex-1 p-3.5 bg-white border border-[#E2E8F0] rounded-xl shrink-0 flex flex-col justify-between">
-            <div className="text-xs text-[#64748B] font-medium">Gross profit</div>
+          <div className="min-w-[150px] flex-1 p-4 bg-white border border-[#CDD2D6] rounded-none shrink-0 flex flex-col justify-between">
+            <div className="text-sm text-[#4C555E] font-medium">Gross profit</div>
             <div
-              className={`text-lg sm:text-xl font-semibold font-mono tabular-nums mt-1 truncate ${
-                grossProfit >= 0 ? 'text-[#0F766E]' : 'text-[#DC2626]'
+              className={`text-2xl font-bold tabular-nums mt-1 truncate ${
+                grossProfit >= 0 ? 'text-[#15803D]' : 'text-[#C62828]'
               }`}
               title={formatCurrency(grossProfit, true)}
             >
               {formatCurrency(grossProfit, false)}
             </div>
-            <div className="text-[11px] text-[#64748B] tabular-nums mt-0.5">
+            <div className="text-xs text-[#4C555E] tabular-nums mt-1">
               Margin {grossMarginPct.toFixed(1)}%
             </div>
           </div>
         )}
 
-        <div className="min-w-[140px] flex-1 p-3.5 bg-white border border-[#E2E8F0] rounded-xl shrink-0 flex flex-col justify-between">
-          <div className="text-xs text-[#64748B] font-medium">Cash in hand</div>
-          <div className="text-lg sm:text-xl font-semibold text-[#0F172A] font-mono tabular-nums mt-1 truncate" title={formatCurrency(todayCashAmt, true)}>
+        <div className="min-w-[140px] flex-1 p-4 bg-white border border-[#CDD2D6] rounded-none shrink-0 flex flex-col justify-between">
+          <div className="text-sm text-[#4C555E] font-medium">Cash in hand</div>
+          <div className="text-2xl font-bold text-[#171B1F] tabular-nums mt-1 truncate" title={formatCurrency(todayCashAmt, true)}>
             {formatCurrency(todayCashAmt, false)}
           </div>
-          <div className="text-[11px] text-[#64748B] mt-0.5">Cash tender</div>
+          <div className="text-xs text-[#4C555E] mt-1">Cash tender</div>
         </div>
 
-        <div className="min-w-[140px] flex-1 p-3.5 bg-white border border-[#E2E8F0] rounded-xl shrink-0 flex flex-col justify-between">
-          <div className="text-xs text-[#64748B] font-medium">UPI collected</div>
-          <div className="text-lg sm:text-xl font-semibold text-[#2563EB] font-mono tabular-nums mt-1 truncate" title={formatCurrency(todayUpiAmt, true)}>
+        <div className="min-w-[140px] flex-1 p-4 bg-white border border-[#CDD2D6] rounded-none shrink-0 flex flex-col justify-between">
+          <div className="text-sm text-[#4C555E] font-medium">UPI collected</div>
+          <div className="text-2xl font-bold text-[#1F4E8C] tabular-nums mt-1 truncate" title={formatCurrency(todayUpiAmt, true)}>
             {formatCurrency(todayUpiAmt, false)}
           </div>
-          <div className="text-[11px] text-[#64748B] mt-0.5">UPI / QR total</div>
+          <div className="text-xs text-[#4C555E] mt-1">UPI / QR total</div>
         </div>
 
-        <div className="min-w-[120px] flex-1 p-3.5 bg-white border border-[#E2E8F0] rounded-xl shrink-0 flex flex-col justify-between">
-          <div className="text-xs text-[#64748B] font-medium">Completed</div>
-          <div className="text-lg sm:text-xl font-semibold text-[#0F172A] font-mono tabular-nums mt-1">
+        <div className="min-w-[120px] flex-1 p-4 bg-white border border-[#CDD2D6] rounded-none shrink-0 flex flex-col justify-between">
+          <div className="text-sm text-[#4C555E] font-medium">Completed</div>
+          <div className="text-2xl font-bold text-[#171B1F] tabular-nums mt-1">
             {todayCompletedCount}
           </div>
-          <div className="text-[11px] text-[#64748B] mt-0.5">Transactions</div>
+          <div className="text-xs text-[#4C555E] mt-1">Transactions</div>
         </div>
 
-        <div className="min-w-[140px] flex-1 p-3.5 bg-white border border-[#E2E8F0] rounded-xl shrink-0 flex flex-col justify-between">
-          <div className="text-xs text-[#64748B] font-medium">Cancelled</div>
-          <div className="text-lg sm:text-xl font-semibold text-[#B91C1C] font-mono tabular-nums mt-1 truncate" title={formatCurrency(todayCancelledAmt, true)}>
+        <div className="min-w-[140px] flex-1 p-4 bg-white border border-[#CDD2D6] rounded-none shrink-0 flex flex-col justify-between">
+          <div className="text-sm text-[#4C555E] font-medium">Cancelled</div>
+          <div className="text-2xl font-bold text-[#C62828] tabular-nums mt-1 truncate" title={formatCurrency(todayCancelledAmt, true)}>
             {formatCurrency(todayCancelledAmt, false)}
           </div>
-          <div className="text-[11px] text-[#64748B] tabular-nums mt-0.5">{todayCancelledCount} bill(s)</div>
+          <div className="text-xs text-[#4C555E] tabular-nums mt-1">{todayCancelledCount} bill(s)</div>
         </div>
       </div>
 
       {/* Main Container */}
-      <div className="hidden md:flex flex-1 bg-white border border-[#D8E1EC] rounded-xl p-3 sm:p-4 flex-col min-h-0 shadow-sm space-y-3">
+      <div className="hidden md:flex flex-1 bg-white border border-[#CDD2D6] rounded-none p-4 flex-col min-h-0 space-y-3">
         {/* Filters Bar & Quick Date Chips */}
-        <div className="space-y-2.5 pb-2 border-b border-[#D8E1EC]">
+        <div className="space-y-2.5 pb-3 border-b border-[#CDD2D6]">
           <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2">
             {/* Search Input */}
             <div className="relative flex-1">
-              <Search className="w-4 h-4 text-[#64748B] absolute left-3 top-2.5" />
+              <Search className="w-4 h-4 text-[#4C555E] absolute left-3 top-1/2 -translate-y-1/2" />
               <input
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="Search Invoice #, Customer, User or Remark..."
-                className="w-full pl-9 pr-3 py-1.5 bg-white border border-[#D8E1EC] rounded-lg text-xs font-mono text-[#172B4D] focus:outline-none focus:border-[#2563EB] shadow-xs"
+                className="w-full min-h-[40px] pl-9 pr-3 py-1.5 bg-white border border-[#CDD2D6] rounded-[6px] text-sm text-[#171B1F] focus:outline-none focus:border-[#1F4E8C]"
               />
             </div>
 
             {/* Quick Actions (Sync & Export) */}
-            <div className="flex items-center gap-1.5 shrink-0">
+            <div className="flex items-center gap-2 shrink-0">
               <button
                 onClick={handleSyncSupabase}
                 disabled={isSyncing || isLoading}
-                className="px-2.5 py-1.5 bg-white hover:bg-[#F0F6FF] border border-[#D8E1EC] text-[#172B4D] rounded-lg text-xs font-bold flex items-center gap-1 shadow-2xs cursor-pointer active:scale-95"
+                className="px-3 min-h-[40px] bg-white hover:bg-[#EDEFF0] border border-[#CDD2D6] text-[#171B1F] rounded-[6px] text-sm font-medium flex items-center gap-1.5 cursor-pointer"
                 title="Sync sales with Supabase cloud"
               >
-                <RefreshCw className={`w-3.5 h-3.5 text-[#2563EB] ${isSyncing || isLoading ? 'animate-spin' : ''}`} />
+                <RefreshCw className={`w-4 h-4 text-[#1F4E8C] ${isSyncing || isLoading ? 'animate-spin' : ''}`} />
                 <span className="hidden sm:inline">{isSyncing ? 'Syncing...' : 'Sync Cloud'}</span>
               </button>
 
               <button
                 onClick={() => setIsExportModalOpen(true)}
-                className="px-3 py-1.5 bg-white hover:bg-gray-50 border border-[#D8E1EC] text-[#172B4D] rounded-lg text-xs font-bold flex items-center gap-1.5 shadow-2xs cursor-pointer active:scale-95"
+                className="px-3 min-h-[40px] bg-white hover:bg-[#EDEFF0] border border-[#CDD2D6] text-[#171B1F] rounded-[6px] text-sm font-medium flex items-center gap-1.5 cursor-pointer"
               >
-                <Download className="w-3.5 h-3.5 text-[#64748B]" />
+                <Download className="w-4 h-4 text-[#4C555E]" />
                 <span>Export CSV</span>
               </button>
 
               <button
                 onClick={() => setIsShareReportsModalOpen(true)}
-                className="px-3 py-1.5 bg-[#2563EB] hover:bg-[#1D4ED8] text-white rounded-lg text-xs font-medium flex items-center gap-1.5 cursor-pointer transition-colors"
+                className="px-3.5 min-h-[40px] bg-[#1F4E8C] hover:bg-[#163B6B] text-white border border-[#1F4E8C] rounded-[6px] text-sm font-semibold flex items-center gap-1.5 cursor-pointer transition-colors"
                 title="Prepare and share Excel & PDF reports with your Chartered Accountant"
               >
-                <Share2 className="w-3.5 h-3.5" />
+                <Share2 className="w-4 h-4" />
                 <span>Share with CA</span>
               </button>
             </div>
@@ -817,10 +817,10 @@ export const SalesSection: React.FC<SalesSectionProps> = ({ onToast, onNavigateT
                     key={dp.id}
                     type="button"
                     onClick={() => setDateRange(dp.id)}
-                    className={`px-3 py-1 rounded-full text-xs font-semibold whitespace-nowrap transition-all shrink-0 cursor-pointer ${
+                    className={`px-3 py-1.5 rounded-[6px] text-xs font-medium whitespace-nowrap transition-all shrink-0 cursor-pointer border ${
                       isSelected
-                        ? 'bg-[#2161E8] text-white shadow-2xs'
-                        : 'bg-[#F8FAFC] text-[#475569] hover:text-[#10213F] border border-[#E2E8F0]'
+                        ? 'bg-[#1F4E8C] text-white border-[#1F4E8C]'
+                        : 'bg-white text-[#4C555E] hover:bg-[#EDEFF0] border-[#CDD2D6]'
                     }`}
                   >
                     {dp.label}
@@ -828,7 +828,7 @@ export const SalesSection: React.FC<SalesSectionProps> = ({ onToast, onNavigateT
                 );
               })}
 
-              <div className="h-4 w-px bg-[#E2E8F0] mx-1 shrink-0" />
+              <div className="h-4 w-px bg-[#CDD2D6] mx-1 shrink-0" />
 
               {/* Payment Filters Chips */}
               {(['all', 'cash', 'upi', 'credit'] as const).map((pm) => {
@@ -839,10 +839,10 @@ export const SalesSection: React.FC<SalesSectionProps> = ({ onToast, onNavigateT
                     key={pm}
                     type="button"
                     onClick={() => setPaymentFilter(pm)}
-                    className={`px-2.5 py-1 rounded-full text-xs font-semibold whitespace-nowrap transition-all shrink-0 cursor-pointer ${
+                    className={`px-3 py-1.5 rounded-[6px] text-xs font-medium whitespace-nowrap transition-all shrink-0 cursor-pointer border ${
                       isSelected
-                        ? 'bg-[#2161E8] text-white shadow-2xs'
-                        : 'bg-white text-[#475569] border border-[#E2E8F0] hover:text-[#10213F]'
+                        ? 'bg-[#1F4E8C] text-white border-[#1F4E8C]'
+                        : 'bg-white text-[#4C555E] border-[#CDD2D6] hover:bg-[#EDEFF0]'
                     }`}
                   >
                     {label}
@@ -868,10 +868,10 @@ export const SalesSection: React.FC<SalesSectionProps> = ({ onToast, onNavigateT
                     key={bt.id}
                     type="button"
                     onClick={() => setBillTypeFilter(bt.id as any)}
-                    className={`px-2.5 py-0.5 rounded-full text-[11px] font-medium whitespace-nowrap transition-all shrink-0 cursor-pointer ${
+                    className={`px-2.5 py-1 rounded-[6px] text-xs font-medium whitespace-nowrap transition-all shrink-0 cursor-pointer border ${
                       isSelected
-                        ? 'bg-[#2161E8] text-white'
-                        : 'bg-white text-[#64748B] border border-[#E2E8F0] hover:text-[#10213F]'
+                        ? 'bg-[#1F4E8C] text-white border-[#1F4E8C]'
+                        : 'bg-white text-[#4C555E] border-[#CDD2D6] hover:bg-[#EDEFF0]'
                     }`}
                   >
                     {bt.label}
@@ -1034,13 +1034,13 @@ export const SalesSection: React.FC<SalesSectionProps> = ({ onToast, onNavigateT
         </div>
 
         {/* 2. DESKTOP & TABLET DENSE TABLE VIEW (>= 768px) */}
-        <div className="hidden md:block flex-1 overflow-x-auto overflow-y-auto bg-white rounded-lg border border-[#E2E8F0]">
-          <table className="w-full text-left border-collapse text-xs">
-            <thead className="bg-[#F8FAFC] text-[#475569] font-medium sticky top-0 border-b border-[#E2E8F0] text-[11px] z-10">
+        <div className="hidden md:block flex-1 overflow-x-auto overflow-y-auto bg-white rounded-none border border-[#CDD2D6]">
+          <table className="w-full text-left border-collapse text-sm">
+            <thead className="bg-[#EDEFF0] text-[#4C555E] font-medium sticky top-0 border-b border-[#CDD2D6] text-[13px] z-10">
               <tr>
                 <th className="py-2.5 px-3">Invoice #</th>
                 <th className="py-2.5 px-3">Bill type</th>
-                <th className="py-2.5 px-3">Date & time</th>
+                <th className="py-2.5 px-3">Date &amp; time</th>
                 <th className="py-2.5 px-3">Customer</th>
                 <th className="py-2.5 px-3">Billed by</th>
                 <th className="py-2.5 px-3">Remark</th>
@@ -1051,20 +1051,20 @@ export const SalesSection: React.FC<SalesSectionProps> = ({ onToast, onNavigateT
                 <th className="py-2.5 px-3 text-center">Actions</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-[#F1F5F9]">
+            <tbody className="divide-y divide-[#CDD2D6]">
               {filteredInvoices.length === 0 ? (
                 <tr>
-                  <td colSpan={11} className="py-16 text-center text-[#64748B]">
-                    <Receipt className="w-10 h-10 mx-auto mb-2 text-[#94A3B8]" />
-                    <div className="font-bold text-[#172B4D]">No invoices found matching current criteria</div>
+                  <td colSpan={11} className="py-16 text-center text-[#4C555E]">
+                    <Receipt className="w-10 h-10 mx-auto mb-2 text-[#9AA3AC]" />
+                    <div className="font-semibold text-[#171B1F]">No invoices found matching current criteria</div>
                   </td>
                 </tr>
               ) : (
                 paginatedInvoices.map((inv) => (
-                  <tr key={inv.id} className="odd:bg-white even:bg-[#F8FAFC] hover:bg-[#EFF6FF] transition-colors">
-                    <td className="p-3 font-mono font-semibold text-[#2161E8]">{inv.invoiceNumber}</td>
-                    <td className="p-3 text-[11px]">
-                      <span className="px-2 py-0.5 rounded font-medium bg-[#F8FAFC] text-[#475569] border border-[#E2E8F0]">
+                  <tr key={inv.id} className="odd:bg-white even:bg-[#EDEFF0]/30 hover:bg-[#ECF0FF]/50 transition-colors">
+                    <td className="p-3 font-semibold text-[#1F4E8C] tabular-nums">{inv.invoiceNumber}</td>
+                    <td className="p-3 text-xs">
+                      <span className="px-2 py-0.5 rounded-[6px] font-medium bg-[#EDEFF0] text-[#4C555E] border border-[#CDD2D6]">
                         {inv.invoiceType === 'gst' ? 'GST' : inv.invoiceType === 'credit_note' ? 'Credit Note' : inv.invoiceType === 'bill_of_supply' ? 'B.O.S' : inv.invoiceType === 'delivery_challan' ? 'Challan' : inv.invoiceType === 'quotation' ? 'Quotation' : 'Simple'}
                       </span>
                     </td>

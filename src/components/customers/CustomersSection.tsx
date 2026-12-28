@@ -734,12 +734,12 @@ export const CustomersSection: React.FC<CustomersSectionProps> = ({ onToast }) =
       {/* ===================================================================== */}
       {/* Ledger Switcher: Customer Khata | Supplier Payables */}
       <div className="hidden md:flex items-center justify-between flex-wrap gap-2">
-        <div className="inline-flex bg-white border border-[#D8E1EC] rounded-xl p-1 gap-1 shadow-2xs">
+        <div className="inline-flex bg-white border border-[#CDD2D6] rounded-[6px] p-1 gap-1">
           <button
             type="button"
             onClick={() => setLedgerTab('customers')}
-            className={`px-3.5 py-1.5 rounded-lg text-xs font-extrabold cursor-pointer transition-colors ${
-              ledgerTab === 'customers' ? 'bg-[#10213F] text-white' : 'text-[#475569] hover:bg-slate-100'
+            className={`px-3.5 py-1.5 rounded-[6px] text-sm font-semibold cursor-pointer transition-colors ${
+              ledgerTab === 'customers' ? 'bg-[#1F4E8C] text-white' : 'text-[#4C555E] hover:bg-[#EDEFF0]'
             }`}
           >
             Customer Khata (Receivables)
@@ -750,8 +750,8 @@ export const CustomersSection: React.FC<CustomersSectionProps> = ({ onToast }) =
               setLedgerTab('suppliers');
               void loadSuppliers();
             }}
-            className={`px-3.5 py-1.5 rounded-lg text-xs font-extrabold cursor-pointer transition-colors ${
-              ledgerTab === 'suppliers' ? 'bg-[#10213F] text-white' : 'text-[#475569] hover:bg-slate-100'
+            className={`px-3.5 py-1.5 rounded-[6px] text-sm font-semibold cursor-pointer transition-colors tabular-nums ${
+              ledgerTab === 'suppliers' ? 'bg-[#1F4E8C] text-white' : 'text-[#4C555E] hover:bg-[#EDEFF0]'
             }`}
           >
             Supplier Payables ({suppliers.filter((s) => (s.balancePayable || 0) > 0).length})
@@ -912,52 +912,52 @@ export const CustomersSection: React.FC<CustomersSectionProps> = ({ onToast }) =
       <>
       {/* 1. TOP METRICS ROW */}
       <div className="grid grid-cols-2 lg:grid-cols-3 gap-3 shrink-0">
-        <div className="p-3.5 bg-white border border-[#E2E8F0] rounded-xl">
-          <span className="text-xs font-medium text-[#64748B]">Total customers</span>
-          <div className="text-xl sm:text-2xl font-semibold text-[#0F172A] font-mono tabular-nums mt-1">{realCustomers.length}</div>
-          <p className="text-[11px] text-[#64748B] mt-0.5 truncate">Active parties & accounts</p>
+        <div className="p-4 bg-white border border-[#CDD2D6] rounded-none">
+          <span className="text-sm font-medium text-[#4C555E]">Total customers</span>
+          <div className="text-[32px] leading-[36px] tracking-[-0.5px] font-bold text-[#171B1F] tabular-nums mt-1">{realCustomers.length}</div>
+          <p className="text-sm text-[#4C555E] mt-1 truncate">Active parties &amp; accounts</p>
         </div>
 
-        <div className="p-3.5 bg-white border border-[#E2E8F0] rounded-xl">
-          <span className="text-xs font-medium text-[#64748B]">Total udhar / due</span>
-          <div className="text-xl sm:text-2xl font-semibold text-[#DC2626] font-mono tabular-nums mt-1">{formatCurrency(totalOutstanding)}</div>
-          <p className="text-[11px] text-[#64748B] mt-0.5 truncate">Across {customersWithDue.length} party account(s)</p>
+        <div className="p-4 bg-white border border-[#CDD2D6] rounded-none">
+          <span className="text-sm font-medium text-[#4C555E]">Total udhar / due</span>
+          <div className="text-[32px] leading-[36px] tracking-[-0.5px] font-bold text-[#C62828] tabular-nums mt-1">{formatCurrency(totalOutstanding)}</div>
+          <p className="text-sm text-[#4C555E] mt-1 truncate">Across {customersWithDue.length} party account(s)</p>
         </div>
 
-        <div className="col-span-2 lg:col-span-1 p-3.5 bg-white border border-[#E2E8F0] rounded-xl">
-          <span className="text-xs font-medium text-[#64748B]">Accounts due</span>
-          <div className="text-xl sm:text-2xl font-semibold text-[#B45309] font-mono tabular-nums mt-1">{customersWithDue.length} Parties</div>
-          <p className="text-[11px] text-[#64748B] mt-0.5 truncate">Require follow-up & collection</p>
+        <div className="col-span-2 lg:col-span-1 p-4 bg-white border border-[#CDD2D6] rounded-none">
+          <span className="text-sm font-medium text-[#4C555E]">Accounts due</span>
+          <div className="text-[32px] leading-[36px] tracking-[-0.5px] font-bold text-[#171B1F] tabular-nums mt-1">{customersWithDue.length} Parties</div>
+          <p className="text-sm text-[#4C555E] mt-1 truncate">Require follow-up &amp; collection</p>
         </div>
       </div>
 
       {/* 2. SEARCH, FILTER CHIPS & ACTION BAR */}
-      <div className="bg-white border border-[#D8E1EC] rounded-xl p-3 shadow-xs flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2.5">
-        <div className="flex items-center gap-2 flex-1">
+      <div className="bg-white border border-[#CDD2D6] rounded-none p-4 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
+        <div className="flex items-center gap-2.5 flex-1">
           <div className="relative flex-1 max-w-md">
-            <Search className="w-4 h-4 text-[#64748B] absolute left-3 top-1/2 -translate-y-1/2" />
+            <Search className="w-4 h-4 text-[#4C555E] absolute left-3 top-1/2 -translate-y-1/2" />
             <input
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Search customer by name, mobile, GSTIN..."
-              className="w-full pl-9 pr-3 py-2 bg-[#F8FAFC] border border-[#D8E1EC] rounded-xl text-xs text-[#172B4D] focus:outline-none focus:border-[#2563EB]"
+              className="w-full min-h-[40px] pl-9 pr-3 py-2 bg-white border border-[#CDD2D6] rounded-[6px] text-sm text-[#171B1F] focus:outline-none focus:border-[#1F4E8C]"
             />
           </div>
 
-          <div className="flex items-center bg-[#F1F5F9] p-0.5 rounded-lg border border-[#D8E1EC] text-xs shrink-0">
+          <div className="flex items-center gap-1.5 text-sm shrink-0">
             <button
               onClick={() => setFilterMode('all')}
-              className={`px-3 py-1.5 rounded-md font-bold transition-all cursor-pointer ${
-                filterMode === 'all' ? 'bg-[#2563EB] text-white shadow-xs' : 'text-[#64748B] hover:text-[#172B4D]'
+              className={`px-3 min-h-[40px] rounded-[6px] border font-medium transition-all cursor-pointer tabular-nums ${
+                filterMode === 'all' ? 'bg-[#1F4E8C] text-white border-[#1F4E8C]' : 'bg-white text-[#4C555E] border-[#CDD2D6] hover:bg-[#EDEFF0]'
               }`}
             >
               All ({realCustomers.length})
             </button>
             <button
               onClick={() => setFilterMode('due')}
-              className={`px-3 py-1.5 rounded-md font-bold transition-all cursor-pointer ${
-                filterMode === 'due' ? 'bg-red-600 text-white shadow-xs' : 'text-[#64748B] hover:text-red-600'
+              className={`px-3 min-h-[40px] rounded-[6px] border font-medium transition-all cursor-pointer tabular-nums ${
+                filterMode === 'due' ? 'bg-[#C62828] text-white border-[#C62828]' : 'bg-white text-[#4C555E] border-[#CDD2D6] hover:bg-[#EDEFF0]'
               }`}
             >
               Due Udhar ({customersWithDue.length})
@@ -968,14 +968,14 @@ export const CustomersSection: React.FC<CustomersSectionProps> = ({ onToast }) =
         <div className="flex items-center gap-2 shrink-0">
           <button
             onClick={handleExportCSV}
-            className="px-3 py-2 bg-white hover:bg-slate-50 border border-[#D8E1EC] text-[#172B4D] rounded-xl text-xs font-bold flex items-center gap-1.5 transition-all cursor-pointer shadow-2xs"
+            className="px-3 min-h-[40px] bg-white hover:bg-[#EDEFF0] border border-[#CDD2D6] text-[#171B1F] rounded-[6px] text-sm font-medium flex items-center gap-1.5 transition-all cursor-pointer"
           >
-            <Download className="w-3.5 h-3.5 text-[#2563EB]" />
+            <Download className="w-4 h-4 text-[#4C555E]" />
             <span className="hidden sm:inline">Export CSV</span>
           </button>
           <button
             onClick={() => setIsNewCustModalOpen(true)}
-            className="px-4 py-2 bg-[#2563EB] hover:bg-[#1D4ED8] text-white rounded-xl text-xs font-bold flex items-center gap-1.5 transition-all shadow-xs cursor-pointer active:scale-95"
+            className="px-4 min-h-[40px] bg-[#1F4E8C] hover:bg-[#163B6B] text-white border border-[#1F4E8C] rounded-[6px] text-sm font-semibold flex items-center gap-1.5 transition-all cursor-pointer"
           >
             <Plus className="w-4 h-4" />
             <span>Add Customer</span>
@@ -984,11 +984,11 @@ export const CustomersSection: React.FC<CustomersSectionProps> = ({ onToast }) =
       </div>
 
       {/* 3. CUSTOMER LIST (DESKTOP TABLE & MOBILE CARDS) */}
-      <div className="bg-white border border-[#D8E1EC] rounded-xl overflow-hidden flex flex-col shadow-xs shrink-0">
+      <div className="bg-white border border-[#CDD2D6] rounded-none overflow-hidden flex flex-col shrink-0">
         {/* Desktop Scrollable Table View */}
         <div className="hidden md:block overflow-x-auto overflow-y-auto max-h-[260px]">
-          <table className="w-full text-left border-collapse text-xs">
-            <thead className="bg-[#F8FAFC] text-[#475569] font-medium sticky top-0 border-b border-[#E2E8F0] text-[11px]">
+          <table className="w-full text-left border-collapse text-sm">
+            <thead className="bg-[#EDEFF0] text-[#4C555E] font-medium sticky top-0 border-b border-[#CDD2D6] text-[13px]">
               <tr>
                 <th className="p-3">Customer / party</th>
                 <th className="p-3">Contact</th>
@@ -1231,16 +1231,16 @@ export const CustomersSection: React.FC<CustomersSectionProps> = ({ onToast }) =
 
       {/* 3B. SELECTED CUSTOMER INFORMATION & LEDGER PANEL */}
       {selectedCustomer && customerAnalytics && (
-        <div className="bg-white border border-[#D8E1EC] rounded-xl overflow-hidden shadow-xs grid grid-cols-1 lg:grid-cols-12">
+        <div className="bg-white border border-[#CDD2D6] rounded-none overflow-hidden grid grid-cols-1 lg:grid-cols-12">
           {/* Left Customer Profile & Quick Actions */}
-          <div className="lg:col-span-3 bg-[#F8FAFC] border-b lg:border-b-0 lg:border-r border-[#D8E1EC] p-4 space-y-3">
+          <div className="lg:col-span-3 bg-[#EDEFF0]/40 border-b lg:border-b-0 lg:border-r border-[#CDD2D6] p-4 space-y-3">
             <div className="flex items-center gap-2.5">
-              <div className="w-10 h-10 rounded-full bg-[#2161E8] text-white font-black flex items-center justify-center text-sm shrink-0">
+              <div className="w-10 h-10 rounded-full bg-[#1F4E8C] text-white font-bold flex items-center justify-center text-sm shrink-0">
                 {selectedCustomer.name.charAt(0).toUpperCase()}
               </div>
               <div className="min-w-0 flex-1">
-                <div className="text-sm font-black text-[#10213F] truncate">{selectedCustomer.name}</div>
-                <div className="text-[11px] text-[#64748B] font-mono">
+                <div className="text-base font-semibold text-[#171B1F] truncate">{selectedCustomer.name}</div>
+                <div className="text-xs text-[#4C555E] tabular-nums">
                   {selectedCustomer.mobile || 'No Phone'}
                 </div>
               </div>
@@ -1248,7 +1248,7 @@ export const CustomersSection: React.FC<CustomersSectionProps> = ({ onToast }) =
                 <button
                   type="button"
                   onClick={() => handleOpenEditCustomer(selectedCustomer)}
-                  className="p-1.5 rounded-lg bg-white border border-[#DFE6F1] hover:bg-blue-50 text-[#2161E8] cursor-pointer"
+                  className="p-1.5 rounded-[6px] bg-white border border-[#CDD2D6] hover:bg-[#ECF0FF] text-[#1F4E8C] cursor-pointer"
                   title="Edit Customer & Due"
                 >
                   <Edit2 className="w-3.5 h-3.5" />
@@ -1256,7 +1256,7 @@ export const CustomersSection: React.FC<CustomersSectionProps> = ({ onToast }) =
                 <button
                   type="button"
                   onClick={() => void handleDeleteCustomer(selectedCustomer)}
-                  className="p-1.5 rounded-lg bg-white border border-[#DFE6F1] hover:bg-red-50 text-[#DC2626] cursor-pointer"
+                  className="p-1.5 rounded-[6px] bg-white border border-[#CDD2D6] hover:bg-[#FFEDEA] text-[#C62828] cursor-pointer"
                   title="Delete Customer"
                 >
                   <Trash2 className="w-3.5 h-3.5" />
@@ -1264,7 +1264,7 @@ export const CustomersSection: React.FC<CustomersSectionProps> = ({ onToast }) =
               </div>
             </div>
 
-            <div className="p-3 rounded-xl bg-white border border-[#DFE6F1] space-y-2">
+            <div className="p-3 rounded-none bg-white border border-[#CDD2D6] space-y-2">
               {(() => {
                 const netBal = Number(((selectedCustomer.walletBalance || 0) - (selectedCustomer.creditBalance || 0)).toFixed(2));
                 const isDue = netBal < 0;
@@ -1272,10 +1272,10 @@ export const CustomersSection: React.FC<CustomersSectionProps> = ({ onToast }) =
                 return (
                   <div className="flex items-center justify-between gap-2">
                     <div>
-                      <div className="text-[10px] uppercase text-[#64748B] font-bold">
+                      <div className="text-xs text-[#4C555E] font-medium">
                         {isAdvance ? 'Wallet (Advance)' : isDue ? 'Total Due (Udhar)' : 'Khata Balance'}
                       </div>
-                      <div className={`text-lg font-black font-mono ${isDue ? 'text-[#DC2626]' : 'text-[#15803D]'}`}>
+                      <div className={`text-xl font-bold tabular-nums ${isDue ? 'text-[#C62828]' : 'text-[#15803D]'}`}>
                         {formatCurrency(Math.abs(netBal))}
                       </div>
                     </div>
@@ -1284,7 +1284,7 @@ export const CustomersSection: React.FC<CustomersSectionProps> = ({ onToast }) =
                         <button
                           type="button"
                           onClick={() => handleOpenPayment(selectedCustomer)}
-                          className="px-3 py-1.5 rounded-lg bg-[#2161E8] hover:bg-[#174FC5] text-white text-xs font-extrabold cursor-pointer"
+                          className="px-3 py-1.5 rounded-[6px] bg-[#1F4E8C] hover:bg-[#163B6B] text-white text-xs font-semibold cursor-pointer"
                         >
                           Pay
                         </button>
@@ -1292,7 +1292,7 @@ export const CustomersSection: React.FC<CustomersSectionProps> = ({ onToast }) =
                       <button
                         type="button"
                         onClick={() => handleSendWhatsAppStatement(selectedCustomer)}
-                        className="px-2.5 py-1.5 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 text-xs font-extrabold cursor-pointer flex items-center gap-1"
+                        className="px-2.5 py-1.5 rounded-[6px] bg-[#E7F6EC] hover:opacity-90 text-[#15803D] border border-[#15803D] text-xs font-semibold cursor-pointer flex items-center gap-1"
                       >
                         <Share2 className="w-3 h-3" /> Remind
                       </button>

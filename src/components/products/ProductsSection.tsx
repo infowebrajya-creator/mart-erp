@@ -483,18 +483,18 @@ export const ProductsSection: React.FC<ProductsSectionProps> = ({
   }, [filteredProducts, currentPage, pageSize]);
 
   return (
-    <div className="flex flex-col h-auto md:h-[calc(100vh-4.5rem)] gap-3 font-sans text-[#172B4D] pb-16 md:pb-0">
+    <div className="flex flex-col h-auto md:h-[calc(100vh-4.5rem)] gap-3 font-sans text-[#172B4D] md:text-[#171B1F] pb-16 md:pb-0">
       {/* Top Header & Actions */}
-      <Card padding="sm" className="sm:p-4 flex flex-col lg:flex-row items-start lg:items-center justify-between shrink-0 gap-3">
+      <Card padding="sm" className="sm:p-4 flex flex-col lg:flex-row items-start lg:items-center justify-between shrink-0 gap-3 md:rounded-none md:border-[#CDD2D6] md:shadow-none">
         <div>
-          <h2 className="text-base font-bold text-[#10213F] tracking-tight flex items-center gap-2">
-            <span>Products & Catalog</span>
-            <span className="text-xs font-mono tabular-nums font-normal text-[#64748B]">({products.length})</span>
+          <h2 className="text-base md:text-[22px] md:leading-[28px] md:tracking-[-0.25px] font-bold md:font-semibold text-[#10213F] md:text-[#171B1F] tracking-tight flex items-baseline gap-2">
+            <span>Products &amp; Catalog</span>
+            <span className="text-xs md:text-base font-mono md:font-sans tabular-nums font-normal md:font-semibold text-[#64748B] md:text-[#4C555E]">({products.length.toLocaleString('en-IN')})</span>
           </h2>
-          <p className="text-xs text-[#64748B] mt-0.5">Manage barcodes, pricing, GST slabs, and inline stock edits</p>
+          <p className="text-xs md:text-sm text-[#64748B] md:text-[#4C555E] mt-0.5">Manage barcodes, pricing, GST slabs, and inline stock edits.</p>
         </div>
 
-        <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-1.5 w-full lg:w-auto">
+        <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-1.5 md:gap-2 w-full lg:w-auto">
           <Button
             variant="outline"
             size="sm"
@@ -574,6 +574,7 @@ export const ProductsSection: React.FC<ProductsSectionProps> = ({
             size="sm"
             onClick={handleOpenAddModal}
             leftIcon={<Plus className="w-3.5 h-3.5" />}
+            className="md:bg-[#1F4E8C] md:hover:bg-[#163B6B] md:border-[#1F4E8C] md:rounded-[6px] md:font-semibold"
           >
             Add Product
           </Button>
@@ -599,8 +600,8 @@ export const ProductsSection: React.FC<ProductsSectionProps> = ({
       )}
 
       {/* Filter & Search Bar */}
-      <Card padding="sm" className="shrink-0 space-y-2.5">
-        <div className="grid grid-cols-12 gap-2">
+      <Card padding="sm" className="shrink-0 space-y-2.5 md:p-4 md:rounded-none md:border-[#CDD2D6] md:shadow-none">
+        <div className="grid grid-cols-12 gap-2 md:gap-3">
           <div className="col-span-12 md:col-span-6">
             <Input
               ref={searchInputRef}
@@ -616,13 +617,13 @@ export const ProductsSection: React.FC<ProductsSectionProps> = ({
                     setScannerMode('catalog');
                     setIsBarcodeScannerOpen(true);
                   }}
-                  className="p-1 text-[#64748B] hover:text-[#2161E8] hover:bg-[#EFF6FF] rounded-md transition-colors cursor-pointer"
+                  className="p-1 text-[#64748B] hover:text-[#2161E8] md:hover:text-[#1F4E8C] hover:bg-[#EFF6FF] md:hover:bg-[#ECF0FF] rounded-md transition-colors cursor-pointer"
                   title="Scan item barcode with camera"
                 >
                   <Camera className="w-4 h-4" />
                 </button>
               }
-              className="text-xs font-mono"
+              className="text-xs font-mono md:font-sans md:text-sm md:border-[#CDD2D6] md:rounded-[6px] md:focus:border-[#1F4E8C]"
             />
           </div>
 
@@ -630,7 +631,7 @@ export const ProductsSection: React.FC<ProductsSectionProps> = ({
             <select
               value={selectedCategory}
               onChange={(e) => setSelectedCategory(e.target.value)}
-              className="w-full h-9 px-3 bg-white border border-[#CBD5E1] rounded-lg text-xs text-[#10213F] focus:outline-none focus:border-[#2161E8] font-normal"
+              className="w-full h-9 md:h-[44px] px-3 bg-white border border-[#CBD5E1] md:border-[#CDD2D6] rounded-lg md:rounded-[6px] text-xs md:text-sm text-[#10213F] md:text-[#171B1F] focus:outline-none focus:border-[#2161E8] md:focus:border-[#1F4E8C] font-normal"
             >
               {allCategories.map(cat => (
                 <option key={cat} value={cat}>{cat}</option>
@@ -642,7 +643,7 @@ export const ProductsSection: React.FC<ProductsSectionProps> = ({
             <select
               value={statusFilter}
               onChange={(e) => setStatusFilter(e.target.value as any)}
-              className="w-full h-9 px-3 bg-white border border-[#CBD5E1] rounded-lg text-xs text-[#10213F] focus:outline-none focus:border-[#2161E8] font-normal"
+              className="w-full h-9 md:h-[44px] px-3 bg-white border border-[#CBD5E1] md:border-[#CDD2D6] rounded-lg md:rounded-[6px] text-xs md:text-sm text-[#10213F] md:text-[#171B1F] focus:outline-none focus:border-[#2161E8] md:focus:border-[#1F4E8C] font-normal"
             >
               <option value="all">All Statuses (Active & Inactive)</option>
               <option value="active">Active Only</option>
@@ -652,7 +653,7 @@ export const ProductsSection: React.FC<ProductsSectionProps> = ({
         </div>
 
         {/* Mobile Horizontal Quick Category Touch Chips */}
-        <div className="flex items-center gap-1.5 overflow-x-auto touch-scroll pb-0.5 no-scrollbar">
+        <div className="flex items-center gap-1.5 md:gap-2 overflow-x-auto touch-scroll pb-0.5 no-scrollbar">
           {allCategories.map((cat) => {
             const isSelected = selectedCategory === cat;
             return (
@@ -660,10 +661,10 @@ export const ProductsSection: React.FC<ProductsSectionProps> = ({
                 key={cat}
                 type="button"
                 onClick={() => setSelectedCategory(cat)}
-                className={`px-2.5 py-1 rounded-full text-[11px] font-medium whitespace-nowrap transition-all shrink-0 cursor-pointer ${
+                className={`px-2.5 py-1 md:px-3 md:min-h-[36px] rounded-full md:rounded-[6px] text-[11px] md:text-sm font-medium whitespace-nowrap transition-all shrink-0 cursor-pointer ${
                   isSelected
-                    ? 'bg-[#2161E8] text-white'
-                    : 'bg-[#F8FAFC] text-[#475569] hover:text-[#10213F] border border-[#E2E8F0]'
+                    ? 'bg-[#2161E8] md:bg-[#1F4E8C] text-white md:border md:border-[#1F4E8C]'
+                    : 'bg-[#F8FAFC] md:bg-white text-[#475569] md:text-[#4C555E] hover:text-[#10213F] md:hover:bg-[#EDEFF0] border border-[#E2E8F0] md:border-[#CDD2D6]'
                 }`}
               >
                 {cat}
@@ -852,17 +853,17 @@ export const ProductsSection: React.FC<ProductsSectionProps> = ({
         </div>
 
         {/* 2. DESKTOP & TABLET DENSE TABLE VIEW (>= 768px) */}
-        <div className="hidden md:flex flex-1 bg-white border border-[#E2E8F0] rounded-xl overflow-hidden flex-col min-h-0">
+        <div className="hidden md:flex flex-1 bg-white border border-[#CDD2D6] rounded-none overflow-hidden flex-col min-h-0">
           {selectedProductIds.length > 0 && (
-            <div className="px-3 py-2 bg-[#EFF6FF] border-b border-[#BFDBFE] flex flex-wrap items-center justify-between gap-2 text-xs">
-              <div className="font-bold text-[#1E40AF]">
+            <div className="px-4 py-2.5 bg-[#ECF0FF] border-b border-[#CDD2D6] flex flex-wrap items-center justify-between gap-2 text-sm">
+              <div className="font-semibold text-[#1F4E8C] tabular-nums">
                 {selectedProductIds.length} product(s) selected
               </div>
               <div className="flex items-center gap-2">
                 <select
                   value={bulkCategoryTarget}
                   onChange={(e) => setBulkCategoryTarget(e.target.value)}
-                  className="h-8 px-2 bg-white border border-[#93C5FD] rounded-lg text-xs text-[#172B4D]"
+                  className="h-9 px-2.5 bg-white border border-[#CDD2D6] rounded-[6px] text-sm text-[#171B1F]"
                 >
                   <option value="">Choose target category...</option>
                   {allCategories
@@ -877,6 +878,7 @@ export const ProductsSection: React.FC<ProductsSectionProps> = ({
                   variant="primary"
                   size="sm"
                   disabled={!bulkCategoryTarget || isBulkMovingCat}
+                  className="bg-[#1F4E8C] border-[#1F4E8C] rounded-[6px]"
                   onClick={async () => {
                     if (!bulkCategoryTarget) return;
                     setIsBulkMovingCat(true);
@@ -904,8 +906,8 @@ export const ProductsSection: React.FC<ProductsSectionProps> = ({
             </div>
           )}
           <div className="overflow-x-auto overflow-y-auto flex-1">
-            <table className="w-full text-left border-collapse text-xs">
-              <thead className="bg-[#F8FAFC] text-[#475569] font-medium sticky top-0 border-b border-[#E2E8F0] text-[11px]">
+            <table className="w-full text-left border-collapse text-sm">
+              <thead className="bg-[#EDEFF0] text-[#4C555E] font-medium sticky top-0 border-b border-[#CDD2D6] text-[13px] z-10">
                 <tr>
                   <th className="p-3 w-8 text-center">
                     <input
@@ -940,13 +942,13 @@ export const ProductsSection: React.FC<ProductsSectionProps> = ({
                   <th className="p-3 text-center">Actions</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#E2E8F0]">
+              <tbody className="divide-y divide-[#CDD2D6]">
                 {filteredProducts.length === 0 ? (
                   <tr>
-                    <td colSpan={11} className="py-16 text-center text-[#64748B]">
-                      <Package className="w-10 h-10 mx-auto mb-2 text-[#94A3B8]" />
-                      <div className="font-bold text-[#172B4D]">No products found matching criteria</div>
-                      <button onClick={handleOpenAddModal} className="mt-2 text-xs text-[#2563EB] hover:underline font-bold cursor-pointer">+ Add New Product</button>
+                    <td colSpan={11} className="py-16 text-center text-[#4C555E]">
+                      <Package className="w-10 h-10 mx-auto mb-2 text-[#9AA3AC]" />
+                      <div className="font-semibold text-[#171B1F]">No products found matching criteria</div>
+                      <button onClick={handleOpenAddModal} className="mt-2 text-sm text-[#1F4E8C] hover:underline font-semibold cursor-pointer">+ Add New Product</button>
                     </td>
                   </tr>
                 ) : (
@@ -959,7 +961,7 @@ export const ProductsSection: React.FC<ProductsSectionProps> = ({
                       ])
                     );
                     return (
-                      <tr key={prod.id} className={`hover:bg-[#F0F6FF] transition-colors ${!prod.isActive ? 'opacity-60 bg-[#F5F9FF]' : ''}`}>
+                      <tr key={prod.id} className={`hover:bg-[#EDEFF0]/50 transition-colors ${!prod.isActive ? 'opacity-60 bg-[#EDEFF0]/30' : ''}`}>
                         <td className="p-3 w-8 text-center">
                           <input
                             type="checkbox"
@@ -972,13 +974,13 @@ export const ProductsSection: React.FC<ProductsSectionProps> = ({
                                 setSelectedProductIds((prev) => prev.filter((id) => id !== prod.id));
                               }
                             }}
-                            className="w-3.5 h-3.5 rounded cursor-pointer"
+                            className="w-3.5 h-3.5 rounded cursor-pointer accent-[#1F4E8C]"
                           />
                         </td>
-                        <td className="p-3 font-mono font-bold text-[#2563EB]">{prod.barcode || '-'}</td>
-                        <td className="p-3 font-semibold text-[#172B4D]">
+                        <td className="p-3 font-medium text-[#1F4E8C] tabular-nums">{prod.barcode || '-'}</td>
+                        <td className="p-3 font-medium text-[#171B1F] text-[14px]">
                           {prod.name}
-                          <div className="text-[10px] text-[#64748B] font-mono mt-0.5 font-normal">{prod.packInfo || '1 Pcs'} • Tax: {prod.taxType.toUpperCase()}</div>
+                          <div className="text-xs text-[#4C555E] mt-0.5 font-normal tabular-nums">{prod.packInfo || '1 Pcs'} • Tax: {prod.taxType.toUpperCase()}</div>
                         </td>
                         <td className="p-2">
                           <select
@@ -990,14 +992,14 @@ export const ProductsSection: React.FC<ProductsSectionProps> = ({
                               await updateProduct(prod.id, { category: nextCat });
                               onToast('success', 'Category Updated', `${prod.name} → ${nextCat}`);
                             }}
-                            className="max-w-[155px] px-2 py-1 bg-white border border-transparent hover:border-[#CBD5E1] focus:border-[#2563EB] rounded-md text-[11px] font-semibold text-[#475569] focus:outline-none cursor-pointer"
+                            className="max-w-[165px] px-2 py-1.5 bg-white border border-transparent hover:border-[#CDD2D6] focus:border-[#1F4E8C] rounded-[6px] text-xs font-medium text-[#4C555E] focus:outline-none cursor-pointer"
                           >
                             {inlineCategories.map((cat) => (
                               <option key={cat} value={cat}>{cat}</option>
                             ))}
                           </select>
                         </td>
-                        <td className="p-2 text-center font-mono">
+                        <td className="p-2 text-center">
                           <select
                             aria-label={`GST % for ${prod.name}`}
                             value={prod.gstRate}
@@ -1007,14 +1009,14 @@ export const ProductsSection: React.FC<ProductsSectionProps> = ({
                               await updateProduct(prod.id, { gstRate: nextGst });
                               onToast('success', 'GST Updated', `${prod.name} → ${nextGst}%`);
                             }}
-                            className="px-1.5 py-0.5 bg-[#ECFEFF] text-[#0E7490] border border-[#A5F3FC] rounded-md text-[11px] font-bold focus:outline-none focus:border-[#2563EB] cursor-pointer"
+                            className="px-2 py-1 bg-[#ECF0FF] text-[#1F4E8C] border border-[#CDD2D6] rounded-[6px] text-xs font-semibold tabular-nums focus:outline-none focus:border-[#1F4E8C] cursor-pointer"
                           >
                             {[0, 5, 12, 18, 28].map((rate) => (
                               <option key={rate} value={rate}>{rate}%</option>
                             ))}
                           </select>
                         </td>
-                        <td className="p-2 text-right font-mono">
+                        <td className="p-2 text-right">
                           <input
                             type="number"
                             step="0.01"
@@ -1030,10 +1032,10 @@ export const ProductsSection: React.FC<ProductsSectionProps> = ({
                               }
                             }}
                             onKeyDown={(e) => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); }}
-                            className="w-20 px-1.5 py-1 text-right bg-transparent hover:bg-white focus:bg-white border border-transparent hover:border-[#CBD5E1] focus:border-[#2563EB] rounded font-mono tabular-nums text-xs text-[#64748B] focus:outline-none [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+                            className="w-20 px-1.5 py-1 text-right bg-transparent hover:bg-white focus:bg-white border border-transparent hover:border-[#CDD2D6] focus:border-[#1F4E8C] rounded-[6px] tabular-nums text-sm text-[#4C555E] focus:outline-none [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
                           />
                         </td>
-                        <td className="p-2 text-right font-mono">
+                        <td className="p-2 text-right">
                           <input
                             type="number"
                             step="0.01"
@@ -1049,10 +1051,10 @@ export const ProductsSection: React.FC<ProductsSectionProps> = ({
                               }
                             }}
                             onKeyDown={(e) => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); }}
-                            className="w-20 px-1.5 py-1 text-right bg-transparent hover:bg-white focus:bg-white border border-transparent hover:border-[#CBD5E1] focus:border-[#2563EB] rounded font-mono tabular-nums text-xs text-[#64748B] focus:outline-none [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+                            className="w-20 px-1.5 py-1 text-right bg-transparent hover:bg-white focus:bg-white border border-transparent hover:border-[#CDD2D6] focus:border-[#1F4E8C] rounded-[6px] tabular-nums text-sm text-[#4C555E] focus:outline-none [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
                           />
                         </td>
-                        <td className="p-2 text-right font-mono">
+                        <td className="p-2 text-right">
                           <input
                             type="number"
                             step="0.01"
@@ -1068,10 +1070,10 @@ export const ProductsSection: React.FC<ProductsSectionProps> = ({
                               }
                             }}
                             onKeyDown={(e) => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); }}
-                            className="w-20 px-1.5 py-1 text-right bg-transparent hover:bg-white focus:bg-white border border-transparent hover:border-[#CBD5E1] focus:border-[#2563EB] rounded font-mono tabular-nums text-xs font-semibold text-[#15803D] focus:outline-none [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+                            className="w-20 px-1.5 py-1 text-right bg-transparent hover:bg-white focus:bg-white border border-transparent hover:border-[#CDD2D6] focus:border-[#1F4E8C] rounded-[6px] tabular-nums text-sm font-semibold text-[#15803D] focus:outline-none [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
                           />
                         </td>
-                        <td className="p-2 text-right font-mono">
+                        <td className="p-2 text-right">
                           <div className="inline-flex items-center gap-1">
                             <input
                               type="number"
@@ -1089,25 +1091,27 @@ export const ProductsSection: React.FC<ProductsSectionProps> = ({
                                 }
                               }}
                               onKeyDown={(e) => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); }}
-                              className={`w-16 px-1.5 py-1 text-right rounded font-mono tabular-nums text-xs font-semibold border focus:outline-none [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none ${
+                              className={`w-16 px-1.5 py-1 text-right rounded-[6px] tabular-nums text-sm font-semibold border focus:outline-none [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none ${
                                 isLowStock
-                                  ? 'bg-[#FEF3C7] text-[#B45309] border-[#FDE68A]'
-                                  : 'bg-[#F8FAFC] text-[#0F172A] border-[#E2E8F0] focus:border-[#2563EB]'
+                                  ? 'bg-[#FFEEDA] text-[#171B1F] border-[#E8A317]'
+                                  : 'bg-[#EDEFF0]/50 text-[#171B1F] border-[#CDD2D6] focus:border-[#1F4E8C]'
                               }`}
                             />
-                            <span className="text-[10px] text-[#64748B]">{prod.unit}</span>
+                            <span className="text-xs text-[#4C555E]">{prod.unit}</span>
                           </div>
                         </td>
-                        <td className="p-2 text-center font-mono">
+                        <td className="p-2 text-center">
                           <button
                             type="button"
                             onClick={() => void toggleProductActiveStatus(prod.id)}
-                            className="cursor-pointer"
+                            className={`px-2 py-0.5 rounded-[6px] text-xs font-semibold border cursor-pointer ${
+                              prod.isActive
+                                ? 'bg-[#E7F6EC] text-[#15803D] border-[#15803D]'
+                                : 'bg-[#FFEDEA] text-[#C62828] border-[#C62828]'
+                            }`}
                             title="Click to toggle Active / Inactive"
                           >
-                            <Badge variant={prod.isActive ? 'emerald' : 'rose'}>
-                              {prod.isActive ? 'ACTIVE' : 'INACTIVE'}
-                            </Badge>
+                            {prod.isActive ? 'Active' : 'Inactive'}
                           </button>
                         </td>
                         <td className="p-3 text-center">
@@ -1168,11 +1172,11 @@ export const ProductsSection: React.FC<ProductsSectionProps> = ({
 
           {/* Clean Pagination Bar */}
           {filteredProducts.length > pageSize && (
-            <div className="bg-white border-t border-[#E2E8F0] px-3.5 py-2 flex items-center justify-between text-xs text-[#64748B] shrink-0 rounded-b-xl">
+            <div className="bg-white border-t border-[#CDD2D6] px-4 py-2.5 flex items-center justify-between text-sm text-[#4C555E] shrink-0">
               <div className="tabular-nums">
-                Showing <span className="font-semibold text-[#10213F]">{(currentPage - 1) * pageSize + 1}</span> to{' '}
-                <span className="font-semibold text-[#10213F]">{Math.min(currentPage * pageSize, filteredProducts.length)}</span> of{' '}
-                <span className="font-semibold text-[#10213F]">{filteredProducts.length}</span> items
+                Showing <span className="font-semibold text-[#171B1F]">{(currentPage - 1) * pageSize + 1}</span> to{' '}
+                <span className="font-semibold text-[#171B1F]">{Math.min(currentPage * pageSize, filteredProducts.length)}</span> of{' '}
+                <span className="font-semibold text-[#171B1F]">{filteredProducts.length}</span> items
               </div>
               <div className="flex items-center gap-1.5">
                 <Button
@@ -1183,7 +1187,7 @@ export const ProductsSection: React.FC<ProductsSectionProps> = ({
                 >
                   Prev
                 </Button>
-                <span className="px-2 font-mono font-medium tabular-nums text-[#10213F]">
+                <span className="px-2 font-medium tabular-nums text-[#171B1F]">
                   {currentPage} / {totalPages}
                 </span>
                 <Button

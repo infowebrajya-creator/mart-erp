@@ -153,15 +153,15 @@ export const PromotionsSection: React.FC<PromotionsSectionProps> = ({ onToast })
   };
 
   return (
-    <div className="space-y-4 font-sans text-[#172B4D]">
+    <div className="space-y-4 font-sans text-[#172B4D] md:text-[#171B1F]">
       {/* Header */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-3 md:bg-white md:border md:border-[#CDD2D6] md:p-4">
         <div>
-          <h2 className="text-lg sm:text-xl font-black text-[#10213F] flex items-center gap-2">
-            <Tag className="w-5 h-5 text-[#2563EB]" />
-            <span>Promotions & Offers</span>
+          <h2 className="text-lg sm:text-xl md:text-[22px] md:leading-[28px] md:tracking-[-0.25px] font-black md:font-semibold text-[#10213F] md:text-[#171B1F] flex items-center gap-2">
+            <Tag className="w-5 h-5 text-[#2563EB] md:text-[#1F4E8C]" />
+            <span>Promotions &amp; Offers</span>
           </h2>
-          <p className="text-xs text-[#64748B]">
+          <p className="text-xs md:text-sm text-[#64748B] md:text-[#4C555E]">
             Manage product offers, Buy X Get Y deals, cart/bill discounts, and promotion performance reports.
           </p>
         </div>
@@ -170,7 +170,7 @@ export const PromotionsSection: React.FC<PromotionsSectionProps> = ({ onToast })
           <button
             type="button"
             onClick={() => handleOpenCreate(activeTab === 'bill' ? 'bill' : 'product')}
-            className="px-4 py-2 rounded-xl bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-xs font-extrabold flex items-center gap-1.5 shadow-sm cursor-pointer"
+            className="px-4 py-2 md:min-h-[44px] rounded-xl md:rounded-[6px] bg-[#2563EB] md:bg-[#1F4E8C] hover:bg-[#1D4ED8] md:hover:bg-[#163B6B] text-white text-xs md:text-sm font-extrabold md:font-semibold flex items-center gap-1.5 shadow-sm md:shadow-none cursor-pointer"
           >
             <Plus className="w-4 h-4" />
             <span>+ Create Promotion</span>
@@ -179,31 +179,31 @@ export const PromotionsSection: React.FC<PromotionsSectionProps> = ({ onToast })
       </div>
 
       {/* KPI Cards */}
-      <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5">
+      <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5 md:gap-3">
         {[
-          { label: 'Total Promotions', value: kpis.total, icon: <Sparkles className="w-4 h-4 text-[#2563EB]" />, bg: 'bg-[#EFF6FF]' },
-          { label: 'Active', value: kpis.active, icon: <CheckCircle2 className="w-4 h-4 text-[#15803D]" />, bg: 'bg-[#ECFDF5]' },
-          { label: 'Upcoming', value: kpis.upcoming, icon: <Clock className="w-4 h-4 text-[#0284C7]" />, bg: 'bg-[#F0F9FF]' },
-          { label: 'Expired', value: kpis.expired, icon: <AlertCircle className="w-4 h-4 text-[#64748B]" />, bg: 'bg-[#F1F5F9]' },
-          { label: 'Draft', value: kpis.draft, icon: <FileText className="w-4 h-4 text-[#D97706]" />, bg: 'bg-[#FFFBEB]' },
+          { label: 'Total Promotions', value: kpis.total, icon: <Sparkles className="w-4 h-4 text-[#2563EB] md:text-[#1F4E8C]" />, bg: 'bg-[#EFF6FF] md:bg-[#ECF0FF]' },
+          { label: 'Active', value: kpis.active, icon: <CheckCircle2 className="w-4 h-4 text-[#15803D]" />, bg: 'bg-[#ECFDF5] md:bg-[#E7F6EC]' },
+          { label: 'Upcoming', value: kpis.upcoming, icon: <Clock className="w-4 h-4 text-[#0284C7] md:text-[#1F4E8C]" />, bg: 'bg-[#F0F9FF] md:bg-[#ECF0FF]' },
+          { label: 'Expired', value: kpis.expired, icon: <AlertCircle className="w-4 h-4 text-[#64748B] md:text-[#4C555E]" />, bg: 'bg-[#F1F5F9] md:bg-[#EDEFF0]' },
+          { label: 'Draft', value: kpis.draft, icon: <FileText className="w-4 h-4 text-[#D97706] md:text-[#E8A317]" />, bg: 'bg-[#FFFBEB] md:bg-[#FFEEDA]' },
         ].map((card) => (
-          <div key={card.label} className="p-3 bg-white border border-[#D8E1EC] rounded-xl flex items-center justify-between shadow-2xs">
+          <div key={card.label} className="p-3 md:p-4 bg-white border border-[#D8E1EC] md:border-[#CDD2D6] rounded-xl md:rounded-none flex items-center justify-between shadow-2xs md:shadow-none">
             <div>
-              <div className="text-[10px] font-bold uppercase text-[#64748B]">{card.label}</div>
-              <div className="text-xl font-black font-mono text-[#10213F] mt-0.5">{card.value}</div>
+              <div className="text-[10px] md:text-xs font-bold md:font-medium uppercase md:normal-case text-[#64748B] md:text-[#4C555E]">{card.label}</div>
+              <div className="text-xl md:text-2xl font-black md:font-bold font-mono md:font-sans tabular-nums text-[#10213F] md:text-[#171B1F] mt-0.5">{card.value}</div>
             </div>
-            <div className={`p-2 rounded-lg ${card.bg}`}>{card.icon}</div>
+            <div className={`p-2 rounded-lg md:rounded-[6px] ${card.bg}`}>{card.icon}</div>
           </div>
         ))}
       </div>
 
       {/* Sub-navigation Tabs */}
-      <div className="flex flex-wrap items-center gap-1.5 bg-white border border-[#D8E1EC] rounded-xl p-1.5 w-fit">
+      <div className="flex flex-wrap items-center gap-1.5 bg-white border border-[#D8E1EC] md:border-[#CDD2D6] rounded-xl md:rounded-[6px] p-1.5 w-fit">
         <button
           type="button"
           onClick={() => setActiveTab('all')}
-          className={`px-3.5 py-1.5 rounded-lg text-xs font-extrabold flex items-center gap-1.5 cursor-pointer ${
-            activeTab === 'all' ? 'bg-[#10213F] text-white' : 'text-[#475569] hover:bg-slate-100'
+          className={`px-3.5 py-1.5 rounded-lg md:rounded-[6px] text-xs md:text-sm font-extrabold md:font-semibold flex items-center gap-1.5 cursor-pointer ${
+            activeTab === 'all' ? 'bg-[#10213F] md:bg-[#1F4E8C] text-white' : 'text-[#475569] md:text-[#4C555E] hover:bg-slate-100 md:hover:bg-[#EDEFF0]'
           }`}
         >
           <Tag className="w-3.5 h-3.5" /> All Promotions
@@ -211,8 +211,8 @@ export const PromotionsSection: React.FC<PromotionsSectionProps> = ({ onToast })
         <button
           type="button"
           onClick={() => setActiveTab('bill')}
-          className={`px-3.5 py-1.5 rounded-lg text-xs font-extrabold flex items-center gap-1.5 cursor-pointer ${
-            activeTab === 'bill' ? 'bg-[#10213F] text-white' : 'text-[#475569] hover:bg-slate-100'
+          className={`px-3.5 py-1.5 rounded-lg md:rounded-[6px] text-xs md:text-sm font-extrabold md:font-semibold flex items-center gap-1.5 cursor-pointer ${
+            activeTab === 'bill' ? 'bg-[#10213F] md:bg-[#1F4E8C] text-white' : 'text-[#475569] md:text-[#4C555E] hover:bg-slate-100 md:hover:bg-[#EDEFF0]'
           }`}
         >
           <ShoppingBag className="w-3.5 h-3.5" /> Cart / Bill Level Offers
@@ -220,8 +220,8 @@ export const PromotionsSection: React.FC<PromotionsSectionProps> = ({ onToast })
         <button
           type="button"
           onClick={() => setActiveTab('reports')}
-          className={`px-3.5 py-1.5 rounded-lg text-xs font-extrabold flex items-center gap-1.5 cursor-pointer ${
-            activeTab === 'reports' ? 'bg-[#10213F] text-white' : 'text-[#475569] hover:bg-slate-100'
+          className={`px-3.5 py-1.5 rounded-lg md:rounded-[6px] text-xs md:text-sm font-extrabold md:font-semibold flex items-center gap-1.5 cursor-pointer ${
+            activeTab === 'reports' ? 'bg-[#10213F] md:bg-[#1F4E8C] text-white' : 'text-[#475569] md:text-[#4C555E] hover:bg-slate-100 md:hover:bg-[#EDEFF0]'
           }`}
         >
           <BarChart3 className="w-3.5 h-3.5" /> Promotion Reports
@@ -343,9 +343,9 @@ export const PromotionsSection: React.FC<PromotionsSectionProps> = ({ onToast })
           </div>
 
           {/* Promotions Table (>= 768px Desktop & Tablet) */}
-          <div className="hidden md:block bg-white border border-[#E2E8F0] rounded-xl overflow-x-auto">
-            <table className="w-full text-left border-collapse text-xs">
-              <thead className="bg-[#F8FAFC] text-[#475569] text-[11px] font-medium border-b border-[#E2E8F0]">
+          <div className="hidden md:block bg-white border border-[#CDD2D6] rounded-none overflow-x-auto">
+            <table className="w-full text-left border-collapse text-sm">
+              <thead className="bg-[#EDEFF0] text-[#4C555E] text-[13px] font-medium border-b border-[#CDD2D6]">
                 <tr>
                   <th className="py-2.5 px-3">Promotion name</th>
                   <th className="py-2.5 px-3">Type</th>

@@ -48,7 +48,7 @@ export const ClassicBillingLayout: React.FC<BillingLayoutProps> = (props) => {
   } = props;
 
   return (
-    <div className={`pos-classic-theme font-bold flex flex-col ${isDenseLaptop ? 'h-[calc(100vh-5.4rem)] gap-2' : 'h-[calc(100vh-6rem)] gap-2.5'} text-[#15294D] transition-colors ${
+    <div className={`pos-classic-theme flex flex-col ${isDenseLaptop ? 'h-[calc(100vh-5.4rem)] gap-2' : 'h-[calc(100vh-6rem)] gap-2.5'} text-[#171B1F] transition-colors ${
       isReturnMode ? 'bg-red-50/80 p-2 rounded-[10px] border-2 border-red-300' : ''
     }`}>
       {/* Multiple Billing Carts Tab Bar */}
@@ -111,15 +111,15 @@ export const ClassicBillingLayout: React.FC<BillingLayoutProps> = (props) => {
             <button
               type="button"
               onClick={() => onOpenSyncModal?.()}
-              className="inline-flex items-center gap-1.5 text-[12px] font-bold px-3 py-1.5 rounded-full bg-emerald-50 text-[#15803D] border border-emerald-200 hover:bg-emerald-100 transition-colors cursor-pointer tabular-nums"
+              className="inline-flex items-center gap-1.5 text-[13px] font-medium px-3 min-h-[38px] rounded-[6px] bg-[#E7F6EC] text-[#171B1F] border border-[#15803D] hover:opacity-90 transition-colors cursor-pointer tabular-nums"
               title={`Supabase Realtime Live Sync Active • ${connectedDevices} device(s) live • Latency: ${latencyMs || 45}ms • Click for multi-device status`}
             >
-              <span className="w-2 h-2 rounded-full bg-[#159B55]" />
+              <span className="w-2 h-2 rounded-none bg-[#15803D]" />
               <span>Live</span>
-              <span className="text-emerald-700/80 text-[11px]">({latencyMs || 45}ms)</span>
+              <span className="text-[13px]">({latencyMs || 45}ms)</span>
               {connectedDevices > 1 && (
-                <span className="bg-[#15803D] text-white text-[10px] px-1.5 rounded-full font-bold">
-                  {connectedDevices}
+                <span className="text-[#15803D] text-[13px] font-semibold">
+                  · {connectedDevices}
                 </span>
               )}
             </button>
@@ -127,29 +127,29 @@ export const ClassicBillingLayout: React.FC<BillingLayoutProps> = (props) => {
             <button
               type="button"
               onClick={() => onOpenSyncModal?.()}
-              className="inline-flex items-center gap-1.5 text-[12px] font-bold px-3 py-1.5 rounded-full bg-amber-50 text-amber-800 border border-amber-200 hover:bg-amber-100 transition-colors cursor-pointer"
+              className="inline-flex items-center gap-1.5 text-[13px] font-medium px-3 min-h-[38px] rounded-[6px] bg-[#FFEEDA] text-[#171B1F] border border-[#E8A317] hover:opacity-90 transition-colors cursor-pointer"
               title="Connecting to Supabase Realtime WebSocket..."
             >
-              <span className="w-2 h-2 rounded-full bg-amber-500" />
+              <span className="w-2 h-2 rounded-none bg-[#E8A317]" />
               <span>Syncing...</span>
             </button>
           ) : (
             <button
               type="button"
               onClick={() => onOpenSyncModal?.()}
-              className="inline-flex items-center gap-1.5 text-[12px] font-bold px-3 py-1.5 rounded-full bg-slate-100 text-[#475569] border border-[#D8E1EC] hover:bg-slate-200 transition-colors cursor-pointer"
+              className="inline-flex items-center gap-1.5 text-[13px] font-medium px-3 min-h-[38px] rounded-[6px] bg-[#EDEFF0] text-[#4C555E] border border-[#CDD2D6] hover:bg-white transition-colors cursor-pointer"
               title="Local Database Active (Offline Buffer Ready) • Click for sync status"
             >
-              <span className="w-2 h-2 rounded-full bg-[#2161E8]" />
+              <span className="w-2 h-2 rounded-none bg-[#1F4E8C]" />
               <span>Ready</span>
             </button>
           )}
 
           <div
-            className="flex items-center gap-1.5 px-3 py-1.5 rounded-[8px] bg-[#334155] border border-[#1E293B] text-white text-[12px] font-bold shadow-2xs max-w-[190px]"
+            className="flex items-center gap-1.5 px-3 min-h-[38px] rounded-[6px] bg-[#EDEFF0] border border-[#CDD2D6] text-[#171B1F] text-[13px] font-medium max-w-[190px]"
             title={`Logged in as ${currentUser?.name || currentUser?.email || 'Admin'} (${currentUser?.role || 'admin'})`}
           >
-            <User className="w-3.5 h-3.5 text-slate-200 shrink-0" />
+            <User className="w-4 h-4 text-[#4C555E] shrink-0" />
             <span className="truncate">{currentUser?.name || currentUser?.email || 'Admin'}</span>
           </div>
 
@@ -161,10 +161,10 @@ export const ClassicBillingLayout: React.FC<BillingLayoutProps> = (props) => {
               <div
                 key={cart.id}
                 onClick={() => switchCart(cart.id)}
-                className={`group flex items-center gap-2 px-3.5 py-2 rounded-[8px] border text-[13px] font-semibold cursor-pointer transition-colors shrink-0 select-none ${
+                className={`group flex items-center gap-2 px-3 min-h-[38px] rounded-[6px] border text-[13px] font-medium cursor-pointer transition-colors shrink-0 select-none ${
                   isActive
-                    ? 'bg-[#DC2626] text-white border-[#B91C1C]'
-                    : 'bg-[#FEE2E2] text-[#B91C1C] border-[#FCA5A5] hover:bg-[#FECACA]'
+                    ? 'bg-[#C62828] text-white border-[#C62828]'
+                    : 'bg-[#FFEDEA] text-[#C62828] border-[#C62828] hover:opacity-90'
                 }`}
               >
                 <RotateCcw className={`w-4 h-4 ${isActive ? 'text-white' : 'text-[#DC2626]'}`} />
@@ -743,13 +743,13 @@ export const ClassicBillingLayout: React.FC<BillingLayoutProps> = (props) => {
       <div className="grid grid-cols-12 gap-3 flex-1 min-h-0">
         {/* Left Column: Scrollable Product Table + Compact Bottom Bill Summary */}
         <div className="col-span-9 min-h-0 h-full flex flex-col gap-2.5">
-        <div className={`flex-1 min-h-0 rounded-[6px] overflow-hidden flex flex-col transition-colors ${
+        <div className={`flex-1 min-h-0 rounded-none overflow-hidden flex flex-col transition-colors ${
           isReturnMode ? 'bg-[#FFEDEA]/40 border border-[#C62828]' : 'bg-white border border-[#CDD2D6]'
         }`}>
           <div className={`px-3.5 py-2.5 border-b flex items-center justify-between shrink-0 ${
             isReturnMode ? 'bg-[#C62828] border-[#A61E1E] text-white' : 'bg-white border-[#CDD2D6] text-[#171B1F]'
           }`}>
-            <h3 className={`text-[14px] font-semibold flex items-center gap-2 ${isReturnMode ? 'text-white' : 'text-[#171B1F]'}`}>
+            <h3 className={`text-[15px] font-semibold flex items-center gap-2 ${isReturnMode ? 'text-white' : 'text-[#171B1F]'}`}>
               {isReturnMode ? (
                 <RotateCcw className="w-4 h-4 text-white" />
               ) : (
@@ -761,14 +761,14 @@ export const ClassicBillingLayout: React.FC<BillingLayoutProps> = (props) => {
               <button
                 type="button"
                 onClick={() => setIsQuickAddModalOpen(true)}
-                className={`px-3 py-1 rounded-[7px] text-[12px] font-semibold flex items-center gap-1.5 transition-colors cursor-pointer ${
+                className={`px-3 min-h-[36px] rounded-[6px] text-[13px] font-medium flex items-center gap-1.5 transition-colors cursor-pointer ${
                   isReturnMode
-                    ? 'bg-white hover:bg-red-50 text-[#B91C1C] border border-red-200'
-                    : 'bg-[#0B1830] hover:bg-[#192F56] text-white border border-white/15'
+                    ? 'bg-white hover:bg-red-50 text-[#C62828] border border-[#C62828]'
+                    : 'bg-white hover:bg-[#EDEFF0] text-[#171B1F] border border-[#CDD2D6]'
                 }`}
                 title="Add unidentified / unlisted item directly to bill"
               >
-                <Zap className={`w-3.5 h-3.5 ${isReturnMode ? 'text-[#B91C1C]' : 'text-[#E5AD45]'}`} /> Quick Add
+                <Zap className={`w-4 h-4 ${isReturnMode ? 'text-[#C62828]' : 'text-[#E8A317]'}`} /> Quick add
               </button>
               {items.length > 0 && (
                 <button
@@ -818,14 +818,14 @@ export const ClassicBillingLayout: React.FC<BillingLayoutProps> = (props) => {
 
           <div className="flex-1 overflow-y-auto min-h-0">
             <table className="w-full text-left border-collapse">
-              <thead className={`font-semibold border-b sticky top-0 z-10 uppercase tracking-wider text-[12px] ${
+              <thead className={`font-medium border-b sticky top-0 z-10 text-[13px] ${
                 isReturnMode
-                  ? 'bg-red-100 text-[#7F1D1D] border-red-300'
-                  : 'bg-[#F8FAFC] text-[#15294D] border-[#DFE6F1]'
+                  ? 'bg-[#FFEDEA] text-[#C62828] border-[#C62828]'
+                  : 'bg-white text-[#4C555E] border-[#CDD2D6]'
               }`}>
                 <tr>
-                  <th className="py-2.5 px-3">Product Description</th>
-                  <th className="py-2.5 px-2 text-center w-24">Qty.</th>
+                  <th className="py-2.5 px-3">Product description</th>
+                  <th className="py-2.5 px-2 text-center w-24">Qty</th>
                   <th className="py-2.5 px-2 text-center w-20">Free</th>
                   <th className="py-2.5 px-2 text-right w-28">Rate (₹)</th>
                   <th className="py-2.5 px-2 text-right w-20">MRP</th>
@@ -837,28 +837,28 @@ export const ClassicBillingLayout: React.FC<BillingLayoutProps> = (props) => {
               <tbody className="divide-y divide-[#E2E8F0]">
                 {items.length === 0 ? (
                   <tr>
-                    <td colSpan={8} className="py-16 text-center text-[#64748B]">
-                      <div className={`w-16 h-16 rounded-full mx-auto mb-3 flex items-center justify-center ${
-                        isReturnMode ? 'bg-red-100 text-[#DC2626]' : 'bg-[#E8F0FF] text-[#2161E8]'
+                    <td colSpan={8} className="py-16 text-center text-[#4C555E]">
+                      <div className={`w-12 h-12 rounded-[6px] mx-auto mb-3 flex items-center justify-center ${
+                        isReturnMode ? 'bg-[#FFEDEA] text-[#C62828]' : 'bg-[#ECF0FF] text-[#1F4E8C]'
                       }`}>
-                        {isReturnMode ? <RotateCcw className="w-7 h-7" /> : <ShoppingCart className="w-7 h-7" />}
+                        {isReturnMode ? <RotateCcw className="w-6 h-6" /> : <ShoppingCart className="w-6 h-6" />}
                       </div>
-                      <div className={`font-semibold text-[15px] ${isReturnMode ? 'text-[#991B1B]' : 'text-[#15294D]'}`}>
+                      <div className={`font-semibold text-[16px] ${isReturnMode ? 'text-[#C62828]' : 'text-[#171B1F]'}`}>
                         {isReturnMode ? 'No return items added' : 'No items in bill'}
                       </div>
-                      <div className={`text-[12px] mt-1 ${isReturnMode ? 'text-[#B91C1C]/80' : 'text-[#64748B]'}`}>
+                      <div className={`text-[13px] mt-1 ${isReturnMode ? 'text-[#C62828]/80' : 'text-[#4C555E]'}`}>
                         Scan barcode or press F4 to search product catalog
                       </div>
                       <button
                         type="button"
                         onClick={() => setIsProductPickerOpen(true)}
-                        className={`mt-4 inline-flex items-center gap-2 px-3.5 py-1.5 rounded-[7px] border text-[12px] font-semibold cursor-pointer transition-colors ${
+                        className={`mt-4 inline-flex items-center gap-2 px-3.5 min-h-[40px] rounded-[6px] border text-[13px] font-medium cursor-pointer transition-colors ${
                           isReturnMode
-                            ? 'bg-white border-red-300 text-[#B91C1C] hover:bg-red-50'
-                            : 'bg-[#F8FAFC] border-[#DFE6F1] text-[#15294D] hover:bg-[#E8F0FF] hover:text-[#2161E8]'
+                            ? 'bg-white border-[#C62828] text-[#C62828] hover:bg-[#FFEDEA]'
+                            : 'bg-white border-[#CDD2D6] text-[#171B1F] hover:bg-[#EDEFF0]'
                         }`}
                       >
-                        <span className="px-1.5 py-0.5 rounded bg-[#E8F0FF] text-[#2161E8] font-mono text-[11px] font-bold">F4</span>
+                        <span className="px-1.5 py-0.5 rounded-[6px] bg-[#ECF0FF] text-[#1F4E8C] text-[12px] font-semibold">F4</span>
                         <span>Product Search</span>
                       </button>
                     </td>
@@ -1367,10 +1367,10 @@ export const ClassicBillingLayout: React.FC<BillingLayoutProps> = (props) => {
                           setOnlineTenderedInput('0');
                           setPaymentMode('cash');
                         }}
-                        className={`py-1.5 rounded-lg border text-[11px] font-extrabold cursor-pointer disabled:opacity-50 transition-colors ${
+                        className={`min-h-[38px] rounded-[6px] border text-[13px] font-medium cursor-pointer disabled:opacity-50 transition-colors ${
                           isFullCashSelected
-                            ? 'bg-[#DC2626] text-white border-[#B91C1C] shadow-xs'
-                            : 'border-emerald-300 bg-emerald-50 hover:bg-emerald-100 text-emerald-800'
+                            ? 'bg-[#15803D] text-white border-[#15803D]'
+                            : 'border-[#15803D] bg-[#E7F6EC] hover:opacity-90 text-[#15803D]'
                         }`}
                       >
                         Full Cash
@@ -1383,10 +1383,10 @@ export const ClassicBillingLayout: React.FC<BillingLayoutProps> = (props) => {
                           setCashTenderedInput('0');
                           setPaymentMode('upi');
                         }}
-                        className={`py-1.5 rounded-lg border text-[11px] font-extrabold cursor-pointer disabled:opacity-50 transition-colors ${
+                        className={`min-h-[38px] rounded-[6px] border text-[13px] font-medium cursor-pointer disabled:opacity-50 transition-colors ${
                           isFullUpiSelected
-                            ? 'bg-[#DC2626] text-white border-[#B91C1C] shadow-xs'
-                            : 'border-violet-300 bg-violet-50 hover:bg-violet-100 text-violet-800'
+                            ? 'bg-[#1F4E8C] text-white border-[#1F4E8C]'
+                            : 'border-[#1F4E8C] bg-[#ECF0FF] hover:opacity-90 text-[#1F4E8C]'
                         }`}
                       >
                         Full UPI
@@ -1399,10 +1399,10 @@ export const ClassicBillingLayout: React.FC<BillingLayoutProps> = (props) => {
                           setOnlineTenderedInput('0');
                           setPaymentMode('credit');
                         }}
-                        className={`py-1.5 rounded-lg border text-[11px] font-extrabold cursor-pointer disabled:opacity-50 transition-colors ${
+                        className={`min-h-[38px] rounded-[6px] border text-[13px] font-medium cursor-pointer disabled:opacity-50 transition-colors ${
                           isKhataSelected
-                            ? 'bg-[#DC2626] text-white border-[#B91C1C] shadow-xs'
-                            : 'border-amber-300 bg-amber-50 hover:bg-amber-100 text-amber-800'
+                            ? 'bg-[#E8A317] text-[#171B1F] border-[#E8A317]'
+                            : 'border-[#E8A317] bg-[#FFEEDA] hover:opacity-90 text-[#171B1F]'
                         }`}
                       >
                         Khata

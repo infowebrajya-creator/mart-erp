@@ -651,14 +651,15 @@ export const SettingsSection: React.FC<SettingsSectionProps> = ({ onToast }) => 
         </div>
       </div>
     ) : (
-      <div className="p-4 rounded-xl bg-white text-[#10213F] flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 border border-[#E2E8F0]">
+      <div className="p-4 rounded-xl md:rounded-none bg-white text-[#10213F] md:text-[#171B1F] flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 border border-[#E2E8F0] md:border-[#CDD2D6]">
         <div className="flex items-center gap-3.5">
-          <div className="w-10 h-10 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] p-1 shrink-0 overflow-hidden">
-            <img src="/logo.png" alt="WebRajya Logo" className="w-full h-full object-contain" />
+          <div className="w-10 h-10 rounded-xl md:rounded-[6px] bg-[#F8FAFC] md:bg-[#1F4E8C] border border-[#E2E8F0] md:border-[#1F4E8C] p-1 md:p-0 shrink-0 overflow-hidden flex items-center justify-center">
+            <img src="/logo.png" alt="WebRajya Logo" className="w-full h-full object-contain md:hidden" />
+            <Monitor className="hidden md:block w-5 h-5 text-white" />
           </div>
           <div>
-            <div className="text-sm font-semibold text-[#10213F]">Get WebRajya for Windows & Mobile</div>
-            <p className="text-xs text-[#64748B] mt-0.5">
+            <div className="text-sm md:text-[18px] md:leading-[24px] font-semibold text-[#10213F] md:text-[#171B1F]">Get WebRajya for Windows &amp; Mobile</div>
+            <p className="text-xs md:text-sm text-[#64748B] md:text-[#4C555E] mt-0.5">
               Download Windows .exe for 0-click silent printing, or install Chrome PWA on mobile/tablet.
             </p>
           </div>
@@ -669,10 +670,10 @@ export const SettingsSection: React.FC<SettingsSectionProps> = ({ onToast }) => 
             href="/brochure.html"
             target="_blank"
             rel="noopener noreferrer"
-            className="px-3.5 py-2 bg-white hover:bg-[#F8FAFC] text-[#10213F] rounded-lg text-xs font-medium flex items-center justify-center gap-1.5 border border-[#CBD5E1] transition-colors cursor-pointer"
+            className="px-3.5 py-2 md:min-h-[44px] bg-white hover:bg-[#F8FAFC] md:hover:bg-[#EDEFF0] text-[#10213F] md:text-[#171B1F] rounded-lg md:rounded-[6px] text-xs md:text-sm font-medium flex items-center justify-center gap-1.5 border border-[#CBD5E1] md:border-[#CDD2D6] transition-colors cursor-pointer"
             title="Open Printable A4 Product Brochure"
           >
-            <FileText className="w-3.5 h-3.5 text-[#64748B]" />
+            <FileText className="w-3.5 h-3.5 md:w-4 md:h-4 text-[#64748B] md:text-[#4C555E]" />
             <span>Sales Brochure</span>
           </a>
 
@@ -682,9 +683,9 @@ export const SettingsSection: React.FC<SettingsSectionProps> = ({ onToast }) => 
               setInstallModalTab(typeof navigator !== 'undefined' && /win/i.test(navigator.userAgent) ? 'windows' : 'pwa');
               setIsInstallModalOpen(true);
             }}
-            className="w-full sm:w-auto px-4 py-2 bg-[#2161E8] hover:bg-[#174FC5] text-white rounded-lg text-xs font-medium flex items-center justify-center gap-2 transition-colors shrink-0 cursor-pointer"
+            className="w-full sm:w-auto px-4 py-2 md:min-h-[44px] bg-[#2161E8] md:bg-[#1F4E8C] hover:bg-[#174FC5] md:hover:bg-[#163B6B] text-white rounded-lg md:rounded-[6px] text-xs md:text-[15px] font-medium md:font-semibold flex items-center justify-center gap-2 transition-colors shrink-0 cursor-pointer"
           >
-            <Download className="w-3.5 h-3.5" />
+            <Download className="w-3.5 h-3.5 md:w-4 md:h-4" />
             <span>{isInstalled || isStandalone ? 'App Ready • Open Info' : 'Download / Install App'}</span>
           </button>
         </div>
@@ -822,50 +823,45 @@ export const SettingsSection: React.FC<SettingsSectionProps> = ({ onToast }) => 
     }
   ];
 
+  const isFullWidthTab = activeTab === 'print' || activeTab === 'billing' || activeTab === 'shop' || activeTab === 'hardware' || activeTab === 'appearance' || activeTab === 'staff';
+
   return (
-    <div className="max-w-4xl md:max-w-6xl lg:max-w-7xl mx-auto space-y-4 font-sans text-[#172B4D] pb-24 md:pb-6">
+    <div className={`${isFullWidthTab ? 'max-w-4xl md:max-w-none' : 'max-w-4xl md:max-w-6xl lg:max-w-7xl'} mx-auto space-y-4 font-sans text-[#172B4D] md:text-[#171B1F] pb-24 md:pb-6`}>
       {/* CASE 1: Main Settings Hub Menu (activeTab === null) */}
       {activeTab === null && (
         <div className="space-y-4 animate-in fade-in duration-150">
           {/* Header Card */}
-          <div className="bg-white border border-[#E2E8F0] rounded-2xl p-4 sm:p-5 shadow-2xs">
+          <div className="bg-white border border-[#E2E8F0] md:border-[#CDD2D6] rounded-2xl md:rounded-none p-4 sm:p-5 shadow-2xs md:shadow-none">
             <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
               <div className="flex items-center gap-3.5">
-                <div className="w-11 h-11 rounded-xl bg-[#EFF6FF] border border-[#BFDBFE] flex items-center justify-center text-[#2161E8] shrink-0">
+                <div className="w-11 h-11 rounded-xl md:rounded-[6px] bg-[#EFF6FF] md:bg-[#ECF0FF] border border-[#BFDBFE] md:border-[#CDD2D6] flex items-center justify-center text-[#2161E8] md:text-[#1F4E8C] shrink-0">
                   <Store className="w-5 h-5" />
                 </div>
                 <div>
-                  <h2 className="text-base sm:text-lg font-bold text-[#10213F] tracking-tight">
-                    Settings & Configuration
+                  <h2 className="text-base sm:text-lg md:text-[22px] md:leading-[28px] md:tracking-[-0.25px] font-bold md:font-semibold text-[#10213F] md:text-[#171B1F] tracking-tight">
+                    Settings &amp; Configuration
                   </h2>
-                  <p className="text-xs text-[#64748B] mt-0.5 leading-relaxed">
-                    Select a category below to configure store details, billing rules, hardware, and data
+                  <p className="text-xs md:text-sm text-[#64748B] md:text-[#4C555E] mt-0.5 leading-relaxed">
+                    Select a category below to configure store details, billing rules, hardware, and data.
                   </p>
                 </div>
               </div>
 
               {/* Desktop Quick Status Bar (hidden on mobile) */}
-              <div className="hidden md:flex items-center gap-2 shrink-0">
-                <div className="px-3 py-1.5 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] flex items-center gap-2 text-xs">
-                  <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
-                  <span className="text-[#64748B] font-medium">Billing:</span>
-                  <span className="font-bold text-[#172B4D]">{billingForm.defaultInvoiceType === 'gst' ? 'GST Mode' : 'Simple'}</span>
-                </div>
-                <div className="px-3 py-1.5 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] flex items-center gap-2 text-xs">
-                  <Printer className="w-3.5 h-3.5 text-[#64748B]" />
-                  <span className="text-[#64748B] font-medium">Printer:</span>
-                  <span className="font-bold text-[#172B4D]">{printSettings?.paperSize || 'A5'}</span>
-                </div>
-                <div className="px-3 py-1.5 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] flex items-center gap-2 text-xs">
-                  {soundOn ? <Volume2 className="w-3.5 h-3.5 text-indigo-500" /> : <VolumeX className="w-3.5 h-3.5 text-slate-400" />}
-                  <span className="text-[#64748B] font-medium">Audio:</span>
-                  <span className="font-bold text-[#172B4D]">{soundOn ? 'On' : 'Muted'}</span>
-                </div>
-                <div className="px-3 py-1.5 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] flex items-center gap-2 text-xs">
-                  <ShieldCheck className="w-3.5 h-3.5 text-[#2161E8]" />
-                  <span className="text-[#64748B] font-medium">License:</span>
-                  <span className="font-bold font-mono text-[#172B4D]">POS-2026-001</span>
-                </div>
+              <div className="hidden md:flex flex-wrap items-center gap-2 shrink-0">
+                <span className="inline-flex items-center gap-2 px-3 py-1 bg-[#E7F6EC] border border-[#15803D] rounded-[6px] text-sm font-medium text-[#171B1F]">
+                  <span className="w-2 h-2 bg-[#15803D] rounded-none" aria-hidden="true"></span>
+                  <span>Billing: {billingForm.defaultInvoiceType === 'gst' ? 'GST Mode' : 'Simple'}</span>
+                </span>
+                <span className="px-3 py-1 bg-[#EDEFF0] border border-[#CDD2D6] rounded-[6px] text-sm font-medium text-[#171B1F]">
+                  Printer: {printSettings?.paperSize || 'A5'}
+                </span>
+                <span className="px-3 py-1 bg-[#EDEFF0] border border-[#CDD2D6] rounded-[6px] text-sm font-medium text-[#171B1F]">
+                  Audio: {soundOn ? 'On' : 'Muted'}
+                </span>
+                <span className="px-3 py-1 bg-[#ECF0FF] border border-[#CDD2D6] rounded-[6px] text-sm font-medium text-[#1F4E8C] tabular-nums">
+                  License: POS-2026-001
+                </span>
               </div>
             </div>
           </div>
@@ -915,7 +911,7 @@ export const SettingsSection: React.FC<SettingsSectionProps> = ({ onToast }) => 
           {/* ========================================================================= */}
           {/* DESKTOP COMPACT INLINE TILES (Small, clean, single-screen view)           */}
           {/* ========================================================================= */}
-          <div className="hidden md:grid md:grid-cols-2 lg:grid-cols-3 gap-2.5">
+          <div className="hidden md:grid md:grid-cols-2 lg:grid-cols-3 gap-3 items-stretch">
             {settingCategories.map((cat) => (
               <div
                 key={cat.id}
@@ -925,34 +921,35 @@ export const SettingsSection: React.FC<SettingsSectionProps> = ({ onToast }) => 
                   }
                   setActiveTab(cat.id);
                 }}
-                className="p-3 bg-white hover:bg-[#F8FAFC] border border-[#D8E1EC] hover:border-[#2563EB]/50 rounded-xl cursor-pointer transition-all shadow-2xs hover:shadow-sm flex items-center justify-between gap-2.5 group"
+                className="p-4 bg-white hover:bg-[#EDEFF0] border border-[#CDD2D6] rounded-none cursor-pointer transition-colors flex items-center justify-between gap-3 h-full"
               >
-                <div className="flex items-center gap-2.5 min-w-0">
-                  <div className={`w-9 h-9 rounded-lg border flex items-center justify-center shrink-0 ${cat.iconBg}`}>
+                <div className="flex items-center gap-3 min-w-0">
+                  <span className="text-[#1F4E8C] shrink-0 flex items-center justify-center">
                     {cat.icon}
-                  </div>
-                  <div className="min-w-0">
-                    <div className="flex items-center gap-1.5">
-                      <h3 className="text-[13px] font-semibold text-[#10213F] group-hover:text-[#2161E8] transition-colors truncate">
-                        {cat.title}
-                      </h3>
-                    </div>
-                    <p className="text-[11px] text-[#64748B] truncate mt-0.5">
+                  </span>
+                  <div className="flex flex-col min-w-0">
+                    <h3 className="text-[15px] leading-[20px] font-medium text-[#171B1F] truncate">
+                      {cat.title}
+                    </h3>
+                    <p className="text-sm text-[#4C555E] truncate mt-0.5">
                       {cat.subtitle}
                     </p>
                   </div>
                 </div>
 
-                <div className="flex items-center gap-1.5 shrink-0">
-                  {cat.meta && (
-                    <span className="text-[10px] font-medium px-2 py-0.5 rounded-full bg-[#F8FAFC] text-[#475569] border border-[#E2E8F0] group-hover:bg-[#EFF6FF] group-hover:text-[#2161E8] group-hover:border-[#BFDBFE] transition-colors">
-                      {cat.meta}
-                    </span>
-                  )}
-                  <div className="w-6 h-6 rounded-md bg-[#F8FAFC] group-hover:bg-[#2161E8] text-[#64748B] group-hover:text-white flex items-center justify-center transition-colors">
-                    <ChevronRight className="w-3.5 h-3.5" />
-                  </div>
-                </div>
+                {cat.meta && (
+                  <span
+                    className={`px-2 py-1 rounded-[6px] border text-sm font-medium shrink-0 tabular-nums ${
+                      cat.id === 'sound' && soundOn
+                        ? 'bg-[#E7F6EC] border-[#15803D] text-[#171B1F]'
+                        : cat.id === 'ai'
+                        ? 'bg-[#ECF0FF] border-[#CDD2D6] text-[#1F4E8C]'
+                        : 'bg-[#EDEFF0] border-[#CDD2D6] text-[#4C555E]'
+                    }`}
+                  >
+                    {cat.meta}
+                  </span>
+                )}
               </div>
             ))}
           </div>
@@ -968,62 +965,94 @@ export const SettingsSection: React.FC<SettingsSectionProps> = ({ onToast }) => 
       {activeTab !== null && (
         <div className="space-y-4 animate-in fade-in duration-150">
           {/* Top Sticky Navigation Bar with Back Button */}
-          <div className="flex items-center justify-between bg-white border border-[#D8E1EC] rounded-2xl px-4 py-3 shadow-xs sticky top-0 z-20">
-            <button
-              type="button"
-              onClick={() => {
-                if (typeof navigator !== 'undefined' && navigator.vibrate) {
-                  try { navigator.vibrate(15); } catch (_) {}
-                }
-                setActiveTab(null);
-              }}
-              className="flex items-center gap-2 px-3.5 py-1.5 bg-[#EFF6FF] hover:bg-[#DBEAFE] text-[#2563EB] rounded-xl text-xs font-black transition-all cursor-pointer shadow-2xs active:scale-95"
-            >
-              <ArrowLeft className="w-4 h-4" />
-              <span>Back to Settings</span>
-            </button>
+          <div className="flex flex-wrap items-center justify-between gap-3 bg-white border border-[#D8E1EC] md:border-[#CDD2D6] rounded-2xl md:rounded-none px-4 py-2.5 shadow-xs md:shadow-none sticky top-0 z-20">
+            <div className="flex items-center gap-3 flex-wrap">
+              <button
+                type="button"
+                onClick={() => {
+                  if (typeof navigator !== 'undefined' && navigator.vibrate) {
+                    try { navigator.vibrate(15); } catch (_) {}
+                  }
+                  setActiveTab(null);
+                }}
+                className="flex items-center gap-1.5 min-h-[40px] px-3 bg-[#EFF6FF] md:bg-[#ECF0FF] hover:bg-[#DBEAFE] text-[#2563EB] md:text-[#1F4E8C] rounded-xl md:rounded-[6px] text-xs md:text-sm font-black md:font-medium transition-all cursor-pointer shadow-2xs md:shadow-none active:scale-95 whitespace-nowrap"
+              >
+                <ArrowLeft className="w-4 h-4" />
+                <span>Back to Settings</span>
+              </button>
 
-            {/* Desktop-only Quick Category Switcher (hidden on mobile) */}
-            <div className="hidden md:flex items-center gap-1 bg-[#F8FAFC] p-1 rounded-xl border border-[#E2E8F0]">
-              {settingCategories.map((cat) => {
-                const isActive = activeTab === cat.id;
-                return (
-                  <button
-                    key={cat.id}
-                    type="button"
-                    onClick={() => setActiveTab(cat.id)}
-                    className={`px-3 py-1.5 rounded-lg text-xs font-bold flex items-center gap-1.5 transition-all cursor-pointer ${
-                      isActive
-                        ? 'bg-white text-[#2563EB] shadow-xs border border-[#CBD5E1]'
-                        : 'text-[#64748B] hover:text-[#172B4D] hover:bg-white/60'
-                    }`}
-                  >
-                    <span className="scale-90">{cat.icon}</span>
-                    <span>{cat.title.split(' ')[0]}</span>
-                  </button>
-                );
-              })}
+              {/* Desktop-only Quick Category Switcher (hidden on mobile) */}
+              <div className="hidden md:flex items-center gap-1 flex-wrap">
+                {settingCategories.map((cat) => {
+                  const isActive = activeTab === cat.id;
+                  return (
+                    <button
+                      key={cat.id}
+                      type="button"
+                      onClick={() => setActiveTab(cat.id)}
+                      className={`min-h-[40px] px-3 rounded-[6px] text-sm font-medium transition-colors cursor-pointer whitespace-nowrap ${
+                        isActive
+                          ? 'bg-[#1F4E8C] text-white'
+                          : 'text-[#4C555E] hover:text-[#171B1F] hover:bg-[#EDEFF0]'
+                      }`}
+                    >
+                      {cat.id === 'print' ? 'Print & Paper' : cat.id === 'backup' ? 'Backup & Restore' : cat.title.split(' ')[0]}
+                    </button>
+                  );
+                })}
+              </div>
             </div>
 
-            <div className="flex items-center gap-2">
-              <span className="text-xs font-semibold text-[#10213F] flex items-center gap-1.5">
-                {activeTab === 'general' && <><Settings className="w-4 h-4 text-[#2563EB]" /> General Settings</>}
-                {activeTab === 'appearance' && <><Monitor className="w-4 h-4 text-[#2161E8]" /> Appearance</>}
-                {activeTab === 'staff' && <><ShieldCheck className="w-4 h-4 text-[#7C3AED]" /> Staff & Roles (Admin Panel)</>}
-                {activeTab === 'shop' && <><Store className="w-4 h-4 text-[#2563EB]" /> Shop Profile</>}
-                {activeTab === 'billing' && <><Receipt className="w-4 h-4 text-[#16A34A]" /> Invoice & Tax Modes</>}
-                {activeTab === 'print' && <><Printer className="w-4 h-4 text-[#D97706]" /> Print & Paper</>}
-                {activeTab === 'hardware' && <><ScanBarcode className="w-4 h-4 text-[#0284C7]" /> Machines & Hardware</>}
-                {activeTab === 'backup' && <><Download className="w-4 h-4 text-[#7C3AED]" /> Backup & Restore</>}
-                {activeTab === 'sound' && <><Volume2 className="w-4 h-4 text-[#4F46E5]" /> Sound & Audio</>}
-                {activeTab === 'ai' && <><Sparkles className="w-4 h-4 text-[#8B5CF6]" /> AI & Gemini Configuration</>}
-                {activeTab === 'shortcuts' && <><Keyboard className="w-4 h-4 text-[#2563EB]" /> POS Shortcuts & Hotkeys</>}
-              </span>
+            <div className="flex items-center gap-2 shrink-0">
+              {activeTab === 'print' ? (
+                <button
+                  type="submit"
+                  form="print-settings-form"
+                  className="hidden md:inline-flex items-center gap-1.5 min-h-[40px] px-4 rounded-[6px] bg-[#1F4E8C] hover:bg-[#163B6B] text-white text-[15px] font-semibold cursor-pointer whitespace-nowrap"
+                >
+                  <Save className="w-4 h-4" />
+                  <span>Save Print Settings</span>
+                </button>
+              ) : activeTab === 'shop' ? (
+                <button
+                  type="submit"
+                  form="shop-profile-form"
+                  className="hidden md:inline-flex items-center gap-1.5 min-h-[40px] px-4 rounded-[6px] bg-[#1F4E8C] hover:bg-[#163B6B] text-white text-[15px] font-semibold cursor-pointer whitespace-nowrap"
+                >
+                  <Save className="w-4 h-4" />
+                  <span>Save Shop Profile</span>
+                </button>
+              ) : activeTab === 'billing' ? (
+                <span className="hidden md:inline-flex items-center gap-1.5 min-h-[36px] px-3 rounded-[6px] bg-[#E7F6EC] border border-[#15803D] text-[#171B1F] text-sm font-medium whitespace-nowrap">
+                  <CheckCircle2 className="w-4 h-4 text-[#15803D]" />
+                  <span>Auto-saved</span>
+                </span>
+              ) : activeTab === 'hardware' ? (
+                <span className="hidden md:inline-flex items-center gap-1.5 min-h-[36px] px-3 rounded-[6px] bg-[#E7F6EC] border border-[#15803D] text-[#171B1F] text-sm font-medium whitespace-nowrap">
+                  USB &amp; HID Ready
+                </span>
+              ) : activeTab === 'appearance' ? (
+                <span className="hidden md:inline-flex items-center gap-1.5 min-h-[36px] px-3 rounded-[6px] bg-[#1F4E8C] text-white text-sm font-semibold whitespace-nowrap">
+                  {billingTheme === 'classic' ? 'Classic Active' : 'Compact Active'}
+                </span>
+              ) : activeTab === 'staff' ? (
+                <span className="hidden md:inline-flex items-center gap-1.5 min-h-[36px] px-3 rounded-[6px] bg-[#ECF0FF] border border-[#CDD2D6] text-[#1F4E8C] text-sm font-medium whitespace-nowrap">
+                  RBAC Admin
+                </span>
+              ) : (
+                <span className="text-xs md:text-sm font-semibold text-[#10213F] md:text-[#171B1F] flex items-center gap-1.5">
+                  {activeTab === 'general' && <><Settings className="w-4 h-4 text-[#1F4E8C]" /> General Settings</>}
+                  {activeTab === 'backup' && <><Download className="w-4 h-4 text-[#1F4E8C]" /> Backup &amp; Restore</>}
+                  {activeTab === 'sound' && <><Volume2 className="w-4 h-4 text-[#1F4E8C]" /> Sound &amp; Audio</>}
+                  {activeTab === 'ai' && <><Sparkles className="w-4 h-4 text-[#1F4E8C]" /> AI &amp; Gemini Configuration</>}
+                  {activeTab === 'shortcuts' && <><Keyboard className="w-4 h-4 text-[#1F4E8C]" /> POS Shortcuts &amp; Hotkeys</>}
+                </span>
+              )}
             </div>
           </div>
 
           {/* Form Container */}
-          <div className="bg-white border border-[#E2E8F0] rounded-2xl p-4 sm:p-6 text-xs shadow-2xs">
+          <div className={`${isFullWidthTab ? 'bg-white md:bg-transparent border border-[#E2E8F0] md:border-0 rounded-2xl md:rounded-none p-4 sm:p-6 md:p-0' : 'bg-white border border-[#E2E8F0] md:border-[#CDD2D6] rounded-2xl md:rounded-none p-4 sm:p-6'} text-xs md:text-sm shadow-2xs md:shadow-none`}>
         {/* 0. GENERAL SETTINGS (ALL TOGGLES IN LIST FORM) */}
         {activeTab === 'general' && (
           <div className="max-w-4xl space-y-4">
@@ -1348,543 +1377,488 @@ export const SettingsSection: React.FC<SettingsSectionProps> = ({ onToast }) => 
         )}
 
         {activeTab === 'shop' && (
-          <form onSubmit={handleSaveShopProfile} className="max-w-3xl space-y-4">
-            <div className="flex items-center justify-between border-b border-[#D8E1EC] pb-2">
-              <div>
-                <h3 className="text-sm font-extrabold text-[#172B4D] uppercase tracking-wider">
-                  Retail Shop Details & Invoice Header
-                </h3>
-                <p className="text-[11px] text-[#64748B] mt-0.5">
-                  Fields marked with <strong className="text-red-600 font-extrabold">* (Compulsory)</strong> in red must be filled. All others are optional.
-                </p>
-              </div>
-              <div className="flex items-center gap-1.5 shrink-0">
+          <form id="shop-profile-form" onSubmit={handleSaveShopProfile} className="bg-white border border-[#CDD2D6] flex flex-col">
+            <div className="px-4 py-3 border-b border-[#CDD2D6] flex flex-wrap items-center justify-between gap-3">
+              <h3 className="text-[22px] leading-[28px] tracking-[-0.25px] font-semibold text-[#171B1F]">
+                Shop Profile &amp; Invoice Header
+              </h3>
+              <div className="flex items-center gap-2 shrink-0">
                 {saveStatus === 'saving' && (
-                  <span className="flex items-center gap-1 text-[11px] font-bold text-[#2563EB] bg-[#EFF6FF] border border-[#BFDBFE] px-2.5 py-0.5 rounded-full animate-pulse">
-                    <span className="w-1.5 h-1.5 rounded-full bg-[#2563EB]"></span>
+                  <span className="px-3 py-1 bg-[#ECF0FF] border border-[#CDD2D6] rounded-[6px] text-sm font-medium text-[#1F4E8C]">
                     Saving...
                   </span>
                 )}
                 {saveStatus === 'saved' && (
-                  <span className="flex items-center gap-1 text-[11px] font-bold text-[#15803D] bg-[#F0FDF4] border border-[#BBF7D0] px-2.5 py-0.5 rounded-full transition-all">
-                    <CheckCircle2 className="w-3.5 h-3.5 text-[#16A34A]" />
+                  <span className="px-3 py-1 bg-[#E7F6EC] border border-[#15803D] rounded-[6px] text-sm font-medium text-[#171B1F]">
                     Auto-saved
+                  </span>
+                )}
+                <span className="px-3 py-1 bg-[#ECF0FF] border border-[#CDD2D6] rounded-[6px] text-sm font-medium text-[#1F4E8C] tabular-nums">
+                  Prefix: {profileForm.invoicePrefix || 'SM-'}
+                </span>
+                {profileForm.upiId && (
+                  <span className="px-3 py-1 bg-[#E7F6EC] border border-[#15803D] rounded-[6px] text-sm font-medium text-[#171B1F]">
+                    UPI Configured
                   </span>
                 )}
               </div>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 sm:gap-4">
-              <div className="col-span-1 sm:col-span-2">
-                <label className="block text-xs font-bold text-[#172B4D] mb-1">
-                  Shop Name <span className="text-red-600 font-black text-sm">*</span> <span className="text-red-600 text-[10px] font-extrabold uppercase tracking-wider">(Compulsory)</span>
+            <div className="grid grid-cols-1 md:grid-cols-2 md:divide-x md:divide-[#CDD2D6]">
+              {/* Left Column: Store Identity & Address */}
+              <div className="p-4 flex flex-col gap-3">
+                <span className="text-lg font-semibold text-[#171B1F] pb-2 border-b border-[#CDD2D6]">
+                  Store Identity &amp; Address
+                </span>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <label className="flex flex-col gap-1">
+                    <span className="text-sm font-medium text-[#171B1F]">Shop Name *</span>
+                    <input
+                      type="text"
+                      required
+                      value={profileForm.shopName}
+                      onChange={(e) => handleProfileChange('shopName', e.target.value)}
+                      onBlur={handleProfileBlur}
+                      placeholder="e.g. Saukhya Mart"
+                      className={`min-h-[44px] px-3 bg-white rounded-[6px] text-sm text-[#171B1F] border focus:outline-none ${
+                        !profileForm.shopName.trim() ? 'border-[#C62828]' : 'border-[#CDD2D6] focus:border-[#1F4E8C]'
+                      }`}
+                    />
+                    {profileErrors.shopName && <p className="text-[#C62828] text-xs mt-0.5">{profileErrors.shopName}</p>}
+                  </label>
+
+                  <label className="flex flex-col gap-1">
+                    <span className="text-sm font-medium text-[#171B1F]">Tagline / Subheading</span>
+                    <input
+                      type="text"
+                      value={profileForm.tagline}
+                      onChange={(e) => handleProfileChange('tagline', e.target.value)}
+                      onBlur={handleProfileBlur}
+                      placeholder="e.g. Your Convenience, Our Promise"
+                      className="min-h-[44px] px-3 bg-white border border-[#CDD2D6] rounded-[6px] text-sm text-[#171B1F] focus:outline-none focus:border-[#1F4E8C]"
+                    />
+                  </label>
+                </div>
+
+                <label className="flex flex-col gap-1">
+                  <span className="text-sm font-medium text-[#171B1F]">Address *</span>
+                  <textarea
+                    rows={2}
+                    required
+                    value={profileForm.address}
+                    onChange={(e) => handleProfileChange('address', e.target.value)}
+                    onBlur={handleProfileBlur}
+                    placeholder="Shop No., Market / Street, City, State - PIN"
+                    className={`p-3 bg-white rounded-[6px] text-sm text-[#171B1F] border focus:outline-none ${
+                      !profileForm.address.trim() ? 'border-[#C62828]' : 'border-[#CDD2D6] focus:border-[#1F4E8C]'
+                    }`}
+                  />
+                  {profileErrors.address && <p className="text-[#C62828] text-xs mt-0.5">{profileErrors.address}</p>}
                 </label>
-                <input
-                  type="text"
-                  required
-                  value={profileForm.shopName}
-                  onChange={(e) => handleProfileChange('shopName', e.target.value)}
-                  onBlur={handleProfileBlur}
-                  placeholder="e.g. WebRajya Retail Store"
-                  className={`w-full px-3 py-2 bg-white rounded-lg text-[#172B4D] focus:outline-none font-bold text-sm border transition-colors ${
-                    !profileForm.shopName.trim()
-                      ? 'border-red-400 focus:border-red-600 focus:ring-1 focus:ring-red-400 bg-red-50/15'
-                      : 'border-[#D8E1EC] focus:border-[#2563EB]'
-                  }`}
-                />
-                {profileErrors.shopName && <p className="text-[#B91C1C] text-[11px] font-mono mt-0.5 font-bold">{profileErrors.shopName}</p>}
+
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                  <label className="flex flex-col gap-1">
+                    <span className="text-sm font-medium text-[#171B1F]">Phone Number *</span>
+                    <input
+                      type="text"
+                      required
+                      value={profileForm.phone}
+                      onChange={(e) => handleProfileChange('phone', e.target.value)}
+                      onBlur={handleProfileBlur}
+                      placeholder="e.g. 8879779742"
+                      className={`min-h-[44px] px-3 bg-white rounded-[6px] text-sm text-[#171B1F] tabular-nums border focus:outline-none ${
+                        !profileForm.phone.trim() ? 'border-[#C62828]' : 'border-[#CDD2D6] focus:border-[#1F4E8C]'
+                      }`}
+                    />
+                    {profileErrors.phone && <p className="text-[#C62828] text-xs mt-0.5">{profileErrors.phone}</p>}
+                  </label>
+
+                  <label className="flex flex-col gap-1">
+                    <span className="text-sm font-medium text-[#171B1F]">State / Union Territory</span>
+                    <input
+                      type="text"
+                      value={profileForm.state || ''}
+                      onChange={(e) => handleProfileChange('state', e.target.value)}
+                      onBlur={handleProfileBlur}
+                      placeholder="e.g. MAHARASHTRA"
+                      className="min-h-[44px] px-3 bg-white border border-[#CDD2D6] rounded-[6px] text-sm text-[#171B1F] focus:outline-none focus:border-[#1F4E8C]"
+                    />
+                  </label>
+
+                  <label className="flex flex-col gap-1">
+                    <span className="text-sm font-medium text-[#171B1F]">Pincode</span>
+                    <input
+                      type="text"
+                      value={profileForm.pincode || ''}
+                      onChange={(e) => handleProfileChange('pincode', e.target.value)}
+                      onBlur={handleProfileBlur}
+                      placeholder="440016"
+                      className="min-h-[44px] px-3 bg-white border border-[#CDD2D6] rounded-[6px] text-sm text-[#171B1F] tabular-nums focus:outline-none focus:border-[#1F4E8C]"
+                    />
+                  </label>
+                </div>
+
+                {/* Live Receipt & A4 Header Preview */}
+                <div className="mt-2 p-4 border border-[#CDD2D6] bg-[#EDEFF0] flex flex-col gap-1">
+                  <span className="text-sm font-medium text-[#4C555E]">Receipt &amp; A4 Header Preview</span>
+                  <span className="text-lg font-semibold text-[#171B1F]">{profileForm.shopName || 'Your Shop Name'}</span>
+                  {profileForm.tagline && <span className="text-sm text-[#4C555E]">{profileForm.tagline}</span>}
+                  <span className="text-sm text-[#171B1F]">
+                    {profileForm.address || 'Address'} {profileForm.state ? `· ${profileForm.state}` : ''}
+                  </span>
+                  <span className="text-sm font-medium text-[#171B1F] tabular-nums">
+                    Ph: {profileForm.phone || '-'} · Invoice Prefix: {profileForm.invoicePrefix || 'INV-'}
+                  </span>
+                </div>
               </div>
 
-              <div className="col-span-1 sm:col-span-2">
-                <label className="block text-xs font-bold text-[#172B4D] mb-1">
-                  Tagline / Subheading <span className="text-[#64748B] text-[11px] font-normal">(Optional)</span>
-                </label>
-                <input
-                  type="text"
-                  value={profileForm.tagline}
-                  onChange={(e) => handleProfileChange('tagline', e.target.value)}
-                  onBlur={handleProfileBlur}
-                  placeholder="e.g. Mens Clothing & Retail Store"
-                  className="w-full px-3 py-2 bg-white border border-[#D8E1EC] rounded-lg text-[#172B4D] focus:outline-none focus:border-[#2563EB]"
-                />
-              </div>
+              {/* Right Column: Tax, Numbering & Payment Details */}
+              <div className="p-4 flex flex-col gap-3">
+                <span className="text-lg font-semibold text-[#171B1F] pb-2 border-b border-[#CDD2D6]">
+                  Tax, Numbering &amp; Payment Details
+                </span>
 
-              <div className="col-span-1 sm:col-span-2">
-                <label className="block text-xs font-bold text-[#172B4D] mb-1">
-                  Address <span className="text-red-600 font-black text-sm">*</span> <span className="text-red-600 text-[10px] font-extrabold uppercase tracking-wider">(Compulsory)</span>
-                </label>
-                <textarea
-                  rows={2}
-                  required
-                  value={profileForm.address}
-                  onChange={(e) => handleProfileChange('address', e.target.value)}
-                  onBlur={handleProfileBlur}
-                  placeholder="Shop No., Market / Street, City, State - PIN"
-                  className={`w-full px-3 py-2 bg-white rounded-lg text-[#172B4D] focus:outline-none border transition-colors ${
-                    !profileForm.address.trim()
-                      ? 'border-red-400 focus:border-red-600 focus:ring-1 focus:ring-red-400 bg-red-50/15'
-                      : 'border-[#D8E1EC] focus:border-[#2563EB]'
-                  }`}
-                />
-                {profileErrors.address && <p className="text-[#B91C1C] text-[11px] font-mono mt-0.5 font-bold">{profileErrors.address}</p>}
-              </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <label className="flex flex-col gap-1">
+                    <span className="text-sm font-medium text-[#171B1F]">GSTIN (15 Digits)</span>
+                    <input
+                      type="text"
+                      value={profileForm.gstin}
+                      onChange={(e) => handleProfileChange('gstin', e.target.value.toUpperCase())}
+                      onBlur={handleProfileBlur}
+                      placeholder="27AAAAA0000A1Z5"
+                      className="min-h-[44px] px-3 bg-white border border-[#CDD2D6] rounded-[6px] text-sm text-[#171B1F] tabular-nums uppercase focus:outline-none focus:border-[#1F4E8C]"
+                    />
+                    {profileErrors.gstin && <p className="text-[#C62828] text-xs mt-0.5">{profileErrors.gstin}</p>}
+                  </label>
 
-              <div>
-                <label className="block text-xs font-bold text-[#172B4D] mb-1">
-                  Phone Number <span className="text-red-600 font-black text-sm">*</span> <span className="text-red-600 text-[10px] font-extrabold uppercase tracking-wider">(Compulsory)</span>
-                </label>
-                <input
-                  type="text"
-                  required
-                  value={profileForm.phone}
-                  onChange={(e) => handleProfileChange('phone', e.target.value)}
-                  onBlur={handleProfileBlur}
-                  placeholder="e.g. 9425174721 or +91 94251 74721"
-                  className={`w-full px-3 py-2 bg-white rounded-lg text-[#172B4D] focus:outline-none font-mono border transition-colors ${
-                    !profileForm.phone.trim()
-                      ? 'border-red-400 focus:border-red-600 focus:ring-1 focus:ring-red-400 bg-red-50/15'
-                      : 'border-[#D8E1EC] focus:border-[#2563EB]'
-                  }`}
-                />
-                {profileErrors.phone && <p className="text-[#B91C1C] text-[11px] font-mono mt-0.5 font-bold">{profileErrors.phone}</p>}
-              </div>
+                  <label className="flex flex-col gap-1">
+                    <span className="text-sm font-medium text-[#171B1F]">Invoice Number Prefix *</span>
+                    <input
+                      type="text"
+                      required
+                      value={profileForm.invoicePrefix}
+                      onChange={(e) => handleProfileChange('invoicePrefix', e.target.value)}
+                      onBlur={handleProfileBlur}
+                      placeholder="SM-"
+                      className={`min-h-[44px] px-3 bg-white rounded-[6px] text-sm text-[#171B1F] tabular-nums border focus:outline-none ${
+                        !profileForm.invoicePrefix.trim() ? 'border-[#C62828]' : 'border-[#CDD2D6] focus:border-[#1F4E8C]'
+                      }`}
+                    />
+                    {profileErrors.invoicePrefix && <p className="text-[#C62828] text-xs mt-0.5">{profileErrors.invoicePrefix}</p>}
+                  </label>
+                </div>
 
-              <div>
-                <label className="block text-xs font-bold text-[#172B4D] mb-1">
-                  GSTIN (15 Digits) <span className="text-[#64748B] text-[11px] font-normal">(Optional for Non-GST)</span>
+                <label className="flex flex-col gap-1">
+                  <span className="text-sm font-medium text-[#171B1F]">UPI Payment ID (For Invoice QR Code)</span>
+                  <input
+                    type="text"
+                    value={profileForm.upiId}
+                    onChange={(e) => handleProfileChange('upiId', e.target.value)}
+                    onBlur={handleProfileBlur}
+                    placeholder="yourshop@upi"
+                    className="min-h-[44px] px-3 bg-white border border-[#CDD2D6] rounded-[6px] text-sm text-[#171B1F] focus:outline-none focus:border-[#1F4E8C]"
+                  />
                 </label>
-                <input
-                  type="text"
-                  value={profileForm.gstin}
-                  onChange={(e) => handleProfileChange('gstin', e.target.value.toUpperCase())}
-                  onBlur={handleProfileBlur}
-                  placeholder="e.g. 23AAAAA0000A1Z5 (Leave blank if non-GST)"
-                  className="w-full px-3 py-2 bg-white border border-[#D8E1EC] rounded-lg text-[#172B4D] focus:outline-none focus:border-[#2563EB] uppercase font-bold text-[#B45309] font-mono"
-                />
-                {profileErrors.gstin && <p className="text-[#B91C1C] text-[11px] font-mono mt-0.5 font-bold">{profileErrors.gstin}</p>}
-              </div>
 
-              <div>
-                <label className="block text-xs font-bold text-[#172B4D] mb-1">
-                  State / Union Territory <span className="text-[#64748B] text-[11px] font-normal">(Optional)</span>
-                </label>
-                <input
-                  type="text"
-                  value={profileForm.state || ''}
-                  onChange={(e) => handleProfileChange('state', e.target.value)}
-                  onBlur={handleProfileBlur}
-                  placeholder="e.g. Madhya Pradesh (23)"
-                  className="w-full px-3 py-2 bg-white border border-[#D8E1EC] rounded-lg text-[#172B4D] focus:outline-none focus:border-[#2563EB]"
-                />
-                {profileErrors.state && <p className="text-[#B91C1C] text-[11px] font-mono mt-0.5 font-bold">{profileErrors.state}</p>}
-              </div>
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                  <label className="flex flex-col gap-1">
+                    <span className="text-sm font-medium text-[#171B1F]">Bank Name</span>
+                    <input
+                      type="text"
+                      value={profileForm.bankName}
+                      onChange={(e) => handleProfileChange('bankName', e.target.value)}
+                      onBlur={handleProfileBlur}
+                      placeholder="State Bank of India"
+                      className="min-h-[44px] px-3 bg-white border border-[#CDD2D6] rounded-[6px] text-sm text-[#171B1F] focus:outline-none focus:border-[#1F4E8C]"
+                    />
+                  </label>
 
-              <div>
-                <label className="block text-xs font-bold text-[#172B4D] mb-1">
-                  Pincode <span className="text-[#64748B] text-[11px] font-normal">(Optional)</span>
-                </label>
-                <input
-                  type="text"
-                  value={profileForm.pincode || ''}
-                  onChange={(e) => handleProfileChange('pincode', e.target.value)}
-                  onBlur={handleProfileBlur}
-                  placeholder="e.g. 480661"
-                  className="w-full px-3 py-2 bg-white border border-[#D8E1EC] rounded-lg text-[#172B4D] focus:outline-none focus:border-[#2563EB] font-mono"
-                />
-                {profileErrors.pincode && <p className="text-[#B91C1C] text-[11px] font-mono mt-0.5 font-bold">{profileErrors.pincode}</p>}
-              </div>
+                  <label className="flex flex-col gap-1">
+                    <span className="text-sm font-medium text-[#171B1F]">Bank Account Number</span>
+                    <input
+                      type="text"
+                      value={profileForm.accountNo}
+                      onChange={(e) => handleProfileChange('accountNo', e.target.value)}
+                      onBlur={handleProfileBlur}
+                      placeholder="Account number"
+                      className="min-h-[44px] px-3 bg-white border border-[#CDD2D6] rounded-[6px] text-sm text-[#171B1F] tabular-nums focus:outline-none focus:border-[#1F4E8C]"
+                    />
+                  </label>
 
-              <div>
-                <label className="block text-xs font-bold text-[#172B4D] mb-1">
-                  Invoice Number Prefix <span className="text-red-600 font-black text-sm">*</span> <span className="text-red-600 text-[10px] font-extrabold uppercase tracking-wider">(Compulsory)</span>
-                </label>
-                <input
-                  type="text"
-                  required
-                  value={profileForm.invoicePrefix}
-                  onChange={(e) => handleProfileChange('invoicePrefix', e.target.value)}
-                  onBlur={handleProfileBlur}
-                  placeholder="e.g. CTC- or INV-"
-                  className={`w-full px-3 py-2 bg-white rounded-lg text-[#172B4D] focus:outline-none font-mono border transition-colors ${
-                    !profileForm.invoicePrefix.trim()
-                      ? 'border-red-400 focus:border-red-600 focus:ring-1 focus:ring-red-400 bg-red-50/15'
-                      : 'border-[#D8E1EC] focus:border-[#2563EB]'
-                  }`}
-                />
-                {profileErrors.invoicePrefix && <p className="text-[#B91C1C] text-[11px] font-mono mt-0.5 font-bold">{profileErrors.invoicePrefix}</p>}
-              </div>
+                  <label className="flex flex-col gap-1">
+                    <span className="text-sm font-medium text-[#171B1F]">IFSC Code</span>
+                    <input
+                      type="text"
+                      value={profileForm.ifscCode || ''}
+                      onChange={(e) => handleProfileChange('ifscCode', e.target.value.toUpperCase())}
+                      onBlur={handleProfileBlur}
+                      placeholder="SBIN0000000"
+                      className="min-h-[44px] px-3 bg-white border border-[#CDD2D6] rounded-[6px] text-sm text-[#171B1F] tabular-nums uppercase focus:outline-none focus:border-[#1F4E8C]"
+                    />
+                  </label>
+                </div>
 
-              <div>
-                <label className="block text-xs font-bold text-[#172B4D] mb-1">
-                  UPI Payment ID (for Invoice QR) <span className="text-[#64748B] text-[11px] font-normal">(Optional)</span>
-                </label>
-                <input
-                  type="text"
-                  value={profileForm.upiId}
-                  onChange={(e) => handleProfileChange('upiId', e.target.value)}
-                  onBlur={handleProfileBlur}
-                  className="w-full px-3 py-2 bg-white border border-[#D8E1EC] rounded-lg text-[#172B4D] focus:outline-none focus:border-[#2563EB] font-mono"
-                  placeholder="e.g. yourshop@upi or 9876543210@paytm"
-                />
-              </div>
+                <div className="p-3 bg-[#ECF0FF] border border-[#CDD2D6] rounded-[6px] flex items-center gap-3">
+                  <ScanBarcode className="w-5 h-5 text-[#1F4E8C] shrink-0" />
+                  <span className="text-sm text-[#171B1F]">
+                    UPI ID is embedded into dynamic QR codes on 80mm thermal receipts, A5, and A4 invoices.
+                  </span>
+                </div>
 
-              <div>
-                <label className="block text-xs font-bold text-[#172B4D] mb-1">
-                  Bank Name <span className="text-[#64748B] text-[11px] font-normal">(Optional)</span>
-                </label>
-                <input
-                  type="text"
-                  value={profileForm.bankName}
-                  onChange={(e) => handleProfileChange('bankName', e.target.value)}
-                  onBlur={handleProfileBlur}
-                  placeholder="e.g. State Bank of India"
-                  className="w-full px-3 py-2 bg-white border border-[#D8E1EC] rounded-lg text-[#172B4D] focus:outline-none focus:border-[#2563EB]"
-                />
+                <div className="md:hidden pt-3 border-t border-[#CDD2D6]">
+                  <button
+                    type="submit"
+                    className="w-full min-h-[44px] px-4 bg-[#1F4E8C] text-white rounded-[6px] text-sm font-semibold flex items-center justify-center gap-1.5 cursor-pointer"
+                  >
+                    <Save className="w-4 h-4" /> Save Shop Profile
+                  </button>
+                </div>
               </div>
-
-              <div>
-                <label className="block text-xs font-bold text-[#172B4D] mb-1">
-                  Bank Account Number <span className="text-[#64748B] text-[11px] font-normal">(Optional)</span>
-                </label>
-                <input
-                  type="text"
-                  value={profileForm.accountNo}
-                  onChange={(e) => handleProfileChange('accountNo', e.target.value)}
-                  onBlur={handleProfileBlur}
-                  placeholder="e.g. 34567890123"
-                  className="w-full px-3 py-2 bg-white border border-[#D8E1EC] rounded-lg text-[#172B4D] focus:outline-none focus:border-[#2563EB] font-mono"
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs font-bold text-[#172B4D] mb-1">
-                  IFSC Code <span className="text-[#64748B] text-[11px] font-normal">(Optional)</span>
-                </label>
-                <input
-                  type="text"
-                  value={profileForm.ifscCode || ''}
-                  onChange={(e) => handleProfileChange('ifscCode', e.target.value.toUpperCase())}
-                  onBlur={handleProfileBlur}
-                  className="w-full px-3 py-2 bg-white border border-[#D8E1EC] rounded-lg text-[#172B4D] focus:outline-none focus:border-[#2563EB] font-mono uppercase"
-                  placeholder="e.g. SBIN0001234"
-                />
-              </div>
-            </div>
-
-            <div className="pt-4 border-t border-[#D8E1EC] flex items-center justify-between">
-              <button
-                type="submit"
-                className="px-5 py-2.5 bg-[#2563EB] hover:bg-[#1D4ED8] text-white rounded-lg text-xs font-bold flex items-center gap-1.5 shadow-xs transition-colors cursor-pointer"
-              >
-                <Save className="w-4 h-4" /> Save Shop Profile
-              </button>
-              <span className="text-[11px] text-[#64748B]">
-                Changes auto-save automatically as you type
-              </span>
             </div>
           </form>
         )}
 
         {activeTab === 'billing' && (
-          <div className="max-w-3xl space-y-6">
-            <div>
-              <div className="flex items-center justify-between border-b border-[#D8E1EC] pb-2 mb-3">
-                <h3 className="text-sm font-extrabold text-[#172B4D] uppercase tracking-wider">
-                  Default Counter Document Mode
-                </h3>
-                <span className="flex items-center gap-1 text-[11px] font-bold text-[#15803D] bg-[#F0FDF4] border border-[#BBF7D0] px-2.5 py-0.5 rounded-full">
-                  <CheckCircle2 className="w-3.5 h-3.5 text-[#16A34A]" /> Auto-saved
-                </span>
-              </div>
-              <p className="text-xs text-[#64748B] mb-3">
-                Choose the primary document mode pre-selected every time you open the billing counter.
-              </p>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                {/* GST Tax Invoice Card */}
-                <div
-                  onClick={() => handleToggleBillingSetting('defaultInvoiceType', 'gst')}
-                  className={`p-4 rounded-xl border-2 cursor-pointer transition-all flex flex-col justify-between ${
-                    billingForm.defaultInvoiceType === 'gst'
-                      ? 'border-[#15803D] bg-[#F0FDF4] shadow-xs ring-2 ring-[#15803D]/20'
-                      : 'border-[#D8E1EC] bg-white hover:border-[#94A3B8] hover:bg-[#F8FAFC]'
-                  }`}
-                >
-                  <div>
-                    <div className="flex items-center justify-between mb-2">
-                      <div className="flex items-center gap-2">
-                        <Receipt className={`w-5 h-5 ${billingForm.defaultInvoiceType === 'gst' ? 'text-[#15803D]' : 'text-[#64748B]'}`} />
-                        <span className="font-extrabold text-sm text-[#0F172A]">GST Tax Invoice (Rule 46)</span>
-                      </div>
-                      {billingForm.defaultInvoiceType === 'gst' && (
-                        <CheckCircle2 className="w-5 h-5 text-[#15803D]" />
-                      )}
-                    </div>
-                    <p className="text-xs text-[#475569] leading-relaxed">
-                      Official tax bill with CGST + SGST or IGST tax calculations, HSN summaries, and GSTR-1 compliance.
-                    </p>
-                  </div>
-                </div>
-
-                {/* Simple Retail Cash Memo Card */}
-                <div
-                  onClick={() => handleToggleBillingSetting('defaultInvoiceType', 'simple')}
-                  className={`p-4 rounded-xl border-2 cursor-pointer transition-all flex flex-col justify-between ${
-                    billingForm.defaultInvoiceType === 'simple'
-                      ? 'border-[#2563EB] bg-[#EFF6FF] shadow-xs ring-2 ring-[#2563EB]/20'
-                      : 'border-[#D8E1EC] bg-white hover:border-[#94A3B8] hover:bg-[#F8FAFC]'
-                  }`}
-                >
-                  <div>
-                    <div className="flex items-center justify-between mb-2">
-                      <div className="flex items-center gap-2">
-                        <ShoppingBag className={`w-5 h-5 ${billingForm.defaultInvoiceType === 'simple' ? 'text-[#2563EB]' : 'text-[#64748B]'}`} />
-                        <span className="font-extrabold text-sm text-[#0F172A]">Simple Retail Cash Memo</span>
-                      </div>
-                      {billingForm.defaultInvoiceType === 'simple' && (
-                        <CheckCircle2 className="w-5 h-5 text-[#2563EB]" />
-                      )}
-                    </div>
-                    <p className="text-xs text-[#475569] leading-relaxed">
-                      Clean and fast retail cash memo without GST percentages or HSN clutter. Ideal for fast counter walk-ins.
-                    </p>
-                  </div>
-                </div>
-              </div>
+          <div className="bg-white border border-[#CDD2D6] flex flex-col">
+            <div className="px-4 py-3 border-b border-[#CDD2D6] flex flex-wrap items-center justify-between gap-3">
+              <h3 className="text-[22px] leading-[28px] tracking-[-0.25px] font-semibold text-[#171B1F]">
+                Invoice &amp; Tax Modes
+              </h3>
+              <span className="px-3 py-1 bg-[#ECF0FF] border border-[#CDD2D6] rounded-[6px] text-sm font-medium text-[#1F4E8C]">
+                Default: {billingForm.defaultInvoiceType === 'gst' ? 'GST Tax Invoice' : 'Simple Retail Cash Memo'}
+              </span>
             </div>
 
-            {/* Fast Billing Workflow & Optional Fields Switch */}
-            <div>
-              <div className="border-b border-[#D8E1EC] pb-2 mb-3">
-                <h3 className="text-sm font-extrabold text-[#172B4D] uppercase tracking-wider flex items-center gap-2">
-                  <Zap className="w-4 h-4 text-[#2563EB]" />
-                  Fast Billing & Product Entry Workflow
-                </h3>
-              </div>
-              <p className="text-xs text-[#64748B] mb-3">
-                Configure whether scanning or selecting a product adds it instantly or navigates through quantity, rates, and remarks.
-              </p>
+            {/* 2-Column Split */}
+            <div className="grid grid-cols-1 md:grid-cols-2 md:divide-x md:divide-[#CDD2D6] border-b border-[#CDD2D6]">
+              {/* Left: Default Counter Document Mode & Toolbar Display */}
+              <div className="p-4 flex flex-col gap-4">
+                <div className="flex flex-col gap-2">
+                  <span className="text-lg font-semibold text-[#171B1F]">Default Counter Document Mode</span>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 items-stretch">
+                    <button
+                      type="button"
+                      onClick={() => handleToggleBillingSetting('defaultInvoiceType', 'gst')}
+                      className={`text-left p-4 rounded-[6px] flex flex-col justify-between gap-2 h-full cursor-pointer transition-colors ${
+                        billingForm.defaultInvoiceType === 'gst'
+                          ? 'bg-[#ECF0FF] border-2 border-[#1F4E8C]'
+                          : 'bg-white border border-[#CDD2D6] hover:bg-[#EDEFF0]'
+                      }`}
+                    >
+                      <div className="flex flex-col gap-1">
+                        <div className="flex items-start justify-between gap-2">
+                          <div className="flex flex-col gap-0.5">
+                            <span className="text-[15px] font-semibold text-[#171B1F]">GST Tax Invoice</span>
+                            <span className={`text-sm font-medium ${billingForm.defaultInvoiceType === 'gst' ? 'text-[#1F4E8C]' : 'text-[#4C555E]'}`}>
+                              {billingForm.defaultInvoiceType === 'gst' ? 'Active Default' : 'Rule 46 Compliant'}
+                            </span>
+                          </div>
+                          {billingForm.defaultInvoiceType === 'gst' && (
+                            <CheckCircle2 className="w-5 h-5 text-[#1F4E8C] shrink-0" />
+                          )}
+                        </div>
+                      </div>
+                      <span className="text-sm text-[#4C555E]">
+                        Includes CGST/SGST breakup, HSN summary table, and buyer GSTIN fields.
+                      </span>
+                    </button>
 
-              <div className="p-4 bg-white border border-[#D8E1EC] rounded-xl flex items-center justify-between shadow-2xs hover:border-[#94A3B8] transition-all">
-                <div className="pr-4 space-y-1">
-                  <div className="flex items-center gap-2.5">
-                    <span className="text-sm font-extrabold text-[#172B4D]">
-                      Qty, Free, Rate, and Remark Are Purely Optional:
-                    </span>
-                    <span className={`text-[10px] px-2 py-0.5 rounded-full font-bold uppercase tracking-wider ${
-                      billingForm.quickSearchAdd !== false
-                        ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
-                        : 'bg-amber-50 text-amber-700 border border-amber-200'
-                    }`}>
-                      {billingForm.quickSearchAdd !== false ? 'Enabled (Fast Add)' : 'Disabled (Step-by-Step)'}
-                    </span>
+                    <button
+                      type="button"
+                      onClick={() => handleToggleBillingSetting('defaultInvoiceType', 'simple')}
+                      className={`text-left p-4 rounded-[6px] flex flex-col justify-between gap-2 h-full cursor-pointer transition-colors ${
+                        billingForm.defaultInvoiceType === 'simple'
+                          ? 'bg-[#ECF0FF] border-2 border-[#1F4E8C]'
+                          : 'bg-white border border-[#CDD2D6] hover:bg-[#EDEFF0]'
+                      }`}
+                    >
+                      <div className="flex flex-col gap-1">
+                        <div className="flex items-start justify-between gap-2">
+                          <div className="flex flex-col gap-0.5">
+                            <span className="text-[15px] font-semibold text-[#171B1F]">Simple Retail Cash Memo</span>
+                            <span className={`text-sm font-medium ${billingForm.defaultInvoiceType === 'simple' ? 'text-[#1F4E8C]' : 'text-[#4C555E]'}`}>
+                              {billingForm.defaultInvoiceType === 'simple' ? 'Active Default' : 'Fast Retail'}
+                            </span>
+                          </div>
+                          {billingForm.defaultInvoiceType === 'simple' && (
+                            <CheckCircle2 className="w-5 h-5 text-[#1F4E8C] shrink-0" />
+                          )}
+                        </div>
+                      </div>
+                      <span className="text-sm text-[#4C555E]">
+                        Fast counter retail memo with MRP, rate, discount, and net payable total.
+                      </span>
+                    </button>
                   </div>
-                  <p className="text-xs text-[#64748B] leading-relaxed">
-                    {billingForm.quickSearchAdd !== false
-                      ? 'When enabled, scanning or selecting an item instantly adds it to the bill with Qty 1 and refocuses search. Quantity, Free, Rate, and Remark are purely optional.'
-                      : 'When disabled, selecting an item populates the input bar and lets you navigate sequentially through Qty → Rate → Remark with the Enter key before adding.'}
-                  </p>
                 </div>
-                <label className="relative inline-flex items-center cursor-pointer shrink-0">
-                  <input
-                    type="checkbox"
-                    checked={billingForm.quickSearchAdd !== false}
-                    onChange={(e) => handleToggleBillingSetting('quickSearchAdd', e.target.checked)}
-                    className="sr-only peer"
-                  />
-                  <div className="w-11 h-6 bg-gray-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-[#2563EB]"></div>
-                </label>
-              </div>
 
-              <div className="mt-3 p-4 bg-white border border-[#D8E1EC] rounded-xl flex items-center justify-between shadow-2xs hover:border-[#94A3B8] transition-all">
-                <div className="pr-4 space-y-1">
-                  <div className="flex items-center gap-2.5">
-                    <span className="text-sm font-extrabold text-[#172B4D]">
-                      Restrict Zero Stock Billing:
-                    </span>
-                    <span className={`text-[10px] px-2 py-0.5 rounded-full font-bold uppercase tracking-wider ${
-                      billingForm.restrictZeroStockBilling === true
-                        ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
-                        : 'bg-slate-100 text-slate-600 border border-slate-200'
-                    }`}>
-                      {billingForm.restrictZeroStockBilling === true ? 'ON (Blocked)' : 'OFF (Allowed)'}
-                    </span>
-                  </div>
-                  <p className="text-xs text-[#64748B] leading-relaxed">
-                    {billingForm.restrictZeroStockBilling === true
-                      ? 'Blocks adding or billing products with 0 or insufficient stock across POS search, barcode scan, cart qty edits, and final checkout.'
-                      : 'Allows billing items even when available stock is 0 or negative.'}
-                  </p>
-                </div>
-                <label className="relative inline-flex items-center cursor-pointer shrink-0">
-                  <input
-                    type="checkbox"
-                    checked={billingForm.restrictZeroStockBilling === true}
-                    onChange={(e) => handleToggleBillingSetting('restrictZeroStockBilling', e.target.checked)}
-                    className="sr-only peer"
-                  />
-                  <div className="w-11 h-6 bg-gray-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-[#2563EB]"></div>
-                </label>
-              </div>
+                <div className="border-t border-[#CDD2D6] pt-4 flex flex-col gap-3">
+                  <span className="text-lg font-semibold text-[#171B1F]">Counter Toolbar Display &amp; Specialized Modes</span>
 
-              <div className="mt-3 p-4 bg-white border border-[#D8E1EC] rounded-xl flex items-center justify-between shadow-2xs hover:border-[#94A3B8] transition-all">
-                <div className="pr-4 space-y-1">
-                  <div className="flex items-center gap-2.5">
-                    <span className="text-sm font-extrabold text-[#172B4D]">
-                      Update Selling Price (SP) from Sales Cart:
-                    </span>
-                    <span className={`text-[10px] px-2 py-0.5 rounded-full font-bold uppercase tracking-wider ${
-                      billingForm.updateSpFromSalesCart === true
-                        ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
-                        : 'bg-slate-100 text-slate-600 border border-slate-200'
-                    }`}>
-                      {billingForm.updateSpFromSalesCart === true ? 'ON (Auto-Sync SP)' : 'OFF (Bill Only)'}
-                    </span>
-                  </div>
-                  <p className="text-xs text-[#64748B] leading-relaxed">
-                    {billingForm.updateSpFromSalesCart === true
-                      ? 'Editing an item’s Selling Rate in the sales cart automatically updates the product’s master SP in Supabase for future bills.'
-                      : 'Editing rate in the sales cart applies only to the current bill without changing the product’s saved Selling Price.'}
-                  </p>
-                </div>
-                <label className="relative inline-flex items-center cursor-pointer shrink-0">
-                  <input
-                    type="checkbox"
-                    checked={billingForm.updateSpFromSalesCart === true}
-                    onChange={(e) => handleToggleBillingSetting('updateSpFromSalesCart', e.target.checked)}
-                    className="sr-only peer"
-                  />
-                  <div className="w-11 h-6 bg-gray-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-[#2563EB]"></div>
-                </label>
-              </div>
-            </div>
-
-            {/* Counter Document Display Settings */}
-            <div>
-              <div className="border-b border-[#D8E1EC] pb-2 mb-3">
-                <h3 className="text-sm font-extrabold text-[#172B4D] uppercase tracking-wider">
-                  Counter Toolbar Display & Specialized Modes
-                </h3>
-              </div>
-              <p className="text-xs text-[#64748B] mb-3">
-                Keep the counter clean with only <b>GST</b> and <b>Simple</b>, or enable specialized statutory documents as needed.
-              </p>
-
-              <div className="space-y-3">
-                {/* Master Switch: Show Advanced Document Types */}
-                <div className="p-3.5 bg-white border border-[#D8E1EC] rounded-xl flex items-center justify-between shadow-2xs">
-                  <div>
-                    <div className="text-xs font-bold text-[#172B4D]">
-                      Show Advanced Document Types at Counter
+                  <div className="p-4 border border-[#CDD2D6] flex items-center justify-between gap-4">
+                    <div className="flex flex-col gap-1">
+                      <div className="flex items-center gap-2">
+                        <span className="text-[15px] font-medium text-[#171B1F]">Show Advanced Document Types at Counter</span>
+                        <span className={`px-2 py-0.5 rounded-[6px] border text-sm font-medium ${billingForm.showAdvancedModes ? 'bg-[#E7F6EC] border-[#15803D] text-[#171B1F]' : 'bg-[#EDEFF0] border-[#CDD2D6] text-[#4C555E]'}`}>
+                          {billingForm.showAdvancedModes ? 'On' : 'Off'}
+                        </span>
+                      </div>
+                      <span className="text-sm text-[#4C555E]">
+                        Expose Quotation / Estimate, Delivery Challan, and Sales Return tabs directly on the billing screen.
+                      </span>
                     </div>
-                    <div className="text-[11px] text-[#64748B]">
-                      When disabled, the counter bar cleanly shows only <b>GST</b> and <b>Simple</b> buttons.
-                    </div>
+                    <label className="relative inline-flex items-center cursor-pointer shrink-0">
+                      <input
+                        type="checkbox"
+                        checked={billingForm.showAdvancedModes}
+                        onChange={(e) => handleToggleBillingSetting('showAdvancedModes', e.target.checked)}
+                        className="sr-only peer"
+                      />
+                      <div className="w-12 h-7 rounded-[6px] bg-[#EDEFF0] border border-[#CDD2D6] peer-checked:bg-[#1F4E8C] peer-checked:border-[#1F4E8C] relative transition-colors after:content-[''] after:absolute after:top-1 after:left-1 after:w-5 after:h-5 after:rounded-[4px] after:bg-[#4C555E] peer-checked:after:bg-white peer-checked:after:translate-x-5 after:transition-transform"></div>
+                    </label>
                   </div>
-                  <label className="relative inline-flex items-center cursor-pointer">
+
+                  {billingForm.showAdvancedModes && (
+                    <div className="pl-4 border-l-2 border-[#1F4E8C] space-y-2.5">
+                      <div className="p-3 bg-[#EDEFF0]/40 border border-[#CDD2D6] flex items-center justify-between gap-3">
+                        <div>
+                          <div className="text-sm font-medium text-[#171B1F]">Bill of Supply (B.O.S - CGST Rule 49)</div>
+                          <div className="text-xs text-[#4C555E]">For GST Composition Scheme dealers and tax-exempt supplies.</div>
+                        </div>
+                        <label className="relative inline-flex items-center cursor-pointer shrink-0">
+                          <input type="checkbox" checked={billingForm.enableBos} onChange={(e) => handleToggleBillingSetting('enableBos', e.target.checked)} className="sr-only peer" />
+                          <div className="w-10 h-6 rounded-[6px] bg-[#EDEFF0] border border-[#CDD2D6] peer-checked:bg-[#1F4E8C] peer-checked:border-[#1F4E8C] relative transition-colors after:content-[''] after:absolute after:top-0.5 after:left-0.5 after:w-4 after:h-4 after:rounded-[4px] after:bg-[#4C555E] peer-checked:after:bg-white peer-checked:after:translate-x-4 after:transition-transform"></div>
+                        </label>
+                      </div>
+                      <div className="p-3 bg-[#EDEFF0]/40 border border-[#CDD2D6] flex items-center justify-between gap-3">
+                        <div>
+                          <div className="text-sm font-medium text-[#171B1F]">Delivery Challan (CGST Rule 55)</div>
+                          <div className="text-xs text-[#4C555E]">For Goods on Approval, Godown Transfers, or Job Work.</div>
+                        </div>
+                        <label className="relative inline-flex items-center cursor-pointer shrink-0">
+                          <input type="checkbox" checked={billingForm.enableChallan} onChange={(e) => handleToggleBillingSetting('enableChallan', e.target.checked)} className="sr-only peer" />
+                          <div className="w-10 h-6 rounded-[6px] bg-[#EDEFF0] border border-[#CDD2D6] peer-checked:bg-[#1F4E8C] peer-checked:border-[#1F4E8C] relative transition-colors after:content-[''] after:absolute after:top-0.5 after:left-0.5 after:w-4 after:h-4 after:rounded-[4px] after:bg-[#4C555E] peer-checked:after:bg-white peer-checked:after:translate-x-4 after:transition-transform"></div>
+                        </label>
+                      </div>
+                      <div className="p-3 bg-[#EDEFF0]/40 border border-[#CDD2D6] flex items-center justify-between gap-3">
+                        <div>
+                          <div className="text-sm font-medium text-[#171B1F]">Quotation / Price Estimate</div>
+                          <div className="text-xs text-[#4C555E]">Formal cost quotation without deducting inventory.</div>
+                        </div>
+                        <label className="relative inline-flex items-center cursor-pointer shrink-0">
+                          <input type="checkbox" checked={billingForm.enableEstimate} onChange={(e) => handleToggleBillingSetting('enableEstimate', e.target.checked)} className="sr-only peer" />
+                          <div className="w-10 h-6 rounded-[6px] bg-[#EDEFF0] border border-[#CDD2D6] peer-checked:bg-[#1F4E8C] peer-checked:border-[#1F4E8C] relative transition-colors after:content-[''] after:absolute after:top-0.5 after:left-0.5 after:w-4 after:h-4 after:rounded-[4px] after:bg-[#4C555E] peer-checked:after:bg-white peer-checked:after:translate-x-4 after:transition-transform"></div>
+                        </label>
+                      </div>
+                    </div>
+                  )}
+
+                  <div className="p-4 border border-[#CDD2D6] flex items-center justify-between gap-4">
+                    <div className="flex flex-col gap-1">
+                      <div className="flex items-center gap-2">
+                        <span className="text-[15px] font-medium text-[#171B1F]">Allow Interstate IGST Billing Checkbox</span>
+                        <span className={`px-2 py-0.5 rounded-[6px] border text-sm font-medium ${billingForm.enableIgst ? 'bg-[#E7F6EC] border-[#15803D] text-[#171B1F]' : 'bg-[#EDEFF0] border-[#CDD2D6] text-[#4C555E]'}`}>
+                          {billingForm.enableIgst ? 'On' : 'Off'}
+                        </span>
+                      </div>
+                      <span className="text-sm text-[#4C555E]">
+                        Shows the IGST checkbox on the counter for out-of-state customer sales.
+                      </span>
+                    </div>
+                    <label className="relative inline-flex items-center cursor-pointer shrink-0">
+                      <input
+                        type="checkbox"
+                        checked={billingForm.enableIgst}
+                        onChange={(e) => handleToggleBillingSetting('enableIgst', e.target.checked)}
+                        className="sr-only peer"
+                      />
+                      <div className="w-12 h-7 rounded-[6px] bg-[#EDEFF0] border border-[#CDD2D6] peer-checked:bg-[#1F4E8C] peer-checked:border-[#1F4E8C] relative transition-colors after:content-[''] after:absolute after:top-1 after:left-1 after:w-5 after:h-5 after:rounded-[4px] after:bg-[#4C555E] peer-checked:after:bg-white peer-checked:after:translate-x-5 after:transition-transform"></div>
+                    </label>
+                  </div>
+                </div>
+              </div>
+
+              {/* Right: Fast Billing & Product Entry Workflow */}
+              <div className="flex flex-col divide-y divide-[#CDD2D6]">
+                <div className="px-4 py-2.5 bg-[#EDEFF0] border-b border-[#CDD2D6]">
+                  <span className="text-[15px] font-semibold text-[#171B1F]">Fast Billing &amp; Product Entry Workflow</span>
+                </div>
+
+                <div className="p-4 flex items-center justify-between gap-4">
+                  <div className="flex flex-col gap-1">
+                    <div className="flex items-center gap-2">
+                      <span className="text-[15px] font-medium text-[#171B1F]">Qty, Free, Rate, and Remark Are Purely Optional</span>
+                      <span className={`px-2 py-0.5 rounded-[6px] border text-sm font-medium ${billingForm.quickSearchAdd !== false ? 'bg-[#E7F6EC] border-[#15803D] text-[#171B1F]' : 'bg-[#EDEFF0] border-[#CDD2D6] text-[#4C555E]'}`}>
+                        {billingForm.quickSearchAdd !== false ? 'On' : 'Off'}
+                      </span>
+                    </div>
+                    <span className="text-sm text-[#4C555E]">
+                      Pressing Enter or scanning a barcode adds 1 unit immediately without stopping at quantity or rate inputs.
+                    </span>
+                  </div>
+                  <label className="relative inline-flex items-center cursor-pointer shrink-0">
                     <input
                       type="checkbox"
-                      checked={billingForm.showAdvancedModes}
-                      onChange={(e) => handleToggleBillingSetting('showAdvancedModes', e.target.checked)}
+                      checked={billingForm.quickSearchAdd !== false}
+                      onChange={(e) => handleToggleBillingSetting('quickSearchAdd', e.target.checked)}
                       className="sr-only peer"
                     />
-                    <div className="w-9 h-5 bg-gray-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-[#2563EB]"></div>
+                    <div className="w-12 h-7 rounded-[6px] bg-[#EDEFF0] border border-[#CDD2D6] peer-checked:bg-[#1F4E8C] peer-checked:border-[#1F4E8C] relative transition-colors after:content-[''] after:absolute after:top-1 after:left-1 after:w-5 after:h-5 after:rounded-[4px] after:bg-[#4C555E] peer-checked:after:bg-white peer-checked:after:translate-x-5 after:transition-transform"></div>
                   </label>
                 </div>
 
-                {/* Sub-options when enabled */}
-                {billingForm.showAdvancedModes && (
-                  <div className="ml-4 pl-4 border-l-2 border-[#BFDBFE] space-y-2.5">
-                    {/* B.O.S */}
-                    <div className="p-3 bg-white border border-[#D8E1EC] rounded-xl flex items-center justify-between">
-                      <div>
-                        <div className="text-xs font-bold text-[#172B4D]">
-                          Bill of Supply (B.O.S - CGST Rule 49)
-                        </div>
-                        <div className="text-[11px] text-[#64748B]">
-                          For GST Composition Scheme dealers and 100% tax-exempt supplies.
-                        </div>
-                      </div>
-                      <label className="relative inline-flex items-center cursor-pointer">
-                        <input
-                          type="checkbox"
-                          checked={billingForm.enableBos}
-                          onChange={(e) => handleToggleBillingSetting('enableBos', e.target.checked)}
-                          className="sr-only peer"
-                        />
-                        <div className="w-9 h-5 bg-gray-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-[#0284C7]"></div>
-                      </label>
+                <div className="p-4 flex items-center justify-between gap-4">
+                  <div className="flex flex-col gap-1">
+                    <div className="flex items-center gap-2">
+                      <span className="text-[15px] font-medium text-[#171B1F]">Restrict Zero Stock Billing</span>
+                      <span className={`px-2 py-0.5 rounded-[6px] border text-sm font-medium ${billingForm.restrictZeroStockBilling === true ? 'bg-[#E7F6EC] border-[#15803D] text-[#171B1F]' : 'bg-[#EDEFF0] border-[#CDD2D6] text-[#4C555E]'}`}>
+                        {billingForm.restrictZeroStockBilling === true ? 'On' : 'Off'}
+                      </span>
                     </div>
-
-                    {/* Delivery Challan */}
-                    <div className="p-3 bg-white border border-[#D8E1EC] rounded-xl flex items-center justify-between">
-                      <div>
-                        <div className="text-xs font-bold text-[#172B4D]">
-                          Delivery Challan (CGST Rule 55)
-                        </div>
-                        <div className="text-[11px] text-[#64748B]">
-                          For Goods on Approval, Godown/Branch Transfers, or Job Work without sale.
-                        </div>
-                      </div>
-                      <label className="relative inline-flex items-center cursor-pointer">
-                        <input
-                          type="checkbox"
-                          checked={billingForm.enableChallan}
-                          onChange={(e) => handleToggleBillingSetting('enableChallan', e.target.checked)}
-                          className="sr-only peer"
-                        />
-                        <div className="w-9 h-5 bg-gray-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-[#7C3AED]"></div>
-                      </label>
-                    </div>
-
-                    {/* Quotation / Estimate */}
-                    <div className="p-3 bg-white border border-[#D8E1EC] rounded-xl flex items-center justify-between">
-                      <div>
-                        <div className="text-xs font-bold text-[#172B4D]">
-                          Quotation / Price Estimate
-                        </div>
-                        <div className="text-[11px] text-[#64748B]">
-                          Formal cost quotation without deducting inventory or recording sales revenue.
-                        </div>
-                      </div>
-                      <label className="relative inline-flex items-center cursor-pointer">
-                        <input
-                          type="checkbox"
-                          checked={billingForm.enableEstimate}
-                          onChange={(e) => handleToggleBillingSetting('enableEstimate', e.target.checked)}
-                          className="sr-only peer"
-                        />
-                        <div className="w-9 h-5 bg-gray-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-[#D97706]"></div>
-                      </label>
-                    </div>
+                    <span className="text-sm text-[#4C555E]">
+                      Prevent saving an invoice when any cart line item exceeds available stock.
+                    </span>
                   </div>
-                )}
-
-                {/* Interstate IGST Toggle */}
-                <div className="p-3.5 bg-white border border-[#D8E1EC] rounded-xl flex items-center justify-between shadow-2xs">
-                  <div>
-                    <div className="text-xs font-bold text-[#172B4D]">
-                      Allow Interstate IGST Billing Checkbox
-                    </div>
-                    <div className="text-[11px] text-[#64748B]">
-                      Shows the "IGST" checkbox on the counter for out-of-state customer sales.
-                    </div>
-                  </div>
-                  <label className="relative inline-flex items-center cursor-pointer">
+                  <label className="relative inline-flex items-center cursor-pointer shrink-0">
                     <input
                       type="checkbox"
-                      checked={billingForm.enableIgst}
-                      onChange={(e) => handleToggleBillingSetting('enableIgst', e.target.checked)}
+                      checked={billingForm.restrictZeroStockBilling === true}
+                      onChange={(e) => handleToggleBillingSetting('restrictZeroStockBilling', e.target.checked)}
                       className="sr-only peer"
                     />
-                    <div className="w-9 h-5 bg-gray-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-[#2563EB]"></div>
+                    <div className="w-12 h-7 rounded-[6px] bg-[#EDEFF0] border border-[#CDD2D6] peer-checked:bg-[#1F4E8C] peer-checked:border-[#1F4E8C] relative transition-colors after:content-[''] after:absolute after:top-1 after:left-1 after:w-5 after:h-5 after:rounded-[4px] after:bg-[#4C555E] peer-checked:after:bg-white peer-checked:after:translate-x-5 after:transition-transform"></div>
+                  </label>
+                </div>
+
+                <div className="p-4 flex items-center justify-between gap-4">
+                  <div className="flex flex-col gap-1">
+                    <div className="flex items-center gap-2">
+                      <span className="text-[15px] font-medium text-[#171B1F]">Update Selling Price (SP) from Sales Cart</span>
+                      <span className={`px-2 py-0.5 rounded-[6px] border text-sm font-medium ${billingForm.updateSpFromSalesCart === true ? 'bg-[#E7F6EC] border-[#15803D] text-[#171B1F]' : 'bg-[#EDEFF0] border-[#CDD2D6] text-[#4C555E]'}`}>
+                        {billingForm.updateSpFromSalesCart === true ? 'On' : 'Off'}
+                      </span>
+                    </div>
+                    <span className="text-sm text-[#4C555E]">
+                      Sync manual rate overrides in the billing cart back to the master product catalog.
+                    </span>
+                  </div>
+                  <label className="relative inline-flex items-center cursor-pointer shrink-0">
+                    <input
+                      type="checkbox"
+                      checked={billingForm.updateSpFromSalesCart === true}
+                      onChange={(e) => handleToggleBillingSetting('updateSpFromSalesCart', e.target.checked)}
+                      className="sr-only peer"
+                    />
+                    <div className="w-12 h-7 rounded-[6px] bg-[#EDEFF0] border border-[#CDD2D6] peer-checked:bg-[#1F4E8C] peer-checked:border-[#1F4E8C] relative transition-colors after:content-[''] after:absolute after:top-1 after:left-1 after:w-5 after:h-5 after:rounded-[4px] after:bg-[#4C555E] peer-checked:after:bg-white peer-checked:after:translate-x-5 after:transition-transform"></div>
                   </label>
                 </div>
               </div>
             </div>
 
             {/* WhatsApp & Digital Bill Dispatch Settings */}
-            <div>
+            <div className="p-4 space-y-3">
               <div className="border-b border-[#D8E1EC] pb-2 mb-3">
                 <h3 className="text-sm font-extrabold text-[#172B4D] uppercase tracking-wider flex items-center gap-2">
                   <MessageCircle className="w-4 h-4 text-[#16A34A]" />
@@ -2094,573 +2068,467 @@ export const SettingsSection: React.FC<SettingsSectionProps> = ({ onToast }) => 
         )}
 
         {activeTab === 'print' && (
-          <form onSubmit={handleSavePrintSettings} className="max-w-3xl space-y-6">
-            <div>
-              <h3 className="text-sm font-extrabold text-[#172B4D] uppercase tracking-wider border-b border-[#D8E1EC] pb-2 mb-3">
-                Default Invoice Paper Size & Format
-              </h3>
-              <p className="text-xs text-[#64748B] mb-4">
-                Select the default paper format used for all invoice prints, billing shortcuts [F9], and receipts.
-              </p>
-
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-                {/* 80mm Receipt Roll */}
-                <div
-                  onClick={() => handleSelectPaperSize('80mm')}
-                  className={`p-4 rounded-xl border-2 cursor-pointer transition-all flex flex-col justify-between ${
-                    printForm.paperSize === '80mm' || printForm.paperSize === 'Thermal'
-                      ? 'border-[#2563EB] bg-[#EFF6FF] shadow-xs ring-2 ring-[#2563EB]/20'
-                      : 'border-[#D8E1EC] bg-white hover:border-[#94A3B8] hover:bg-[#F8FAFC]'
-                  }`}
-                >
-                  <div>
-                    <div className="flex items-center justify-between mb-2">
-                      <div className="flex items-center gap-2">
-                        <Receipt className={`w-5 h-5 ${printForm.paperSize === '80mm' || printForm.paperSize === 'Thermal' ? 'text-[#2563EB]' : 'text-[#64748B]'}`} />
-                        <span className="font-extrabold text-sm text-[#0F172A]">80mm Receipt Roll</span>
-                      </div>
-                      {(printForm.paperSize === '80mm' || printForm.paperSize === 'Thermal') && (
-                        <CheckCircle2 className="w-5 h-5 text-[#2563EB]" />
-                      )}
-                    </div>
-                    <span className="inline-block px-2 py-0.5 text-[10px] font-bold bg-[#DBEAFE] text-[#1E40AF] rounded mb-2">
-                      Thermal / Plain Receipt
-                    </span>
-                    <p className="text-xs text-[#475569] leading-relaxed">
-                      Compact 80mm (3-inch) roll paper format. Ideal for high-speed retail billing, thermal receipt printers, and plain counter slips.
-                    </p>
-                  </div>
-                  <div className="mt-4 pt-2 border-t border-[#D8E1EC]/60 text-[10px] font-mono font-bold text-[#64748B]">
-                    Width: 80mm (Continuous)
-                  </div>
+          <form id="print-settings-form" onSubmit={handleSavePrintSettings} className="grid grid-cols-1 md:grid-cols-[1fr_400px] gap-4 items-start">
+            {/* Left Column: Paper Format, Silent Printing Engine & Hardware Printers */}
+            <div className="flex flex-col gap-3">
+              {/* 1. Default Invoice Paper Size & Format */}
+              <div className="bg-white border border-[#CDD2D6] p-4 flex flex-col gap-3">
+                <div className="flex items-center justify-between gap-2">
+                  <h3 className="text-lg font-semibold text-[#171B1F]">
+                    Default invoice paper size &amp; format
+                  </h3>
+                  <span className="text-sm font-medium text-[#4C555E]">Used for [F9] &amp; receipts</span>
                 </div>
 
-                {/* A5 Landscape / Half-Letter */}
-                <div
-                  onClick={() => handleSelectPaperSize('A5')}
-                  className={`p-4 rounded-xl border-2 cursor-pointer transition-all flex flex-col justify-between ${
-                    printForm.paperSize === 'A5'
-                      ? 'border-[#2563EB] bg-[#EFF6FF] shadow-xs ring-2 ring-[#2563EB]/20'
-                      : 'border-[#D8E1EC] bg-white hover:border-[#94A3B8] hover:bg-[#F8FAFC]'
-                  }`}
-                >
-                  <div>
-                    <div className="flex items-center justify-between mb-2">
-                      <div className="flex items-center gap-2">
-                        <FileText className={`w-5 h-5 ${printForm.paperSize === 'A5' ? 'text-[#2563EB]' : 'text-[#64748B]'}`} />
-                        <span className="font-extrabold text-sm text-[#0F172A]">A5 Half-Sheet</span>
-                      </div>
-                      {printForm.paperSize === 'A5' && (
-                        <CheckCircle2 className="w-5 h-5 text-[#2563EB]" />
-                      )}
-                    </div>
-                    <span className="inline-block px-2 py-0.5 text-[10px] font-bold bg-[#E0E7FF] text-[#3730A3] rounded mb-2">
-                      Standard Retail
-                    </span>
-                    <p className="text-xs text-[#475569] leading-relaxed">
-                      Standard wholesale A5 retail format. Includes full item breakdown, HSN codes, Scheme discounts, and bank details.
-                    </p>
-                  </div>
-                  <div className="mt-4 pt-2 border-t border-[#D8E1EC]/60 text-[10px] font-mono font-bold text-[#64748B]">
-                    Dimensions: 148 × 210 mm
-                  </div>
-                </div>
-
-                {/* A4 Full Sheet */}
-                <div
-                  onClick={() => handleSelectPaperSize('A4')}
-                  className={`p-4 rounded-xl border-2 cursor-pointer transition-all flex flex-col justify-between ${
-                    printForm.paperSize === 'A4'
-                      ? 'border-[#2563EB] bg-[#EFF6FF] shadow-xs ring-2 ring-[#2563EB]/20'
-                      : 'border-[#D8E1EC] bg-white hover:border-[#94A3B8] hover:bg-[#F8FAFC]'
-                  }`}
-                >
-                  <div>
-                    <div className="flex items-center justify-between mb-2">
-                      <div className="flex items-center gap-2">
-                        <Printer className={`w-5 h-5 ${printForm.paperSize === 'A4' ? 'text-[#2563EB]' : 'text-[#64748B]'}`} />
-                        <span className="font-extrabold text-sm text-[#0F172A]">A4 Full Sheet</span>
-                      </div>
-                      {printForm.paperSize === 'A4' && (
-                        <CheckCircle2 className="w-4 h-4 text-[#2563EB]" />
-                      )}
-                    </div>
-                    <span className="inline-block px-2 py-0.5 text-[10px] font-bold bg-[#F1F5F9] text-[#475569] rounded mb-2">
-                      Accounting / Filing
-                    </span>
-                    <p className="text-xs text-[#475569] leading-relaxed">
-                      Full-page standard office sheet. Spacious layout for large invoices with 30+ items, GST summary slabs, and formal tax audit records.
-                    </p>
-                  </div>
-                  <div className="mt-4 pt-2 border-t border-[#D8E1EC]/60 text-[10px] font-mono font-bold text-[#64748B]">
-                    Dimensions: 210 × 297 mm
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            {/* Silent Print Engine Selection */}
-            <div>
-              <h3 className="text-sm font-extrabold text-[#172B4D] uppercase tracking-wider border-b border-[#D8E1EC] pb-2 mb-3 flex items-center gap-2">
-                <Zap className="w-4 h-4 text-[#2563EB]" />
-                Silent Printing Engine & Hardware Mode
-              </h3>
-              <p className="text-xs text-[#64748B] mb-3">
-                Choose how WebRajya communicates with your receipt printer to bypass the Chrome print dialog.
-              </p>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 mb-4">
-                {/* Auto Dual-Mode */}
-                <div
-                  onClick={() => handleSelectPrintEngine('auto')}
-                  className={`p-3.5 rounded-xl border-2 cursor-pointer transition-all flex flex-col justify-between ${
-                    (printForm.printEngine || 'auto') === 'auto'
-                      ? 'border-[#2563EB] bg-[#EFF6FF] shadow-xs ring-2 ring-[#2563EB]/20'
-                      : 'border-[#D8E1EC] bg-white hover:border-[#94A3B8] hover:bg-[#F8FAFC]'
-                  }`}
-                >
-                  <div>
-                    <div className="flex items-center justify-between mb-1.5">
-                      <div className="flex items-center gap-2">
-                        <Zap className={`w-4 h-4 ${(printForm.printEngine || 'auto') === 'auto' ? 'text-[#2563EB]' : 'text-[#64748B]'}`} />
-                        <span className="font-extrabold text-xs text-[#0F172A]">Auto Dual-Mode</span>
-                      </div>
-                      {(printForm.printEngine || 'auto') === 'auto' && (
-                        <CheckCircle2 className="w-4 h-4 text-[#2563EB]" />
-                      )}
-                    </div>
-                    <span className="inline-block px-1.5 py-0.5 text-[9px] font-black uppercase bg-[#DCFCE7] text-[#15803D] rounded mb-1.5">
-                      Recommended
-                    </span>
-                    <p className="text-[11px] text-[#475569] leading-relaxed">
-                      Automatically prints 100% silently via USB or Bluetooth if connected; gracefully falls back to browser/kiosk print.
-                    </p>
-                  </div>
-                </div>
-
-                {/* Direct USB WebUSB */}
-                <div
-                  onClick={() => handleSelectPrintEngine('usb')}
-                  className={`p-3.5 rounded-xl border-2 cursor-pointer transition-all flex flex-col justify-between ${
-                    printForm.printEngine === 'usb'
-                      ? 'border-[#2563EB] bg-[#EFF6FF] shadow-xs ring-2 ring-[#2563EB]/20'
-                      : 'border-[#D8E1EC] bg-white hover:border-[#94A3B8] hover:bg-[#F8FAFC]'
-                  }`}
-                >
-                  <div>
-                    <div className="flex items-center justify-between mb-1.5">
-                      <div className="flex items-center gap-2">
-                        <Usb className={`w-4 h-4 ${printForm.printEngine === 'usb' ? 'text-[#2563EB]' : 'text-[#64748B]'}`} />
-                        <span className="font-extrabold text-xs text-[#0F172A]">Direct USB Cable</span>
-                      </div>
-                      {printForm.printEngine === 'usb' && (
-                        <CheckCircle2 className="w-4 h-4 text-[#2563EB]" />
-                      )}
-                    </div>
-                    <span className="inline-block px-1.5 py-0.5 text-[9px] font-black uppercase bg-[#DBEAFE] text-[#1E40AF] rounded mb-1.5">
-                      Zero Print Dialog
-                    </span>
-                    <p className="text-[11px] text-[#475569] leading-relaxed">
-                      Sends raw ESC/POS binary bytes straight over the USB wire. Triggers instant printing, auto-cutter, and cash drawer kick.
-                    </p>
-                  </div>
-                </div>
-
-                {/* Wireless Bluetooth */}
-                <div
-                  onClick={() => handleSelectPrintEngine('bluetooth')}
-                  className={`p-3.5 rounded-xl border-2 cursor-pointer transition-all flex flex-col justify-between ${
-                    printForm.printEngine === 'bluetooth'
-                      ? 'border-[#7C3AED] bg-[#FAF5FF] shadow-xs ring-2 ring-[#7C3AED]/20'
-                      : 'border-[#D8E1EC] bg-white hover:border-[#94A3B8] hover:bg-[#F8FAFC]'
-                  }`}
-                >
-                  <div>
-                    <div className="flex items-center justify-between mb-1.5">
-                      <div className="flex items-center gap-2">
-                        <Bluetooth className={`w-4 h-4 ${printForm.printEngine === 'bluetooth' ? 'text-[#7C3AED]' : 'text-[#64748B]'}`} />
-                        <span className="font-extrabold text-xs text-[#0F172A]">Wireless Bluetooth</span>
-                      </div>
-                      {printForm.printEngine === 'bluetooth' && (
-                        <CheckCircle2 className="w-4 h-4 text-[#7C3AED]" />
-                      )}
-                    </div>
-                    <span className="inline-block px-1.5 py-0.5 text-[9px] font-black uppercase bg-[#EDE9FE] text-[#6D28D9] rounded mb-1.5">
-                      Mobile & Tablet
-                    </span>
-                    <p className="text-[11px] text-[#475569] leading-relaxed">
-                      Connects wirelessly over Web Bluetooth to portable 58mm or 80mm ESC/POS printers. Perfect for phone billing counters.
-                    </p>
-                  </div>
-                </div>
-
-                {/* Browser Kiosk Mode */}
-                <div
-                  onClick={() => handleSelectPrintEngine('browser')}
-                  className={`p-3.5 rounded-xl border-2 cursor-pointer transition-all flex flex-col justify-between ${
-                    printForm.printEngine === 'browser'
-                      ? 'border-[#2563EB] bg-[#EFF6FF] shadow-xs ring-2 ring-[#2563EB]/20'
-                      : 'border-[#D8E1EC] bg-white hover:border-[#94A3B8] hover:bg-[#F8FAFC]'
-                  }`}
-                >
-                  <div>
-                    <div className="flex items-center justify-between mb-1.5">
-                      <div className="flex items-center gap-2">
-                        <Printer className={`w-4 h-4 ${printForm.printEngine === 'browser' ? 'text-[#2563EB]' : 'text-[#64748B]'}`} />
-                        <span className="font-extrabold text-xs text-[#0F172A]">Browser / Kiosk</span>
-                      </div>
-                      {printForm.printEngine === 'browser' && (
-                        <CheckCircle2 className="w-4 h-4 text-[#2563EB]" />
-                      )}
-                    </div>
-                    <span className="inline-block px-1.5 py-0.5 text-[9px] font-black uppercase bg-[#F1F5F9] text-[#475569] rounded mb-1.5">
-                      Standard Spooler
-                    </span>
-                    <p className="text-[11px] text-[#475569] leading-relaxed">
-                      Uses the operating system's standard print driver. Silent when Chrome is launched with the <code className="text-[#2563EB] font-bold">--kiosk-printing</code> flag.
-                    </p>
-                  </div>
-                </div>
-              </div>
-
-              {/* Windows Native Silent Spooler Card (when running inside Desktop App) */}
-              {isInsideElectron && (
-                <div className="p-4 bg-gradient-to-r from-blue-50 to-indigo-50 border-2 border-blue-200 rounded-2xl space-y-3.5 mb-4 shadow-xs">
-                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-blue-200/60">
-                    <div className="flex items-center gap-2.5">
-                      <div className="p-2 rounded-xl bg-blue-600 text-white shadow-xs">
-                        <Monitor className="w-5 h-5" />
-                      </div>
-                      <div>
-                        <div className="flex items-center gap-2">
-                          <span className="font-extrabold text-xs text-[#0F172A]">
-                            Windows Native Silent Printer
-                          </span>
-                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-black bg-emerald-100 text-[#15803D]">
-                            <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
-                            0-Click Spooler Active
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-3 items-stretch">
+                  {/* 80mm Receipt Roll */}
+                  <button
+                    type="button"
+                    onClick={() => handleSelectPaperSize('80mm')}
+                    className={`text-left p-3 rounded-[6px] cursor-pointer transition-colors flex flex-col justify-between gap-2 h-full ${
+                      printForm.paperSize === '80mm' || printForm.paperSize === 'Thermal'
+                        ? 'bg-[#ECF0FF] border-2 border-[#1F4E8C]'
+                        : 'bg-white border border-[#CDD2D6] hover:bg-[#EDEFF0]'
+                    }`}
+                  >
+                    <div className="flex flex-col gap-1.5">
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="flex flex-col gap-0.5">
+                          <span className="text-[15px] font-semibold text-[#171B1F]">80mm Receipt Roll</span>
+                          <span className={`text-sm font-medium ${printForm.paperSize === '80mm' || printForm.paperSize === 'Thermal' ? 'text-[#1F4E8C]' : 'text-[#4C555E]'}`}>
+                            Thermal / Plain Receipt
                           </span>
                         </div>
-                        <p className="text-[11px] text-[#64748B] mt-0.5">
-                          Direct hardware spooler integration. Bypasses all browser dialogs completely.
-                        </p>
-                      </div>
-                    </div>
-
-                    <button
-                      type="button"
-                      onClick={handleTestNativePrint}
-                      disabled={isTestingNativePrint}
-                      className="px-3.5 py-2 bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 shadow-xs transition-colors shrink-0 cursor-pointer active:scale-95"
-                    >
-                      <Printer className="w-3.5 h-3.5" />
-                      <span>{isTestingNativePrint ? 'Testing...' : 'Test Windows Silent Print'}</span>
-                    </button>
-                  </div>
-
-                  <div className="flex flex-col sm:flex-row items-start sm:items-center gap-3 pt-1">
-                    <label className="text-xs font-bold text-[#172B4D] shrink-0">Target Windows Printer:</label>
-                    <select
-                      value={selectedNativePrinter}
-                      onChange={(e) => handleSelectNativePrinter(e.target.value)}
-                      className="w-full sm:w-80 px-3 py-1.5 bg-white border border-[#CBD5E1] rounded-lg text-xs font-bold text-[#172B4D] focus:outline-none focus:border-[#2563EB]"
-                    >
-                      <option value="">System Default Printer (Automatic)</option>
-                      {nativePrinters.map((p) => (
-                        <option key={p.name} value={p.name}>
-                          {p.displayName || p.name} {p.isDefault ? '(Default)' : ''}
-                        </option>
-                      ))}
-                    </select>
-                    <span className="text-[11px] text-[#64748B]">
-                      {nativePrinters.length > 0 ? `${nativePrinters.length} printer(s) detected` : 'Detecting printers...'}
-                    </span>
-                  </div>
-                </div>
-              )}
-
-              {/* USB Thermal Printer Hardware Pairing Box */}
-              <div className="p-4 bg-[#F8FAFC] border border-[#CBD5E1] rounded-2xl space-y-3.5">
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-[#E2E8F0]">
-                  <div className="flex items-center gap-2.5">
-                    <div className={`p-2 rounded-xl ${usbStatus.isConnected ? 'bg-emerald-100 text-[#15803D]' : 'bg-slate-200 text-slate-600'}`}>
-                      <Usb className="w-5 h-5" />
-                    </div>
-                    <div>
-                      <div className="flex items-center gap-2">
-                        <span className="font-extrabold text-xs text-[#0F172A]">
-                          USB Thermal Receipt Printer
-                        </span>
-                        {usbStatus.isConnected ? (
-                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-black bg-emerald-100 text-[#15803D]">
-                            <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
-                            Connected
-                          </span>
-                        ) : (
-                          <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-200 text-slate-700">
-                            Not Paired / Unplugged
-                          </span>
+                        {(printForm.paperSize === '80mm' || printForm.paperSize === 'Thermal') && (
+                          <CheckCircle2 className="w-5 h-5 text-[#1F4E8C] shrink-0" />
                         )}
                       </div>
-                      <p className="text-[11px] text-[#64748B] mt-0.5">
-                        {usbStatus.deviceName ? `Active Device: ${usbStatus.deviceName}` : 'Connect your 80mm thermal printer via USB cable to enable 1-click silent printing.'}
-                      </p>
+                      <span className="text-sm text-[#4C555E]">
+                        Compact 3-inch roll format for high-speed retail billing and counter slips.
+                      </span>
                     </div>
-                  </div>
-
-                  <button
-                    type="button"
-                    onClick={handlePairUsb}
-                    disabled={isPairingUsb}
-                    className="px-4 py-2 bg-[#2563EB] hover:bg-[#1D4ED8] disabled:opacity-50 text-white rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 shadow-xs transition-colors shrink-0 cursor-pointer active:scale-95"
-                  >
-                    <Usb className="w-3.5 h-3.5" />
-                    <span>{isPairingUsb ? 'Pairing...' : usbStatus.isConnected ? 'Re-pair USB Printer' : 'Pair USB Printer'}</span>
-                  </button>
-                </div>
-
-                {/* Diagnostics and Hardware Control Action Buttons */}
-                <div className="flex flex-wrap items-center gap-2">
-                  <span className="text-[11px] font-bold text-[#64748B] mr-1">Hardware Tests:</span>
-                  <button
-                    type="button"
-                    onClick={handleTestUsbPrint}
-                    disabled={isTestingUsb}
-                    className="px-3 py-1.5 bg-white hover:bg-[#F1F5F9] text-[#172B4D] border border-[#CBD5E1] rounded-lg text-[11px] font-bold flex items-center gap-1.5 transition-colors cursor-pointer active:scale-95"
-                  >
-                    <Printer className="w-3.5 h-3.5 text-[#2563EB]" />
-                    <span>{isTestingUsb ? 'Printing...' : 'Test Print Receipt'}</span>
+                    <span className="text-sm font-medium text-[#171B1F] tabular-nums pt-2 border-t border-[#CDD2D6]">
+                      Width: 80mm (Continuous)
+                    </span>
                   </button>
 
+                  {/* A5 Half-Sheet */}
                   <button
                     type="button"
-                    onClick={handleTestCut}
-                    className="px-3 py-1.5 bg-white hover:bg-[#F1F5F9] text-[#172B4D] border border-[#CBD5E1] rounded-lg text-[11px] font-bold flex items-center gap-1.5 transition-colors cursor-pointer active:scale-95"
+                    onClick={() => handleSelectPaperSize('A5')}
+                    className={`text-left p-3 rounded-[6px] cursor-pointer transition-colors flex flex-col justify-between gap-2 h-full ${
+                      printForm.paperSize === 'A5'
+                        ? 'bg-[#ECF0FF] border-2 border-[#1F4E8C]'
+                        : 'bg-white border border-[#CDD2D6] hover:bg-[#EDEFF0]'
+                    }`}
                   >
-                    <Scissors className="w-3.5 h-3.5 text-[#D97706]" />
-                    <span>Test Auto-Cut</span>
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={handleTestCashDrawer}
-                    className="px-3 py-1.5 bg-white hover:bg-[#F1F5F9] text-[#172B4D] border border-[#CBD5E1] rounded-lg text-[11px] font-bold flex items-center gap-1.5 transition-colors cursor-pointer active:scale-95"
-                  >
-                    <DollarSign className="w-3.5 h-3.5 text-[#15803D]" />
-                    <span>Kick Cash Drawer</span>
-                  </button>
-                </div>
-
-                {/* Hardware Feature Checkboxes */}
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-2 border-t border-[#E2E8F0]">
-                  <label className="flex items-center gap-2.5 p-2 bg-white rounded-lg border border-[#E2E8F0] cursor-pointer">
-                    <input
-                      type="checkbox"
-                      checked={printForm.autoCutPaper ?? true}
-                      onChange={(e) => setPrintForm({ ...printForm, autoCutPaper: e.target.checked })}
-                      className="rounded border-[#D8E1EC] text-[#2563EB] focus:ring-[#2563EB]"
-                    />
-                    <div>
-                      <div className="font-bold text-[11px] text-[#172B4D]">Auto-Cut Paper (GS V)</div>
-                      <div className="text-[10px] text-[#64748B]">Triggers hardware cutter after bill ends</div>
+                    <div className="flex flex-col gap-1.5">
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="flex flex-col gap-0.5">
+                          <span className="text-[15px] font-semibold text-[#171B1F]">A5 Half-Sheet</span>
+                          <span className={`text-sm font-medium ${printForm.paperSize === 'A5' ? 'text-[#1F4E8C]' : 'text-[#4C555E]'}`}>
+                            Standard Retail
+                          </span>
+                        </div>
+                        {printForm.paperSize === 'A5' && (
+                          <CheckCircle2 className="w-5 h-5 text-[#1F4E8C] shrink-0" />
+                        )}
+                      </div>
+                      <span className="text-sm text-[#4C555E]">
+                        Wholesale A5 format with item breakdown, HSN codes, schemes, and bank details.
+                      </span>
                     </div>
-                  </label>
+                    <span className="text-sm font-medium text-[#4C555E] tabular-nums pt-2 border-t border-[#CDD2D6]">
+                      148 × 210 mm
+                    </span>
+                  </button>
 
-                  <label className="flex items-center gap-2.5 p-2 bg-white rounded-lg border border-[#E2E8F0] cursor-pointer">
-                    <input
-                      type="checkbox"
-                      checked={printForm.openCashDrawer ?? false}
-                      onChange={(e) => setPrintForm({ ...printForm, openCashDrawer: e.target.checked })}
-                      className="rounded border-[#D8E1EC] text-[#2563EB] focus:ring-[#2563EB]"
-                    />
-                    <div>
-                      <div className="font-bold text-[11px] text-[#172B4D]">Pop Open Cash Drawer (ESC p)</div>
-                      <div className="text-[10px] text-[#64748B]">Sends electrical pulse to drawer pin 2</div>
+                  {/* A4 Full Sheet */}
+                  <button
+                    type="button"
+                    onClick={() => handleSelectPaperSize('A4')}
+                    className={`text-left p-3 rounded-[6px] cursor-pointer transition-colors flex flex-col justify-between gap-2 h-full ${
+                      printForm.paperSize === 'A4'
+                        ? 'bg-[#ECF0FF] border-2 border-[#1F4E8C]'
+                        : 'bg-white border border-[#CDD2D6] hover:bg-[#EDEFF0]'
+                    }`}
+                  >
+                    <div className="flex flex-col gap-1.5">
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="flex flex-col gap-0.5">
+                          <span className="text-[15px] font-semibold text-[#171B1F]">A4 Full Sheet</span>
+                          <span className={`text-sm font-medium ${printForm.paperSize === 'A4' ? 'text-[#1F4E8C]' : 'text-[#4C555E]'}`}>
+                            Accounting / Filing
+                          </span>
+                        </div>
+                        {printForm.paperSize === 'A4' && (
+                          <CheckCircle2 className="w-5 h-5 text-[#1F4E8C] shrink-0" />
+                        )}
+                      </div>
+                      <span className="text-sm text-[#4C555E]">
+                        Full office sheet for 30+ items, GST summary slabs, and tax audit records.
+                      </span>
                     </div>
-                  </label>
+                    <span className="text-sm font-medium text-[#4C555E] tabular-nums pt-2 border-t border-[#CDD2D6]">
+                      210 × 297 mm
+                    </span>
+                  </button>
                 </div>
               </div>
 
-              {/* Wireless Bluetooth Thermal Printer Hardware Pairing Box (Mobile & Tablet) */}
-              <div className="p-4 bg-[#FAF5FF] border border-purple-200 rounded-2xl space-y-3.5 mt-3 shadow-xs">
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-purple-100">
-                  <div className="flex items-center gap-2.5">
-                    <div className={`p-2 rounded-xl ${bluetoothConnected ? 'bg-purple-600 text-white shadow-xs' : 'bg-purple-100 text-purple-700'}`}>
-                      <Bluetooth className="w-5 h-5" />
-                    </div>
-                    <div>
-                      <div className="flex items-center gap-2">
-                        <span className="font-extrabold text-xs text-[#0F172A]">
-                          Wireless Bluetooth Thermal Printer (Mobile / Handheld)
-                        </span>
-                        {bluetoothConnected ? (
-                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-black bg-purple-100 text-purple-700">
-                            <span className="w-1.5 h-1.5 rounded-full bg-purple-600 animate-pulse"></span>
-                            Connected
-                          </span>
-                        ) : (
-                          <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-200 text-slate-700">
-                            Not Connected
-                          </span>
-                        )}
-                      </div>
-                      <p className="text-[11px] text-[#64748B] mt-0.5">
-                        {bluetoothDeviceName ? `Active Device: ${bluetoothDeviceName}` : 'Pair with portable 58mm or 80mm Bluetooth receipt printer for wireless mobile counter billing.'}
-                      </p>
-                    </div>
-                  </div>
+              {/* 2. Silent Printing Engine & Hardware Mode */}
+              <div className="bg-white border border-[#CDD2D6] p-4 flex flex-col gap-3">
+                <div className="flex items-center justify-between gap-2">
+                  <h3 className="text-lg font-semibold text-[#171B1F]">
+                    Silent printing engine &amp; hardware mode
+                  </h3>
+                  <span className="text-sm font-medium text-[#4C555E]">Bypass browser print dialog</span>
+                </div>
 
-                  <div className="flex items-center gap-2 shrink-0">
-                    <button
-                      type="button"
-                      onClick={handlePairBluetooth}
-                      disabled={isPairingBluetooth}
-                      className="px-4 py-2 bg-[#7C3AED] hover:bg-[#6D28D9] disabled:opacity-50 text-white rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 shadow-xs transition-colors cursor-pointer active:scale-95"
-                    >
-                      <Bluetooth className="w-3.5 h-3.5" />
-                      <span>{isPairingBluetooth ? 'Scanning...' : bluetoothConnected ? 'Re-pair Bluetooth' : 'Pair Bluetooth Printer'}</span>
-                    </button>
-                    {bluetoothConnected && (
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 items-stretch">
+                  {/* Auto Dual-Mode */}
+                  <button
+                    type="button"
+                    onClick={() => handleSelectPrintEngine('auto')}
+                    className={`text-left p-3 rounded-[6px] cursor-pointer transition-colors flex flex-col gap-1.5 h-full ${
+                      (printForm.printEngine || 'auto') === 'auto'
+                        ? 'bg-[#ECF0FF] border-2 border-[#1F4E8C]'
+                        : 'bg-white border border-[#CDD2D6] hover:bg-[#EDEFF0]'
+                    }`}
+                  >
+                    <div className="flex items-center justify-between gap-1">
+                      <span className="text-[15px] font-semibold text-[#171B1F]">Auto Dual-Mode</span>
+                      {(printForm.printEngine || 'auto') === 'auto' && (
+                        <CheckCircle2 className="w-4 h-4 text-[#1F4E8C] shrink-0" />
+                      )}
+                    </div>
+                    <span className="px-2 py-0.5 text-xs font-medium bg-[#15803D] text-white rounded-[6px] self-start">
+                      Recommended
+                    </span>
+                    <span className="text-sm text-[#4C555E]">
+                      Prints silently via USB or Bluetooth; falls back to browser/kiosk print.
+                    </span>
+                  </button>
+
+                  {/* Direct USB Cable */}
+                  <button
+                    type="button"
+                    onClick={() => handleSelectPrintEngine('usb')}
+                    className={`text-left p-3 rounded-[6px] cursor-pointer transition-colors flex flex-col gap-1.5 h-full ${
+                      printForm.printEngine === 'usb'
+                        ? 'bg-[#ECF0FF] border-2 border-[#1F4E8C]'
+                        : 'bg-white border border-[#CDD2D6] hover:bg-[#EDEFF0]'
+                    }`}
+                  >
+                    <div className="flex items-center justify-between gap-1">
+                      <span className="text-[15px] font-semibold text-[#171B1F]">Direct USB Cable</span>
+                      {printForm.printEngine === 'usb' && (
+                        <CheckCircle2 className="w-4 h-4 text-[#1F4E8C] shrink-0" />
+                      )}
+                    </div>
+                    <span className="text-sm font-medium text-[#1F4E8C]">Zero Print Dialog</span>
+                    <span className="text-sm text-[#4C555E]">
+                      Sends raw ESC/POS bytes over USB with auto-cutter and drawer kick.
+                    </span>
+                  </button>
+
+                  {/* Wireless Bluetooth */}
+                  <button
+                    type="button"
+                    onClick={() => handleSelectPrintEngine('bluetooth')}
+                    className={`text-left p-3 rounded-[6px] cursor-pointer transition-colors flex flex-col gap-1.5 h-full ${
+                      printForm.printEngine === 'bluetooth'
+                        ? 'bg-[#ECF0FF] border-2 border-[#1F4E8C]'
+                        : 'bg-white border border-[#CDD2D6] hover:bg-[#EDEFF0]'
+                    }`}
+                  >
+                    <div className="flex items-center justify-between gap-1">
+                      <span className="text-[15px] font-semibold text-[#171B1F]">Wireless Bluetooth</span>
+                      {printForm.printEngine === 'bluetooth' && (
+                        <CheckCircle2 className="w-4 h-4 text-[#1F4E8C] shrink-0" />
+                      )}
+                    </div>
+                    <span className="text-sm font-medium text-[#4C555E]">Mobile &amp; Tablet</span>
+                    <span className="text-sm text-[#4C555E]">
+                      Connects via Web Bluetooth to portable 58mm / 80mm ESC/POS printers.
+                    </span>
+                  </button>
+
+                  {/* Browser / Kiosk */}
+                  <button
+                    type="button"
+                    onClick={() => handleSelectPrintEngine('browser')}
+                    className={`text-left p-3 rounded-[6px] cursor-pointer transition-colors flex flex-col gap-1.5 h-full ${
+                      printForm.printEngine === 'browser'
+                        ? 'bg-[#ECF0FF] border-2 border-[#1F4E8C]'
+                        : 'bg-white border border-[#CDD2D6] hover:bg-[#EDEFF0]'
+                    }`}
+                  >
+                    <div className="flex items-center justify-between gap-1">
+                      <span className="text-[15px] font-semibold text-[#171B1F]">Browser / Kiosk</span>
+                      {printForm.printEngine === 'browser' && (
+                        <CheckCircle2 className="w-4 h-4 text-[#1F4E8C] shrink-0" />
+                      )}
+                    </div>
+                    <span className="text-sm font-medium text-[#4C555E]">Standard Spooler</span>
+                    <span className="text-sm text-[#4C555E]">
+                      Uses OS print driver; silent when launched with --kiosk-printing.
+                    </span>
+                  </button>
+                </div>
+
+                {/* Windows Native Silent Spooler Card (when running inside Desktop App) */}
+                {isInsideElectron && (
+                  <div className="p-4 bg-[#ECF0FF] border border-[#1F4E8C] rounded-[6px] space-y-3">
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-[#CDD2D6]">
+                      <div className="flex items-center gap-2.5">
+                        <Monitor className="w-5 h-5 text-[#1F4E8C] shrink-0" />
+                        <div>
+                          <div className="flex items-center gap-2">
+                            <span className="font-semibold text-sm text-[#171B1F]">Windows Native Silent Printer</span>
+                            <span className="px-2 py-0.5 rounded-[6px] text-xs font-medium bg-[#15803D] text-white">
+                              0-Click Spooler Active
+                            </span>
+                          </div>
+                          <p className="text-xs text-[#4C555E] mt-0.5">
+                            Direct hardware spooler integration. Bypasses all browser dialogs completely.
+                          </p>
+                        </div>
+                      </div>
                       <button
                         type="button"
-                        onClick={handleDisconnectBluetooth}
-                        className="px-3 py-2 bg-gray-200 hover:bg-gray-300 text-gray-700 rounded-xl text-xs font-bold transition-colors cursor-pointer active:scale-95"
+                        onClick={handleTestNativePrint}
+                        disabled={isTestingNativePrint}
+                        className="px-3.5 min-h-[40px] bg-[#1F4E8C] hover:bg-[#163B6B] disabled:opacity-50 text-white rounded-[6px] text-sm font-medium flex items-center justify-center gap-1.5 shrink-0 cursor-pointer"
                       >
-                        Disconnect
+                        <Printer className="w-4 h-4" />
+                        <span>{isTestingNativePrint ? 'Testing...' : 'Test Windows Silent Print'}</span>
                       </button>
-                    )}
-                  </div>
-                </div>
-
-                <div className="flex flex-wrap items-center gap-2">
-                  <span className="text-[11px] font-bold text-[#64748B] mr-1">Bluetooth Tests:</span>
-                  <button
-                    type="button"
-                    onClick={handleTestBluetoothPrint}
-                    disabled={isTestingBluetooth || !bluetoothConnected}
-                    className="px-3 py-1.5 bg-white hover:bg-[#F1F5F9] disabled:opacity-40 text-[#172B4D] border border-[#CBD5E1] rounded-lg text-[11px] font-bold flex items-center gap-1.5 transition-colors cursor-pointer active:scale-95"
-                  >
-                    <Printer className="w-3.5 h-3.5 text-[#7C3AED]" />
-                    <span>{isTestingBluetooth ? 'Sending...' : 'Test Bluetooth Print'}</span>
-                  </button>
-                </div>
-              </div>
-
-              {/* Chrome Kiosk Silent Print Helper Card */}
-              <div className="p-3 bg-[#FFFBEB] border border-[#FDE68A] rounded-xl flex items-start gap-2.5 mt-3">
-                <Info className="w-4 h-4 text-[#B45309] shrink-0 mt-0.5" />
-                <div className="text-[11px] text-[#78350F] leading-relaxed">
-                  <strong className="text-[#92400E]">Chrome Kiosk Silent Printing Shortcut:</strong> On Windows PCs, you can right-click your WebRajya Chrome desktop shortcut → <strong>Properties</strong> → add <code className="bg-amber-100 px-1 py-0.5 rounded font-mono font-bold text-[#92400E]">--kiosk-printing</code> at the end of the Target field. This will make even regular browser prints silent with zero dialog popups.
-                </div>
-              </div>
-
-              {/* Windows .exe Native App Promo Card (when in web browser) */}
-              {!isInsideElectron && (
-                <div className="p-4 bg-gradient-to-r from-slate-900 to-[#123B70] text-white rounded-2xl flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3.5 mt-3 shadow-xs border border-blue-900/50">
-                  <div className="flex items-center gap-3">
-                    <div className="p-2.5 rounded-xl bg-blue-500/20 text-blue-300 border border-blue-400/20 shrink-0">
-                      <Monitor className="w-5 h-5 text-blue-300" />
                     </div>
-                    <div>
-                      <div className="font-extrabold text-xs text-white flex items-center gap-2">
-                        <span>Want 100% 0-Click Silent Printing without WebUSB prompts?</span>
-                        <span className="text-[9px] font-black uppercase bg-emerald-500 text-white px-1.5 py-0.5 rounded">
-                          Recommended
+                    <div className="flex flex-col sm:flex-row items-start sm:items-center gap-3">
+                      <label className="text-sm font-medium text-[#171B1F] shrink-0">Target Windows Printer:</label>
+                      <select
+                        value={selectedNativePrinter}
+                        onChange={(e) => handleSelectNativePrinter(e.target.value)}
+                        className="w-full sm:w-80 min-h-[40px] px-3 bg-white border border-[#CDD2D6] rounded-[6px] text-sm text-[#171B1F]"
+                      >
+                        <option value="">System Default Printer (Automatic)</option>
+                        {nativePrinters.map((p) => (
+                          <option key={p.name} value={p.name}>
+                            {p.displayName || p.name} {p.isDefault ? '(Default)' : ''}
+                          </option>
+                        ))}
+                      </select>
+                      <span className="text-xs text-[#4C555E]">
+                        {nativePrinters.length > 0 ? `${nativePrinters.length} printer(s) detected` : 'Detecting printers...'}
+                      </span>
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              {/* 3. Connected Printers & Hardware Tests */}
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3 items-stretch">
+                {/* USB Thermal Printer */}
+                <div className="bg-white border border-[#CDD2D6] p-4 flex flex-col justify-between gap-3 h-full">
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="flex items-center gap-2 min-w-0">
+                      <Usb className="w-5 h-5 text-[#1F4E8C] shrink-0" />
+                      <div className="flex flex-col min-w-0">
+                        <span className="text-[15px] font-semibold text-[#171B1F]">USB Thermal Receipt Printer</span>
+                        <span className={`text-sm font-medium ${usbStatus.isConnected ? 'text-[#15803D]' : 'text-[#4C555E]'}`}>
+                          {usbStatus.isConnected ? `Connected · ${usbStatus.deviceName || 'USB'}` : 'Not Paired / Unplugged'}
                         </span>
                       </div>
-                      <div className="text-[11px] text-blue-200/80 mt-0.5">
-                        Download WebRajya for Windows (.exe) — connects directly to your Windows printer spooler for instant thermal bills.
+                    </div>
+                    <button
+                      type="button"
+                      onClick={handlePairUsb}
+                      disabled={isPairingUsb}
+                      className="inline-flex items-center gap-1.5 min-h-[40px] px-3 rounded-[6px] bg-[#1F4E8C] text-white text-sm font-medium hover:opacity-90 disabled:opacity-50 shrink-0 cursor-pointer"
+                    >
+                      <Usb className="w-4 h-4" />
+                      <span>{isPairingUsb ? 'Pairing...' : usbStatus.isConnected ? 'Re-pair USB' : 'Pair USB Printer'}</span>
+                    </button>
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-2 border-t border-[#CDD2D6] pt-3">
+                    <label className="flex items-start gap-2 p-2 bg-[#EDEFF0]/50 border border-[#CDD2D6] rounded-[6px] cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={printForm.autoCutPaper ?? true}
+                        onChange={(e) => setPrintForm({ ...printForm, autoCutPaper: e.target.checked })}
+                        className="mt-0.5 rounded border-[#CDD2D6] accent-[#1F4E8C]"
+                      />
+                      <span className="flex flex-col">
+                        <span className="text-sm font-medium text-[#171B1F]">Auto-Cut Paper (GS V)</span>
+                        <span className="text-xs text-[#4C555E]">Cut after bill ends</span>
+                      </span>
+                    </label>
+                    <label className="flex items-start gap-2 p-2 bg-[#EDEFF0]/50 border border-[#CDD2D6] rounded-[6px] cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={printForm.openCashDrawer ?? false}
+                        onChange={(e) => setPrintForm({ ...printForm, openCashDrawer: e.target.checked })}
+                        className="mt-0.5 rounded border-[#CDD2D6] accent-[#1F4E8C]"
+                      />
+                      <span className="flex flex-col">
+                        <span className="text-sm font-medium text-[#171B1F]">Cash Drawer (ESC p)</span>
+                        <span className="text-xs text-[#4C555E]">Pulse drawer pin 2</span>
+                      </span>
+                    </label>
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-2 border-t border-[#CDD2D6] pt-3">
+                    <button
+                      type="button"
+                      onClick={handleTestUsbPrint}
+                      disabled={isTestingUsb}
+                      className="min-h-[40px] px-3 rounded-[6px] border border-[#CDD2D6] bg-white text-[#171B1F] text-sm font-medium hover:bg-[#EDEFF0] cursor-pointer"
+                    >
+                      {isTestingUsb ? 'Printing...' : 'Test Print'}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleTestCut}
+                      className="min-h-[40px] px-3 rounded-[6px] border border-[#CDD2D6] bg-white text-[#171B1F] text-sm font-medium hover:bg-[#EDEFF0] cursor-pointer"
+                    >
+                      Test Auto-Cut
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleTestCashDrawer}
+                      className="min-h-[40px] px-3 rounded-[6px] border border-[#CDD2D6] bg-white text-[#171B1F] text-sm font-medium hover:bg-[#EDEFF0] cursor-pointer"
+                    >
+                      Kick Drawer
+                    </button>
+                  </div>
+                </div>
+
+                {/* Wireless Bluetooth Printer */}
+                <div className="bg-white border border-[#CDD2D6] p-4 flex flex-col justify-between gap-3 h-full">
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="flex items-center gap-2 min-w-0">
+                      <Bluetooth className="w-5 h-5 text-[#1F4E8C] shrink-0" />
+                      <div className="flex flex-col min-w-0">
+                        <span className="text-[15px] font-semibold text-[#171B1F]">Bluetooth Thermal Printer</span>
+                        <span className={`text-sm font-medium ${bluetoothConnected ? 'text-[#15803D]' : 'text-[#4C555E]'}`}>
+                          {bluetoothConnected ? `Connected · ${bluetoothDeviceName || 'Bluetooth'}` : 'Not Connected · 58mm / 80mm'}
+                        </span>
                       </div>
                     </div>
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      <button
+                        type="button"
+                        onClick={handlePairBluetooth}
+                        disabled={isPairingBluetooth}
+                        className="inline-flex items-center gap-1.5 min-h-[40px] px-3 rounded-[6px] bg-[#1F4E8C] text-white text-sm font-medium hover:opacity-90 disabled:opacity-50 cursor-pointer"
+                      >
+                        <Bluetooth className="w-4 h-4" />
+                        <span>{isPairingBluetooth ? 'Scanning...' : bluetoothConnected ? 'Re-pair' : 'Pair Bluetooth'}</span>
+                      </button>
+                      {bluetoothConnected && (
+                        <button
+                          type="button"
+                          onClick={handleDisconnectBluetooth}
+                          className="min-h-[40px] px-2.5 rounded-[6px] border border-[#CDD2D6] bg-white text-[#4C555E] text-sm font-medium hover:bg-[#EDEFF0] cursor-pointer"
+                        >
+                          Disconnect
+                        </button>
+                      )}
+                    </div>
                   </div>
-                  <a
-                    href={WINDOWS_EXE_URL}
-                    className="w-full sm:w-auto px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-black shrink-0 transition-colors flex items-center justify-center gap-2 shadow-xs cursor-pointer active:scale-95"
-                  >
-                    <Download className="w-4 h-4 text-emerald-200" />
-                    <span>Download Windows App (.exe)</span>
-                  </a>
+
+                  <div className="p-3 bg-[#FFEEDA] border border-[#E8A317] rounded-[6px] flex items-start gap-2">
+                    <Info className="w-4 h-4 text-[#171B1F] shrink-0 mt-0.5" />
+                    <span className="text-sm text-[#171B1F]">
+                      For Chrome silent printing on Windows, add <span className="font-medium tabular-nums">--kiosk-printing</span> to your desktop shortcut target.
+                    </span>
+                  </div>
+
+                  <div className="flex items-center justify-between gap-2 border-t border-[#CDD2D6] pt-3">
+                    <span className="text-sm font-medium text-[#4C555E]">Bluetooth Tests</span>
+                    <button
+                      type="button"
+                      onClick={handleTestBluetoothPrint}
+                      disabled={isTestingBluetooth || !bluetoothConnected}
+                      className="min-h-[40px] px-3 rounded-[6px] border border-[#CDD2D6] bg-white text-[#171B1F] text-sm font-medium hover:bg-[#EDEFF0] disabled:opacity-40 cursor-pointer"
+                    >
+                      {isTestingBluetooth ? 'Sending...' : 'Test Bluetooth Print'}
+                    </button>
+                  </div>
                 </div>
-              )}
-            </div>
-
-            <div>
-              <h3 className="text-sm font-extrabold text-[#172B4D] uppercase tracking-wider border-b border-[#D8E1EC] pb-2 mb-3">
-                Print Content & Template Elements
-              </h3>
-
-              <div className="space-y-3">
-                <label className="flex items-center gap-3 p-3 bg-[#F5F9FF] border border-[#D8E1EC] rounded-lg cursor-pointer">
-                  <input
-                    type="checkbox"
-                    checked={printForm.showGstBreakdown}
-                    onChange={(e) => setPrintForm({ ...printForm, showGstBreakdown: e.target.checked })}
-                    className="rounded border-[#D8E1EC] text-[#2563EB] focus:ring-[#2563EB]"
-                  />
-                  <div>
-                    <div className="font-bold text-[#172B4D]">Show Tax Breakdown Table</div>
-                    <div className="text-[11px] text-[#64748B]">Includes CGST + SGST or IGST tax slab columns on printed invoice</div>
-                  </div>
-                </label>
-
-                <label className="flex items-center gap-3 p-3 bg-[#F5F9FF] border border-[#D8E1EC] rounded-lg cursor-pointer">
-                  <input
-                    type="checkbox"
-                    checked={printForm.showBankDetails}
-                    onChange={(e) => setPrintForm({ ...printForm, showBankDetails: e.target.checked })}
-                    className="rounded border-[#D8E1EC] text-[#2563EB] focus:ring-[#2563EB]"
-                  />
-                  <div>
-                    <div className="font-bold text-[#172B4D]">Include Bank & UPI QR Payment Info</div>
-                    <div className="text-[11px] text-[#64748B]">Prints bank account, IFSC, UPI ID and scan-and-pay details</div>
-                  </div>
-                </label>
-
-                <label className="flex items-center gap-3 p-3 bg-[#F5F9FF] border border-[#D8E1EC] rounded-lg cursor-pointer">
-                  <input
-                    type="checkbox"
-                    checked={printForm.showTerms}
-                    onChange={(e) => setPrintForm({ ...printForm, showTerms: e.target.checked })}
-                    className="rounded border-[#D8E1EC] text-[#2563EB] focus:ring-[#2563EB]"
-                  />
-                  <div>
-                    <div className="font-bold text-[#172B4D]">Print Terms & Conditions Footer</div>
-                    <div className="text-[11px] text-[#64748B]">Include return policy & jurisdiction terms</div>
-                  </div>
-                </label>
               </div>
             </div>
 
-            {/* Silent Print Manager (Zero-Dialog Printing) */}
-            <div className="p-4 bg-[#F0FDF4] border border-emerald-200 rounded-xl space-y-3">
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                <div>
-                  <h4 className="text-xs font-extrabold text-emerald-950 uppercase tracking-wider flex items-center gap-1.5">
-                    <Zap className="w-4 h-4 text-emerald-600" /> Silent Print Manager (No Dialog / No Enter)
-                  </h4>
-                  <p className="text-[11px] text-emerald-800 mt-0.5">
-                    Print directly on 1 tap without OS print dialog or repeated USB permission prompts.
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  onClick={handleCheckLocalBridge}
-                  disabled={bridgeStatus.checking}
-                  className="px-3 py-1.5 bg-white hover:bg-emerald-100 text-emerald-900 border border-emerald-300 rounded-lg text-xs font-bold cursor-pointer shrink-0 transition-colors"
-                >
-                  {bridgeStatus.checking ? 'Checking...' : 'Check Print Bridge'}
-                </button>
-              </div>
+            {/* Right Column: Template Elements & Silent Print Manager */}
+            <div className="flex flex-col gap-3">
+              {/* Print Content & Template Elements */}
+              <div className="bg-white border border-[#CDD2D6] p-4 flex flex-col gap-3">
+                <h3 className="text-lg font-semibold text-[#171B1F]">Print content &amp; template elements</h3>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
-                <div>
-                  <label className="block text-[10px] font-bold text-emerald-900 uppercase mb-1">
-                    Silent Print Mode
+                <div className="flex flex-col gap-2">
+                  <label className="flex items-start gap-3 p-3 bg-[#EDEFF0]/50 border border-[#CDD2D6] rounded-[6px] cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={printForm.showGstBreakdown}
+                      onChange={(e) => setPrintForm({ ...printForm, showGstBreakdown: e.target.checked })}
+                      className="mt-0.5 rounded border-[#CDD2D6] accent-[#1F4E8C]"
+                    />
+                    <span className="flex flex-col">
+                      <span className="text-sm font-medium text-[#171B1F]">Show Tax Breakdown Table</span>
+                      <span className="text-xs text-[#4C555E]">Includes CGST + SGST or IGST tax slab columns</span>
+                    </span>
                   </label>
+
+                  <label className="flex items-start gap-3 p-3 bg-[#EDEFF0]/50 border border-[#CDD2D6] rounded-[6px] cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={printForm.showBankDetails}
+                      onChange={(e) => setPrintForm({ ...printForm, showBankDetails: e.target.checked })}
+                      className="mt-0.5 rounded border-[#CDD2D6] accent-[#1F4E8C]"
+                    />
+                    <span className="flex flex-col">
+                      <span className="text-sm font-medium text-[#171B1F]">Include Bank &amp; UPI QR Payment Info</span>
+                      <span className="text-xs text-[#4C555E]">Prints bank account, IFSC, UPI ID &amp; scan-and-pay QR</span>
+                    </span>
+                  </label>
+
+                  <label className="flex items-start gap-3 p-3 bg-[#EDEFF0]/50 border border-[#CDD2D6] rounded-[6px] cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={printForm.showTerms}
+                      onChange={(e) => setPrintForm({ ...printForm, showTerms: e.target.checked })}
+                      className="mt-0.5 rounded border-[#CDD2D6] accent-[#1F4E8C]"
+                    />
+                    <span className="flex flex-col">
+                      <span className="text-sm font-medium text-[#171B1F]">Print Terms &amp; Conditions Footer</span>
+                      <span className="text-xs text-[#4C555E]">Includes return policy &amp; jurisdiction terms</span>
+                    </span>
+                  </label>
+                </div>
+              </div>
+
+              {/* Silent Print Manager & Bridge */}
+              <div className="bg-white border border-[#CDD2D6] p-4 flex flex-col gap-3">
+                <div className="flex items-center justify-between gap-2">
+                  <h3 className="text-lg font-semibold text-[#171B1F]">Silent print manager</h3>
+                  <button
+                    type="button"
+                    onClick={handleCheckLocalBridge}
+                    disabled={bridgeStatus.checking}
+                    className="min-h-[40px] px-3 rounded-[6px] border border-[#CDD2D6] bg-white text-[#1F4E8C] text-sm font-medium hover:bg-[#ECF0FF] whitespace-nowrap cursor-pointer"
+                  >
+                    {bridgeStatus.checking ? 'Checking...' : 'Check Print Bridge'}
+                  </button>
+                </div>
+
+                <label className="flex flex-col gap-1">
+                  <span className="text-sm font-medium text-[#4C555E]">Silent print mode</span>
                   <select
                     value={printForm.silentPrintMode || 'auto'}
                     onChange={(e) => setPrintForm({ ...printForm, silentPrintMode: e.target.value as SilentPrintMode })}
-                    className="w-full px-2.5 py-1.5 bg-white border border-emerald-200 rounded-lg text-xs font-bold text-[#172B4D]"
+                    className="w-full min-h-[44px] px-3 bg-white text-[#171B1F] text-sm rounded-[6px] border border-[#CDD2D6] focus:border-[#1F4E8C] focus:outline-none"
                   >
                     <option value="auto">Auto (Local Bridge → WebUSB → Browser)</option>
                     <option value="local_bridge">Local Print Bridge (127.0.0.1:9191)</option>
@@ -2668,192 +2536,200 @@ export const SettingsSection: React.FC<SettingsSectionProps> = ({ onToast }) => 
                     <option value="electron">Desktop App (Electron Silent)</option>
                     <option value="browser">Browser Print / Chrome Kiosk</option>
                   </select>
-                </div>
+                </label>
 
-                <div>
-                  <label className="block text-[10px] font-bold text-emerald-900 uppercase mb-1">
-                    Local Bridge URL
-                  </label>
+                <label className="flex flex-col gap-1">
+                  <span className="text-sm font-medium text-[#4C555E]">Local bridge URL</span>
                   <input
                     type="url"
                     value={printForm.localBridgeUrl || DEFAULT_LOCAL_BRIDGE_URL}
                     onChange={(e) => setPrintForm({ ...printForm, localBridgeUrl: e.target.value })}
-                    className="w-full px-2.5 py-1.5 bg-white border border-emerald-200 rounded-lg text-xs font-mono text-[#172B4D]"
+                    className="w-full min-h-[44px] px-3 bg-white text-[#171B1F] text-sm tabular-nums rounded-[6px] border border-[#CDD2D6] focus:border-[#1F4E8C] focus:outline-none"
                   />
-                </div>
-              </div>
+                </label>
 
-              {bridgeStatus.checked && (
-                <div className="text-[11px] font-mono flex flex-wrap items-center gap-2">
-                  <span className={`px-2 py-0.5 rounded-full font-bold ${bridgeStatus.online ? 'bg-emerald-200 text-emerald-900' : 'bg-amber-100 text-amber-900'}`}>
-                    Bridge: {bridgeStatus.online ? 'ONLINE' : 'OFFLINE'}
-                  </span>
-                  {bridgeStatus.online && bridgeStatus.printers.length > 0 && (
-                    <select
-                      value={printForm.preferredPrinterName || ''}
-                      onChange={(e) => setPrintForm({ ...printForm, preferredPrinterName: e.target.value })}
-                      className="px-2 py-1 bg-white border border-emerald-300 rounded-lg text-xs font-sans font-bold text-[#172B4D]"
+                {bridgeStatus.checked && (
+                  <div className="text-sm flex flex-wrap items-center gap-2">
+                    <span className={`px-2.5 py-1 rounded-[6px] font-medium border ${bridgeStatus.online ? 'bg-[#E7F6EC] border-[#15803D] text-[#15803D]' : 'bg-[#FFEEDA] border-[#E8A317] text-[#171B1F]'}`}>
+                      Bridge: {bridgeStatus.online ? 'ONLINE' : 'OFFLINE'}
+                    </span>
+                    {bridgeStatus.online && bridgeStatus.printers.length > 0 && (
+                      <select
+                        value={printForm.preferredPrinterName || ''}
+                        onChange={(e) => setPrintForm({ ...printForm, preferredPrinterName: e.target.value })}
+                        className="px-2.5 min-h-[36px] bg-white border border-[#CDD2D6] rounded-[6px] text-sm text-[#171B1F]"
+                      >
+                        <option value="">OS Default Printer</option>
+                        {bridgeStatus.printers.map((pr) => (
+                          <option key={pr} value={pr}>{pr}</option>
+                        ))}
+                      </select>
+                    )}
+                  </div>
+                )}
+
+                <div className="p-3 bg-[#EDEFF0]/60 border border-[#CDD2D6] rounded-[6px] flex flex-col gap-1">
+                  <span className="text-sm font-medium text-[#171B1F]">Local Bridge Command</span>
+                  <span className="text-sm text-[#4C555E] tabular-nums">node scripts/print-bridge.mjs</span>
+                </div>
+
+                {!isInsideElectron && (
+                  <div className="p-3 bg-[#ECF0FF] border border-[#1F4E8C] rounded-[6px] flex items-center justify-between gap-3">
+                    <div className="flex flex-col min-w-0">
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <span className="text-[15px] font-semibold text-[#171B1F] whitespace-nowrap">Windows Print Agent</span>
+                        <span className="px-2 py-0.5 bg-[#15803D] text-white rounded-[6px] text-xs font-medium whitespace-nowrap">0-Click</span>
+                      </div>
+                      <span className="text-sm text-[#4C555E]">Direct Windows spooler (.exe)</span>
+                    </div>
+                    <a
+                      href={WINDOWS_EXE_URL}
+                      className="inline-flex items-center gap-1.5 min-h-[40px] px-3 rounded-[6px] bg-[#15803D] text-white text-sm font-medium hover:opacity-90 shrink-0"
                     >
-                      <option value="">OS Default Printer</option>
-                      {bridgeStatus.printers.map((pr) => (
-                        <option key={pr} value={pr}>{pr}</option>
-                      ))}
-                    </select>
-                  )}
-                </div>
-              )}
+                      <Download className="w-4 h-4" />
+                      <span>Download .exe</span>
+                    </a>
+                  </div>
+                )}
 
-              <div className="p-2.5 bg-white/80 border border-emerald-200 rounded-lg text-[11px] text-[#475569] space-y-1">
-                <div>
-                  <strong>Zero-Install Chrome Shortcut:</strong> Launch Chrome with{' '}
-                  <code className="px-1.5 py-0.5 bg-slate-100 rounded font-mono text-[10px] text-[#0F172A]">
-                    --kiosk-printing
-                  </code>{' '}
-                  for instant silent prints on any PC.
-                </div>
-                <div>
-                  <strong>Local Bridge Command (Normal Tabs):</strong>{' '}
-                  <code className="px-1.5 py-0.5 bg-slate-100 rounded font-mono text-[10px] text-[#0F172A]">
-                    node scripts/print-bridge.mjs
-                  </code>
-                </div>
+                <button
+                  type="submit"
+                  className="md:hidden w-full min-h-[44px] px-4 bg-[#1F4E8C] hover:bg-[#163B6B] text-white rounded-[6px] text-[15px] font-semibold flex items-center justify-center gap-2 transition-colors cursor-pointer"
+                >
+                  <Save className="w-4 h-4" /> Save Print Settings
+                </button>
               </div>
-            </div>
-
-            <div className="pt-4 border-t border-[#D8E1EC]">
-              <button
-                type="submit"
-                className="px-5 py-2.5 bg-[#2563EB] hover:bg-[#1D4ED8] text-white rounded-lg text-xs font-bold flex items-center gap-1.5 shadow-xs transition-colors cursor-pointer"
-              >
-                <Save className="w-4 h-4" /> Save Print Settings
-              </button>
             </div>
           </form>
         )}
 
         {activeTab === 'hardware' && (
-          <div className="max-w-3xl space-y-6">
-            {/* 1. Barcode Scanners */}
-            <div>
-              <div className="flex items-center justify-between border-b border-[#D8E1EC] pb-2 mb-3">
-                <h3 className="text-sm font-extrabold text-[#172B4D] uppercase tracking-wider flex items-center gap-2">
-                  <ScanBarcode className="w-4 h-4 text-[#0284C7]" />
-                  Handheld & Desktop Barcode Scanners
-                </h3>
-                <span className="flex items-center gap-1 text-[11px] font-bold text-[#15803D] bg-[#F0FDF4] border border-[#BBF7D0] px-2.5 py-0.5 rounded-full">
-                  <CheckCircle2 className="w-3.5 h-3.5 text-[#16A34A]" />
-                  Plug & Play Ready (HID Wedge)
-                </span>
-              </div>
-              <p className="text-xs text-[#64748B] mb-3">
-                USB and 2.4GHz Wireless scanners work automatically like a super-fast keyboard. WebRajya intercepts scanner bursts anywhere in the app with zero driver installation.
-              </p>
-
-              {/* Interactive Live Scanner Tester Card */}
-              <div className="p-4 bg-[#F8FAFC] border-2 border-[#D8E1EC] rounded-xl space-y-3 shadow-2xs">
-                <div className="flex items-center justify-between">
-                  <div className="font-bold text-xs text-[#172B4D] flex items-center gap-1.5">
-                    <Zap className="w-4 h-4 text-[#2563EB]" />
-                    Live Barcode Scanner Diagnostics & Speed Test
-                  </div>
-                  <span className="text-[10px] text-[#64748B] font-mono">Status: Listening for scan</span>
-                </div>
-
-                <div className="relative">
-                  <input
-                    type="text"
-                    value={hardwareScanInput}
-                    onChange={(e) => {
-                      if (!scanStartTimeRef.current) scanStartTimeRef.current = Date.now();
-                      setHardwareScanInput(e.target.value);
-                    }}
-                    onKeyDown={handleHardwareScanKeyDown}
-                    placeholder="Click here and pull your barcode scanner trigger (or scan 2323818749899019946875)..."
-                    className="w-full pl-3 pr-28 py-2.5 bg-white border-2 border-[#2563EB]/40 focus:border-[#2563EB] rounded-lg text-xs font-mono font-bold text-[#172B4D] placeholder:text-[#94A3B8] focus:outline-none focus:ring-2 focus:ring-[#2563EB]/20 transition-all shadow-inner"
-                  />
-                  <div className="absolute right-2 top-2">
-                    <span className="px-2 py-0.5 bg-blue-50 text-blue-700 text-[10px] font-mono font-bold rounded border border-blue-200">
-                      Press Enter or Scan
-                    </span>
-                  </div>
-                </div>
-
-                {lastHardwareScan && (
-                  <div className="p-3 bg-white border border-[#BFDBFE] rounded-lg space-y-1.5 animate-in fade-in duration-150">
-                    <div className="flex items-center justify-between">
-                      <span className="text-xs font-bold text-[#15803D] flex items-center gap-1">
-                        <CheckCircle2 className="w-3.5 h-3.5" /> Scan Successfully Captured
-                      </span>
-                      <span className="text-[10px] text-[#64748B] font-mono">{lastHardwareScan.timestamp}</span>
-                    </div>
-
-                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 font-mono text-xs pt-1">
-                      <div className="bg-[#F1F5F9] p-2 rounded">
-                        <span className="text-[10px] text-[#64748B] block font-sans">Decoded Barcode:</span>
-                        <strong className="text-[#172B4D] text-sm break-all">{lastHardwareScan.code}</strong>
-                      </div>
-                      <div className="bg-[#F1F5F9] p-2 rounded">
-                        <span className="text-[10px] text-[#64748B] block font-sans">Length & Latency:</span>
-                        <strong className="text-[#2563EB]">{lastHardwareScan.length} digits ({lastHardwareScan.speedMs}ms)</strong>
-                      </div>
-                      <div className="bg-[#F1F5F9] p-2 rounded">
-                        <span className="text-[10px] text-[#64748B] block font-sans">Catalog Match:</span>
-                        {lastHardwareScan.matchedProduct ? (
-                          <strong className="text-[#15803D]">{lastHardwareScan.matchedProduct.name}</strong>
-                        ) : (
-                          <span className="text-amber-600 font-bold">Unregistered SKU</span>
-                        )}
-                      </div>
-                    </div>
-                  </div>
-                )}
-              </div>
+          <div className="bg-white border border-[#CDD2D6] flex flex-col">
+            <div className="px-4 py-3 border-b border-[#CDD2D6] flex flex-wrap items-center justify-between gap-3">
+              <h3 className="text-[22px] leading-[28px] tracking-[-0.25px] font-semibold text-[#171B1F]">
+                Machines &amp; Hardware Peripherals
+              </h3>
+              <span className="text-sm font-medium text-[#4C555E]">
+                Scanners · Thermal Printers · Barcode Label Studio
+              </span>
             </div>
 
-            {/* 2. Thermal Receipt & POS Printers */}
-            <div>
-              <div className="flex items-center justify-between border-b border-[#D8E1EC] pb-2 mb-3">
-                <h3 className="text-sm font-extrabold text-[#172B4D] uppercase tracking-wider flex items-center gap-2">
-                  <Printer className="w-4 h-4 text-[#D97706]" />
-                  Thermal POS Receipt Printers (80mm / 58mm)
-                </h3>
-              </div>
-              <p className="text-xs text-[#64748B] mb-3">
-                Connect your USB or Bluetooth thermal roll printer for lightning-fast sub-second receipts and automatic paper cutting.
-              </p>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                {/* USB Direct Print Card */}
-                <div className="p-4 bg-white border border-[#D8E1EC] rounded-xl flex flex-col justify-between shadow-2xs">
-                  <div>
-                    <div className="flex items-center justify-between mb-1.5">
-                      <div className="flex items-center gap-2">
-                        <Usb className="w-4 h-4 text-[#2563EB]" />
-                        <span className="font-extrabold text-xs text-[#0F172A]">USB ESC/POS Printer</span>
-                      </div>
-                      <span className="text-[10px] px-2 py-0.5 rounded-full font-bold bg-blue-50 text-blue-700 border border-blue-200">
-                        WebUSB
-                      </span>
+            {/* 2-Column Split */}
+            <div className="grid grid-cols-1 md:grid-cols-2 md:divide-x md:divide-[#CDD2D6]">
+              {/* Left Column: Barcode Scanners & Label Printers */}
+              <div className="flex flex-col divide-y divide-[#CDD2D6]">
+                <div className="p-4 flex flex-col gap-3">
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-2">
+                      <ScanBarcode className="w-5 h-5 text-[#1F4E8C]" />
+                      <span className="text-lg font-semibold text-[#171B1F]">Handheld &amp; Desktop Barcode Scanners</span>
                     </div>
-                    <p className="text-[11px] text-[#64748B] leading-relaxed mb-3">
-                      Bypasses standard OS print preview dialogs for instant 100ms printing with automatic drawer kick.
-                    </p>
+                    <span className="px-2 py-0.5 bg-[#E7F6EC] border border-[#15803D] rounded-[6px] text-sm font-medium text-[#171B1F] shrink-0">
+                      HID Active
+                    </span>
                   </div>
-                  <div className="flex items-center gap-2 pt-2 border-t border-[#F1F5F9]">
+                  <p className="text-sm text-[#4C555E]">
+                    Test USB HID or Bluetooth barcode scanner speed, prefix/suffix Enter key behavior, and character accuracy.
+                  </p>
+                  <div className="flex items-center gap-2">
+                    <input
+                      type="text"
+                      value={hardwareScanInput}
+                      onChange={(e) => {
+                        if (!scanStartTimeRef.current) scanStartTimeRef.current = Date.now();
+                        setHardwareScanInput(e.target.value);
+                      }}
+                      onKeyDown={handleHardwareScanKeyDown}
+                      placeholder="Click here and scan any barcode to run live speed test..."
+                      className="flex-1 min-h-[44px] px-3 rounded-[6px] border border-[#CDD2D6] bg-white text-sm text-[#171B1F] focus:outline-none focus:border-[#1F4E8C]"
+                    />
                     <button
                       type="button"
-                      onClick={async () => {
-                        try {
-                          await testUsbPrinter();
-                          onToast('success', 'USB Printer Test Sent', 'Check your thermal printer for the printed slip.');
-                        } catch (err: any) {
-                          onToast('info', 'WebUSB Notice', err?.message || 'Please connect USB printer via Pair button first.');
-                        }
+                      onClick={() => {
+                        setHardwareScanInput('');
+                        setLastHardwareScan(null);
                       }}
-                      className="px-3 py-1.5 bg-[#EFF6FF] hover:bg-[#DBEAFE] text-[#2563EB] border border-[#BFDBFE] rounded-lg text-xs font-bold transition-all cursor-pointer"
+                      className="min-h-[44px] px-3 rounded-[6px] border border-[#CDD2D6] bg-white text-[#171B1F] text-sm font-medium hover:bg-[#EDEFF0] whitespace-nowrap cursor-pointer"
                     >
-                      Test USB Print
+                      Clear Test
                     </button>
+                  </div>
+
+                  {lastHardwareScan && (
+                    <div className="p-3 bg-[#ECF0FF] border border-[#CDD2D6] rounded-[6px] space-y-2">
+                      <div className="flex items-center justify-between text-sm">
+                        <span className="font-semibold text-[#15803D] flex items-center gap-1">
+                          <CheckCircle2 className="w-4 h-4" /> Scan Successfully Captured
+                        </span>
+                        <span className="text-xs text-[#4C555E] tabular-nums">{lastHardwareScan.timestamp}</span>
+                      </div>
+                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs">
+                        <div className="bg-white border border-[#CDD2D6] p-2 rounded-[6px]">
+                          <span className="text-[#4C555E] block">Decoded Barcode:</span>
+                          <strong className="text-[#171B1F] tabular-nums break-all">{lastHardwareScan.code}</strong>
+                        </div>
+                        <div className="bg-white border border-[#CDD2D6] p-2 rounded-[6px]">
+                          <span className="text-[#4C555E] block">Length &amp; Latency:</span>
+                          <strong className="text-[#1F4E8C] tabular-nums">{lastHardwareScan.length} digits ({lastHardwareScan.speedMs}ms)</strong>
+                        </div>
+                        <div className="bg-white border border-[#CDD2D6] p-2 rounded-[6px]">
+                          <span className="text-[#4C555E] block">Catalog Match:</span>
+                          {lastHardwareScan.matchedProduct ? (
+                            <strong className="text-[#15803D]">{lastHardwareScan.matchedProduct.name}</strong>
+                          ) : (
+                            <span className="text-[#C62828] font-medium">Unregistered SKU</span>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+                  )}
+                </div>
+
+                <div className="p-4 flex flex-col gap-3">
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-2">
+                      <Barcode className="w-5 h-5 text-[#1F4E8C]" />
+                      <span className="text-lg font-semibold text-[#171B1F]">Barcode Sticker &amp; Serial Number Label Printers</span>
+                    </div>
+                    <span className="px-2 py-0.5 bg-[#ECF0FF] border border-[#CDD2D6] rounded-[6px] text-sm font-medium text-[#1F4E8C] whitespace-nowrap shrink-0 tabular-nums">
+                      50×25mm / 38×25mm
+                    </span>
+                  </div>
+                  <p className="text-sm text-[#4C555E]">
+                    Launch the Barcode Label Generator &amp; Sticker Roll Studio to design product price tags, MRP stickers, and batch barcodes.
+                  </p>
+                  <div>
+                    <button
+                      type="button"
+                      onClick={() => setIsBarcodeModalOpen(true)}
+                      className="inline-flex items-center gap-2 min-h-[44px] px-4 rounded-[6px] bg-[#1F4E8C] text-white text-[15px] font-semibold hover:opacity-90 cursor-pointer"
+                    >
+                      <Tag className="w-4 h-4" />
+                      <span>Open Label Studio</span>
+                    </button>
+                  </div>
+                </div>
+              </div>
+
+              {/* Right Column: Thermal POS Receipt Printers */}
+              <div className="flex flex-col divide-y divide-[#CDD2D6]">
+                <div className="px-4 py-2.5 bg-[#EDEFF0] border-b border-[#CDD2D6]">
+                  <span className="text-[15px] font-semibold text-[#171B1F]">Thermal POS Receipt Printers (80mm / 58mm)</span>
+                </div>
+
+                <div className="p-4 flex flex-col gap-3">
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex flex-col gap-1">
+                      <span className="text-[15px] font-medium text-[#171B1F]">USB ESC/POS Printer</span>
+                      <span className="text-sm text-[#4C555E]">
+                        Direct WebUSB connection for Epson, TVSE, Posiflex, and Everycom 80mm thermal printers.
+                      </span>
+                    </div>
+                    <span className="px-2 py-0.5 bg-[#EDEFF0] border border-[#CDD2D6] rounded-[6px] text-sm font-medium text-[#4C555E] shrink-0">
+                      {usbStatus.isConnected ? 'Paired' : 'Not Paired'}
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-2">
                     <button
                       type="button"
                       onClick={async () => {
@@ -2864,30 +2740,42 @@ export const SettingsSection: React.FC<SettingsSectionProps> = ({ onToast }) => 
                           onToast('error', 'Pair Failed', err?.message || 'USB pairing canceled.');
                         }
                       }}
-                      className="px-3 py-1.5 bg-white hover:bg-[#F8FAFC] text-[#475569] border border-[#D8E1EC] rounded-lg text-xs font-bold transition-all cursor-pointer"
+                      className="inline-flex items-center gap-1.5 min-h-[44px] px-4 rounded-[6px] bg-[#1F4E8C] text-white text-sm font-medium hover:opacity-90 cursor-pointer"
                     >
-                      Pair Device
+                      <Usb className="w-4 h-4" />
+                      <span>Pair Device</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        try {
+                          await testUsbPrinter();
+                          onToast('success', 'USB Printer Test Sent', 'Check your thermal printer for the printed slip.');
+                        } catch (err: any) {
+                          onToast('info', 'WebUSB Notice', err?.message || 'Please connect USB printer via Pair button first.');
+                        }
+                      }}
+                      className="inline-flex items-center gap-1.5 min-h-[44px] px-4 rounded-[6px] border border-[#CDD2D6] bg-white text-[#171B1F] text-sm font-medium hover:bg-[#EDEFF0] cursor-pointer"
+                    >
+                      <Printer className="w-4 h-4" />
+                      <span>Test USB Print</span>
                     </button>
                   </div>
                 </div>
 
-                {/* Bluetooth Thermal Card */}
-                <div className="p-4 bg-white border border-[#D8E1EC] rounded-xl flex flex-col justify-between shadow-2xs">
-                  <div>
-                    <div className="flex items-center justify-between mb-1.5">
-                      <div className="flex items-center gap-2">
-                        <Bluetooth className="w-4 h-4 text-[#0284C7]" />
-                        <span className="font-extrabold text-xs text-[#0F172A]">Wireless Bluetooth Printer</span>
-                      </div>
-                      <span className="text-[10px] px-2 py-0.5 rounded-full font-bold bg-cyan-50 text-cyan-700 border border-cyan-200">
-                        BLE POS
+                <div className="p-4 flex flex-col gap-3">
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex flex-col gap-1">
+                      <span className="text-[15px] font-medium text-[#171B1F]">Wireless Bluetooth Printer</span>
+                      <span className="text-sm text-[#4C555E]">
+                        Pair 58mm or 80mm Bluetooth portable thermal printers for mobile counter or delivery billing.
                       </span>
                     </div>
-                    <p className="text-[11px] text-[#64748B] leading-relaxed mb-3">
-                      Wirelessly print customer bills from laptops, iPads, tablets, or Android POS terminals.
-                    </p>
+                    <span className="px-2 py-0.5 bg-[#EDEFF0] border border-[#CDD2D6] rounded-[6px] text-sm font-medium text-[#4C555E] shrink-0">
+                      {bluetoothConnected ? 'Connected' : 'Standby'}
+                    </span>
                   </div>
-                  <div className="flex items-center gap-2 pt-2 border-t border-[#F1F5F9]">
+                  <div className="flex items-center gap-2">
                     <button
                       type="button"
                       onClick={async () => {
@@ -2898,43 +2786,13 @@ export const SettingsSection: React.FC<SettingsSectionProps> = ({ onToast }) => 
                           onToast('info', 'Bluetooth Notice', err?.message || 'Connect Bluetooth printer first.');
                         }
                       }}
-                      className="px-3 py-1.5 bg-[#F0FDF4] hover:bg-[#DCFCE7] text-[#15803D] border border-[#BBF7D0] rounded-lg text-xs font-bold transition-all cursor-pointer"
+                      className="inline-flex items-center gap-1.5 min-h-[44px] px-4 rounded-[6px] border border-[#CDD2D6] bg-white text-[#171B1F] text-sm font-medium hover:bg-[#EDEFF0] cursor-pointer"
                     >
-                      Test Bluetooth
+                      <Bluetooth className="w-4 h-4" />
+                      <span>Test Bluetooth</span>
                     </button>
                   </div>
                 </div>
-              </div>
-            </div>
-
-            {/* 3. Barcode Sticker & Label Printers */}
-            <div>
-              <div className="flex items-center justify-between border-b border-[#D8E1EC] pb-2 mb-3">
-                <h3 className="text-sm font-extrabold text-[#172B4D] uppercase tracking-wider flex items-center gap-2">
-                  <Barcode className="w-4 h-4 text-[#7C3AED]" />
-                  Barcode Sticker & Serial Number Label Printers
-                </h3>
-              </div>
-              <p className="text-xs text-[#64748B] mb-3">
-                Generate and print scannable Code 128 barcode stickers (like Happy Brother serial 2323818749899019946875) for your products on thermal roll stickers or A4 label sheets.
-              </p>
-
-              <div className="p-4 bg-white border border-[#D8E1EC] rounded-xl flex items-center justify-between shadow-2xs">
-                <div>
-                  <div className="font-bold text-xs text-[#0F172A]">
-                    Launch Barcode Label Generator & Sticker Roll Studio
-                  </div>
-                  <div className="text-[11px] text-[#64748B] mt-0.5">
-                    Supports 50mm × 25mm rolls, 38mm × 25mm mini rolls, and A4 24/40 sticker sheets.
-                  </div>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setIsBarcodeModalOpen(true)}
-                  className="px-4 py-2 bg-[#7C3AED] hover:bg-[#6D28D9] text-white rounded-lg text-xs font-bold flex items-center gap-1.5 shadow-xs transition-colors cursor-pointer"
-                >
-                  <Tag className="w-4 h-4" /> Open Label Studio
-                </button>
               </div>
             </div>
           </div>
@@ -3306,70 +3164,170 @@ export const SettingsSection: React.FC<SettingsSectionProps> = ({ onToast }) => 
         )}
 
         {activeTab === 'appearance' && (
-          <div className="max-w-3xl space-y-5">
-            <div className="border-b border-[#E2E8F0] pb-2.5">
-              <h3 className="text-sm font-semibold text-[#10213F] tracking-tight">
+          <div className="bg-white border border-[#CDD2D6] flex flex-col">
+            <div className="px-4 py-3 border-b border-[#CDD2D6] flex flex-wrap items-center justify-between gap-3">
+              <h3 className="text-[22px] leading-[28px] tracking-[-0.25px] font-semibold text-[#171B1F]">
                 Desktop Billing Appearance
               </h3>
-              <p className="text-xs text-[#64748B] mt-0.5">
-                Choose how the desktop Invoicing screen looks on this device. Saved locally in your browser — switching applies immediately without clearing open carts.
-              </p>
+              <span className="px-3 py-1 bg-[#E7F6EC] border border-[#15803D] rounded-[6px] text-sm font-medium text-[#171B1F]">
+                Active: {billingTheme === 'classic' ? 'Classic Mode' : 'Compact Mode'}
+              </span>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <button
-                type="button"
-                onClick={() => {
-                  setBillingTheme('classic');
-                  onToast('success', 'Classic Theme Active', 'Desktop billing switched to Classic layout.');
-                }}
-                className={`text-left p-4 rounded-xl border-2 transition-all cursor-pointer space-y-2 ${
-                  billingTheme === 'classic'
-                    ? 'border-[#2161E8] bg-[#EFF6FF]/60 shadow-xs'
-                    : 'border-[#E2E8F0] bg-white hover:border-[#CBD5E1]'
-                }`}
-              >
-                <div className="flex items-center justify-between">
-                  <span className="text-sm font-semibold text-[#10213F]">Classic</span>
-                  <span className={`text-[10px] px-2 py-0.5 rounded-full font-medium ${
-                    billingTheme === 'classic'
-                      ? 'bg-[#2161E8] text-white'
-                      : 'bg-[#F1F5F9] text-[#64748B]'
-                  }`}>
-                    {billingTheme === 'classic' ? 'Active · Default' : 'Default'}
-                  </span>
-                </div>
-                <p className="text-xs text-[#64748B] leading-relaxed">
-                  The original main-branch desktop POS layout with bold typography, full Bill Summary panel, and familiar spacing.
-                </p>
-              </button>
+            <div className="grid grid-cols-1 md:grid-cols-[1fr_480px] md:divide-x md:divide-[#CDD2D6]">
+              {/* Left: Mode Selection + Comparison Ledger Table */}
+              <div className="p-4 flex flex-col gap-4">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 items-stretch">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setBillingTheme('classic');
+                      onToast('success', 'Classic Theme Active', 'Desktop billing switched to Classic layout.');
+                    }}
+                    className={`text-left p-4 rounded-[6px] transition-colors cursor-pointer flex flex-col justify-between gap-3 h-full ${
+                      billingTheme === 'classic'
+                        ? 'border-2 border-[#1F4E8C] bg-[#ECF0FF]'
+                        : 'border border-[#CDD2D6] bg-white hover:bg-[#EDEFF0]'
+                    }`}
+                  >
+                    <div className="flex flex-col gap-2">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-lg font-semibold text-[#171B1F]">Classic</span>
+                        <span className={`px-2 py-0.5 rounded-[6px] text-sm font-medium ${
+                          billingTheme === 'classic'
+                            ? 'bg-[#1F4E8C] text-white'
+                            : 'bg-[#EDEFF0] border border-[#CDD2D6] text-[#4C555E]'
+                        }`}>
+                          {billingTheme === 'classic' ? 'Active · Default' : 'Default'}
+                        </span>
+                      </div>
+                      <p className="text-sm text-[#4C555E]">
+                        Full 3-pane counter workspace with dedicated left customer/cart strip, center item ledger, and right payment settle panel.
+                      </p>
+                    </div>
+                    <div className="pt-2 border-t border-[#CDD2D6] flex items-center justify-between">
+                      <span className={`text-sm font-medium tabular-nums ${billingTheme === 'classic' ? 'text-[#1F4E8C]' : 'text-[#4C555E]'}`}>
+                        Best for 1440×900+
+                      </span>
+                      {billingTheme === 'classic' && <CheckCircle2 className="w-5 h-5 text-[#1F4E8C]" />}
+                    </div>
+                  </button>
 
-              <button
-                type="button"
-                onClick={() => {
-                  setBillingTheme('compact');
-                  onToast('success', 'Compact Theme Active', 'Desktop billing switched to Compact 1366×768 layout.');
-                }}
-                className={`text-left p-4 rounded-xl border-2 transition-all cursor-pointer space-y-2 ${
-                  billingTheme === 'compact'
-                    ? 'border-[#2161E8] bg-[#EFF6FF]/60 shadow-xs'
-                    : 'border-[#E2E8F0] bg-white hover:border-[#CBD5E1]'
-                }`}
-              >
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setBillingTheme('compact');
+                      onToast('success', 'Compact Theme Active', 'Desktop billing switched to Compact 1366×768 layout.');
+                    }}
+                    className={`text-left p-4 rounded-[6px] transition-colors cursor-pointer flex flex-col justify-between gap-3 h-full ${
+                      billingTheme === 'compact'
+                        ? 'border-2 border-[#1F4E8C] bg-[#ECF0FF]'
+                        : 'border border-[#CDD2D6] bg-white hover:bg-[#EDEFF0]'
+                    }`}
+                  >
+                    <div className="flex flex-col gap-2">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-lg font-semibold text-[#171B1F]">Compact</span>
+                        <span className={`px-2 py-0.5 rounded-[6px] text-sm font-medium tabular-nums ${
+                          billingTheme === 'compact'
+                            ? 'bg-[#1F4E8C] text-white'
+                            : 'bg-[#EDEFF0] border border-[#CDD2D6] text-[#4C555E]'
+                        }`}>
+                          {billingTheme === 'compact' ? 'Active' : '1366×768'}
+                        </span>
+                      </div>
+                      <p className="text-sm text-[#4C555E]">
+                        Tighter row padding, merged customer &amp; payment bar, and maximum vertical space for bill items on smaller laptop displays.
+                      </p>
+                    </div>
+                    <div className="pt-2 border-t border-[#CDD2D6] flex items-center justify-between">
+                      <span className={`text-sm font-medium tabular-nums ${billingTheme === 'compact' ? 'text-[#1F4E8C]' : 'text-[#4C555E]'}`}>
+                        Best for 1366×768
+                      </span>
+                      {billingTheme === 'compact' && <CheckCircle2 className="w-5 h-5 text-[#1F4E8C]" />}
+                    </div>
+                  </button>
+                </div>
+
+                {/* Comparison Ledger Table */}
+                <div className="border border-[#CDD2D6]">
+                  <div className="px-4 py-2 bg-[#EDEFF0] border-b border-[#CDD2D6]">
+                    <span className="text-[15px] font-semibold text-[#171B1F]">Layout Density Comparison</span>
+                  </div>
+                  <table className="w-full text-left border-collapse text-sm">
+                    <thead>
+                      <tr className="border-b border-[#CDD2D6] bg-white">
+                        <th className="px-4 py-2 font-medium text-[#4C555E]">Workspace Attribute</th>
+                        <th className="px-4 py-2 font-medium text-[#1F4E8C]">Classic (Default)</th>
+                        <th className="px-4 py-2 font-medium text-[#4C555E]">Compact (1366×768)</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-[#CDD2D6]">
+                      <tr>
+                        <td className="px-4 py-3 text-[#171B1F]">Counter Pane Structure</td>
+                        <td className="px-4 py-3 text-[#171B1F]">3-Column (Ledger + Payment Panel)</td>
+                        <td className="px-4 py-3 text-[#4C555E]">2-Column (Inline Settle Strip)</td>
+                      </tr>
+                      <tr>
+                        <td className="px-4 py-3 text-[#171B1F]">Visible Bill Rows (No Scroll)</td>
+                        <td className="px-4 py-3 text-[#171B1F] tabular-nums">14 rows</td>
+                        <td className="px-4 py-3 text-[#4C555E] tabular-nums">18 rows</td>
+                      </tr>
+                      <tr>
+                        <td className="px-4 py-3 text-[#171B1F]">Top Bar &amp; Tabs Height</td>
+                        <td className="px-4 py-3 text-[#171B1F] tabular-nums">56px</td>
+                        <td className="px-4 py-3 text-[#4C555E] tabular-nums">44px</td>
+                      </tr>
+                      <tr>
+                        <td className="px-4 py-3 text-[#171B1F]">Shortcut Bar Visibility</td>
+                        <td className="px-4 py-3 text-[#171B1F]">Always visible at bottom</td>
+                        <td className="px-4 py-3 text-[#4C555E]">Auto-collapsed to tooltips</td>
+                      </tr>
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+
+              {/* Right: Live Schematic Preview */}
+              <div className="p-4 flex flex-col gap-3 bg-white">
                 <div className="flex items-center justify-between">
-                  <span className="text-sm font-semibold text-[#10213F]">Compact</span>
-                  <span className={`text-[10px] px-2 py-0.5 rounded-full font-medium ${
-                    billingTheme === 'compact'
-                      ? 'bg-[#2161E8] text-white'
-                      : 'bg-[#F1F5F9] text-[#64748B]'
-                  }`}>
-                    {billingTheme === 'compact' ? 'Active' : '1366×768'}
+                  <span className="text-lg font-semibold text-[#171B1F]">Counter Layout Preview</span>
+                  <span className="px-2 py-0.5 bg-[#ECF0FF] border border-[#CDD2D6] rounded-[6px] text-sm font-medium text-[#1F4E8C]">
+                    {billingTheme === 'classic' ? 'Classic' : 'Compact'}
                   </span>
                 </div>
-                <p className="text-xs text-[#64748B] leading-relaxed">
-                  High-density single-screen layout designed for 1366×768 laptops — dark Navy Net Payable card, compact summary bar, and only the item table scrolls.
+                <div className="border border-[#CDD2D6] bg-[#EDEFF0] p-3 flex flex-col gap-2 h-[340px]">
+                  <div className="h-7 bg-white border border-[#CDD2D6] px-2 flex items-center justify-between text-xs font-medium">
+                    <span className="text-[#171B1F]">WebRajya Invoice</span>
+                    <span className="text-[#1F4E8C]">Cart 1 · Cart 2</span>
+                  </div>
+                  <div className="flex-1 grid grid-cols-[1fr_140px] gap-2">
+                    <div className="bg-white border border-[#CDD2D6] p-2 flex flex-col gap-2">
+                      <div className="h-6 bg-[#ECF0FF] border border-[#1F4E8C] px-2 flex items-center">
+                        <span className="text-xs font-medium text-[#1F4E8C]">Search / Scan Barcode [F2]</span>
+                      </div>
+                      <div className="flex-1 border border-[#CDD2D6] divide-y divide-[#CDD2D6] text-xs">
+                        <div className="px-2 py-1 flex justify-between"><span>1. Amul Butter 100g</span><span className="tabular-nums">₹58.00</span></div>
+                        <div className="px-2 py-1 flex justify-between"><span>2. Tata Salt 1kg</span><span className="tabular-nums">₹28.00</span></div>
+                        <div className="px-2 py-1 flex justify-between"><span>3. Fortune Oil 1L</span><span className="tabular-nums">₹145.00</span></div>
+                      </div>
+                    </div>
+                    <div className="bg-white border border-[#CDD2D6] p-2 flex flex-col justify-between">
+                      <div className="flex flex-col gap-1">
+                        <span className="text-xs font-medium text-[#4C555E]">Net Total</span>
+                        <span className="text-base font-semibold text-[#171B1F] tabular-nums">₹231.00</span>
+                      </div>
+                      <div className="flex flex-col gap-1 text-xs font-medium">
+                        <div className="h-7 bg-[#1F4E8C] text-white rounded-[6px] flex items-center justify-center">Save &amp; Print [F9]</div>
+                        <div className="h-7 border border-[#CDD2D6] bg-white rounded-[6px] flex items-center justify-center">Only Save [F7]</div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+                <p className="text-sm text-[#4C555E]">
+                  Changes apply immediately to this browser terminal without affecting other counters.
                 </p>
-              </button>
+              </div>
             </div>
           </div>
         )}

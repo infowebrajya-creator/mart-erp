@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { 
   KeyRound, User as UserIcon, Eye, EyeOff, LogIn, Globe, Package, 
-  Receipt, ShoppingBag, ShieldCheck, Headphones, AlertCircle, ArrowRight, Sparkles, Download, Monitor, Camera
+  Receipt, ShoppingBag, ShieldCheck, Headphones, AlertCircle, ArrowRight, Download, Monitor, Camera, Store, CheckCircle2
 } from 'lucide-react';
 import { useAuthStore, isMobileAppVersion } from '../../store/useAuthStore';
 import { getDeviceLabel, setDeviceLabel, updateRealtimePresence } from '../../lib/realtimeSync';
@@ -135,325 +135,507 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onOpenSupport }) => {
   };
 
   return (
-    <div className="min-h-screen bg-[#F7F4EC] text-[#0F172A] flex flex-col justify-between font-sans relative overflow-hidden select-none bg-[radial-gradient(#E5D7C3_1px,transparent_1px)] [background-size:20px_20px]">
-      
-      {/* Subtle Warm Background Glows */}
-      <div className="absolute top-0 left-1/2 -translate-x-1/2 w-full max-w-7xl h-96 bg-gradient-to-b from-[#F2E6D5]/60 to-transparent pointer-events-none" />
-      <div className="absolute top-1/3 -right-32 w-96 h-96 bg-[#D9683E]/10 rounded-full blur-3xl pointer-events-none" />
-
-      {/* TOP HEADER BAR (webrajya.com style) */}
-      <header className="px-6 py-4 flex items-center justify-between z-10 border-b border-[#E8DEC9] bg-[#F7F4EC]/80 backdrop-blur-md">
+    <>
+    {/* DESKTOP LOGIN (>= 768px) — PRO POS 2-Column Split */}
+    <div className="hidden md:flex flex-col min-h-screen bg-[#EDEFF0] text-[#171B1F] font-sans select-none">
+      {/* Top Header */}
+      <header className="bg-white border-b border-[#CDD2D6] px-6 min-h-[56px] flex items-center justify-between gap-4 shrink-0">
         <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-2xl bg-white p-1 shadow-md border border-[#E5D7C3] flex items-center justify-center shrink-0">
-            <img src="/logo.png" alt="WebRajya Logo" className="w-full h-full object-contain" />
+          <div className="w-9 h-9 bg-[#1F4E8C] text-white rounded-[6px] flex items-center justify-center shrink-0">
+            <Receipt className="w-5 h-5" />
           </div>
           <div>
-            <div className="text-sm font-black text-[#0F172A] tracking-wider uppercase leading-none">
-              WEBRAJYA <span className="text-[#D9683E]">INVOICE</span>
+            <div className="text-[14px] font-semibold text-[#171B1F] tracking-wide uppercase leading-none">
+              WEBRAJYA INVOICE
             </div>
-            <div className="text-[11px] text-[#6B5E4C] font-semibold mt-0.5">Retail Billing & Store ERP</div>
+            <div className="text-xs text-[#4C555E] mt-0.5">Retail Billing &amp; Store ERP</div>
           </div>
         </div>
 
         <div className="flex items-center gap-2.5">
           <a
             href={WINDOWS_EXE_URL}
-            className="flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-black transition-all shadow-md hover:shadow-lg cursor-pointer"
-            title="Download WebRajya for Windows (.exe)"
+            className="inline-flex items-center gap-1.5 min-h-[40px] px-3.5 rounded-[6px] bg-[#15803D] hover:opacity-90 text-white text-sm font-semibold transition-opacity cursor-pointer"
           >
-            <Download className="w-3.5 h-3.5 text-emerald-200" />
-            <span className="hidden sm:inline">Download Windows App (.exe)</span>
-            <span className="sm:hidden font-mono text-[11px]">.exe</span>
+            <Download className="w-4 h-4" />
+            <span>Download Windows App (.exe)</span>
           </a>
-
           <a
             href="https://webrajya.com"
             target="_blank"
             rel="noopener noreferrer"
-            className="flex items-center gap-1.5 px-3.5 sm:px-4 py-2 rounded-full bg-[#0F172A] hover:bg-[#1E293B] text-white text-xs font-bold transition-all shadow-md hover:shadow-lg cursor-pointer"
+            className="inline-flex items-center gap-1.5 min-h-[40px] px-3.5 rounded-[6px] bg-white border border-[#CDD2D6] hover:bg-[#EDEFF0] text-[#171B1F] text-sm font-medium transition-colors cursor-pointer"
           >
-            <Globe className="w-3.5 h-3.5 text-[#D9683E]" />
-            <span className="hidden sm:inline">webrajya.com</span>
+            <Globe className="w-4 h-4 text-[#4C555E]" />
+            <span>webrajya.com</span>
           </a>
         </div>
       </header>
 
-      {/* MAIN LOGIN CONTENT */}
-      <main className="flex-1 flex flex-col items-center justify-center px-4 py-8 z-10">
-        
-        {/* Top Feature Tagline Pill */}
-        <div className="mb-4 inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-[#EFE3D0] border border-[#E2D2BC] text-[#0F172A] text-[11px] font-mono font-bold uppercase tracking-wider shadow-xs">
-          <Sparkles className="w-3.5 h-3.5 text-[#D9683E]" />
-          <span>CONNECTED BUSINESS SOFTWARE PLATFORM</span>
-        </div>
-
-        {/* Hero Title */}
-        <div className="text-center max-w-xl mb-6">
-          <h1 className="text-3xl sm:text-4xl font-black text-[#0F172A] tracking-tight leading-tight">
-            Sign In To <span className="text-[#D9683E]">WebRajya Invoice.</span>
-          </h1>
-          <p className="text-xs sm:text-sm text-[#6B5E4C] font-medium mt-1">
-            Zero-lag speed, offline resilience, and fast retail billing.
-          </p>
-        </div>
-
-        {/* LOGIN CARD */}
-        <div className="w-full max-w-md bg-white border border-[#E5D7C3] rounded-3xl p-6 sm:p-8 shadow-xl shadow-[#0F172A]/5 relative">
-          
-          {/* Logo Badge Header */}
-          <div className="text-center mb-6">
-            <div className="w-16 h-16 rounded-2xl bg-[#F7F4EC] p-2 mx-auto mb-2.5 shadow-sm border border-[#E5D7C3] flex items-center justify-center">
-              <img src="/logo.png" alt="WebRajya Logo" className="w-full h-full object-contain" />
+      {/* Main 2-Column Workspace */}
+      <div className="flex-1 grid grid-cols-[1fr_440px] min-h-0">
+        {/* Left Column: Enamel Blue Hero & Feature Grid */}
+        <div className="bg-[#1F4E8C] p-8 flex flex-col justify-between gap-6">
+          <div>
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="inline-block px-3 py-1 rounded-[6px] bg-white text-[#1F4E8C] text-xs font-semibold uppercase tracking-wide">
+                CONNECTED BUSINESS SOFTWARE PLATFORM
+              </span>
+              <span className="inline-block px-3 py-1 rounded-[6px] bg-[#15803D] text-white text-xs font-semibold">
+                Offline Ready
+              </span>
             </div>
-            <h2 className="text-xl font-black text-[#0F172A]">Staff & Counter Login</h2>
-            <p className="text-xs text-[#6B5E4C]">Enter your credentials to access WebRajya Invoice</p>
+            <h1 className="text-[28px] leading-[34px] tracking-[-0.4px] font-semibold text-white mt-4">
+              Sign In To WebRajya Invoice.
+            </h1>
+            <p className="text-sm text-white/85 mt-1.5">
+              Zero-lag speed, offline resilience, and fast retail billing built for high-volume counters.
+            </p>
           </div>
 
-          {/* Error Alert */}
+          <div className="grid grid-cols-2 gap-3 max-w-2xl">
+            <div className="bg-white rounded-[6px] p-4 flex items-start gap-3">
+              <div className="w-8 h-8 rounded-[6px] bg-[#ECF0FF] text-[#1F4E8C] flex items-center justify-center shrink-0">
+                <ShoppingBag className="w-4 h-4" />
+              </div>
+              <div>
+                <div className="text-[15px] font-semibold text-[#171B1F]">Retail Invoicing</div>
+                <p className="text-xs text-[#4C555E] mt-1 leading-relaxed">
+                  Keyboard-first counter billing with instant 80mm, A5, and A4 print output.
+                </p>
+              </div>
+            </div>
+
+            <div className="bg-white rounded-[6px] p-4 flex items-start gap-3">
+              <div className="w-8 h-8 rounded-[6px] bg-[#ECF0FF] text-[#1F4E8C] flex items-center justify-center shrink-0">
+                <ShieldCheck className="w-4 h-4" />
+              </div>
+              <div>
+                <div className="text-[15px] font-semibold text-[#171B1F]">GST E-Invoicing</div>
+                <p className="text-xs text-[#4C555E] mt-1 leading-relaxed">
+                  Rule 46 compliant tax invoices, HSN summaries, and Simple Cash Memo modes.
+                </p>
+              </div>
+            </div>
+
+            <div className="bg-white rounded-[6px] p-4 flex items-start gap-3">
+              <div className="w-8 h-8 rounded-[6px] bg-[#ECF0FF] text-[#1F4E8C] flex items-center justify-center shrink-0">
+                <Package className="w-4 h-4" />
+              </div>
+              <div>
+                <div className="text-[15px] font-semibold text-[#171B1F]">Smart Stock Control</div>
+                <p className="text-xs text-[#4C555E] mt-1 leading-relaxed">
+                  Real-time batch, expiry, and barcode tracking across all store counters.
+                </p>
+              </div>
+            </div>
+
+            <div className="bg-white rounded-[6px] p-4 flex items-start gap-3">
+              <div className="w-8 h-8 rounded-[6px] bg-[#ECF0FF] text-[#1F4E8C] flex items-center justify-center shrink-0">
+                <Receipt className="w-4 h-4" />
+              </div>
+              <div>
+                <div className="text-[15px] font-semibold text-[#171B1F]">Retail ERP Suite</div>
+                <p className="text-xs text-[#4C555E] mt-1 leading-relaxed">
+                  Khata credit ledgers, staff roles, cash register sessions, and cloud backup.
+                </p>
+              </div>
+            </div>
+          </div>
+
+          <div className="bg-white rounded-[6px] p-3.5 max-w-2xl flex items-center justify-between gap-4">
+            <div className="flex items-center gap-3 min-w-0">
+              <Monitor className="w-4 h-4 text-[#1F4E8C] shrink-0" />
+              <span className="text-xs text-[#4C555E]">
+                Using a Counter PC? Download WebRajya for Windows (.exe) for 0-click silent printing.
+              </span>
+            </div>
+            <a
+              href={WINDOWS_EXE_URL}
+              className="px-3.5 py-2 rounded-[6px] border border-[#CDD2D6] bg-[#ECF0FF] hover:opacity-90 text-[#1F4E8C] text-xs font-semibold whitespace-nowrap shrink-0"
+            >
+              Get .exe
+            </a>
+          </div>
+        </div>
+
+        {/* Right Column: Staff & Counter Login Panel */}
+        <div className="bg-white border-l border-[#CDD2D6] p-8 flex flex-col justify-center">
+          <div className="w-full max-w-sm mx-auto">
+            <div className="flex items-start justify-between gap-3 mb-6">
+              <div>
+                <h2 className="text-lg font-semibold text-[#171B1F]">Staff &amp; Counter Login</h2>
+                <p className="text-sm text-[#4C555E] mt-0.5">
+                  Enter your credentials to access WebRajya Invoice
+                </p>
+              </div>
+              <span className="px-2.5 py-1 rounded-[6px] bg-[#E7F6EC] border border-[#15803D] text-[#15803D] text-xs font-medium whitespace-nowrap shrink-0">
+                Terminal Ready
+              </span>
+            </div>
+
+            {errorMsg && (
+              <div className="mb-4 p-3 rounded-[6px] bg-[#FFEDEA] border border-[#C62828] text-[#C62828] text-xs font-medium flex items-start gap-2">
+                <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+                <span>{errorMsg}</span>
+              </div>
+            )}
+
+            <form onSubmit={handleSubmit} className="space-y-4">
+              <div>
+                <label className="block text-xs font-semibold text-[#171B1F] mb-1.5 uppercase tracking-wide">
+                  STAFF NAME
+                </label>
+                <div className="relative flex items-center">
+                  <UserIcon className="w-4 h-4 absolute left-3 text-[#4C555E] pointer-events-none" />
+                  <input
+                    type="text"
+                    required
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value.toUpperCase())}
+                    placeholder="Enter staff name"
+                    className="w-full min-h-[44px] pl-9 pr-3 bg-white border border-[#CDD2D6] rounded-[6px] text-sm text-[#171B1F] placeholder-[#4C555E]/70 focus:outline-none focus:border-[#1F4E8C]"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-[#171B1F] mb-1.5 uppercase tracking-wide">
+                  PIN / PASSWORD
+                </label>
+                <div className="relative flex items-center">
+                  <KeyRound className="w-4 h-4 absolute left-3 text-[#4C555E] pointer-events-none" />
+                  <input
+                    type={showPassword ? 'text' : 'password'}
+                    inputMode="numeric"
+                    required
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    placeholder="Enter PIN / password"
+                    className="w-full min-h-[44px] pl-9 pr-10 bg-white border border-[#CDD2D6] rounded-[6px] text-sm text-[#171B1F] placeholder-[#4C555E]/70 focus:outline-none focus:border-[#1F4E8C]"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowPassword(!showPassword)}
+                    className="absolute right-3 text-[#4C555E] hover:text-[#171B1F] cursor-pointer"
+                    tabIndex={-1}
+                  >
+                    {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                  </button>
+                </div>
+              </div>
+
+              <div className="p-3 bg-[#EDEFF0]/70 border border-[#CDD2D6] rounded-[6px] space-y-2.5">
+                <div>
+                  <label className="block text-xs font-semibold text-[#4C555E] uppercase tracking-wide mb-1">
+                    THIS DEVICE / COUNTER NAME
+                  </label>
+                  <div className="relative">
+                    <Monitor className="w-4 h-4 text-[#4C555E] absolute left-3 top-1/2 -translate-y-1/2" />
+                    <input
+                      type="text"
+                      value={deviceName}
+                      onChange={(e) => setDeviceName(e.target.value)}
+                      placeholder="e.g. Counter 1 PC / Owner Mobile"
+                      className="w-full min-h-[40px] pl-9 pr-3 bg-white border border-[#CDD2D6] rounded-[6px] text-sm font-medium text-[#171B1F] focus:outline-none focus:border-[#1F4E8C]"
+                    />
+                  </div>
+                </div>
+                <div className="flex items-center justify-between text-sm gap-2">
+                  <span className="text-[#171B1F] font-medium flex items-center gap-1.5">
+                    <Camera className="w-4 h-4 text-[#4C555E] shrink-0" />
+                    <span>Camera Permission</span>
+                  </span>
+                  <button
+                    type="button"
+                    onClick={handleRequestDevicePermissions}
+                    className={`px-3 py-1 rounded-[6px] text-xs font-medium cursor-pointer transition-colors whitespace-nowrap shrink-0 border ${
+                      cameraPermStatus === 'granted'
+                        ? 'bg-[#E7F6EC] text-[#15803D] border-[#15803D]'
+                        : cameraPermStatus === 'denied'
+                        ? 'bg-[#FFEDEA] text-[#C62828] border-[#C62828]'
+                        : cameraPermStatus === 'https_required'
+                        ? 'bg-[#FFEEDA] text-[#171B1F] border-[#E8A317]'
+                        : 'bg-white hover:bg-[#EDEFF0] text-[#171B1F] border-[#CDD2D6]'
+                    }`}
+                  >
+                    {cameraPermStatus === 'granted'
+                      ? '✓ Allowed'
+                      : cameraPermStatus === 'denied'
+                      ? 'Blocked (Fix)'
+                      : cameraPermStatus === 'https_required'
+                      ? 'HTTPS Required'
+                      : 'Allow Permissions'}
+                  </button>
+                </div>
+              </div>
+
+              <label className="flex items-center gap-2 cursor-pointer select-none text-sm text-[#171B1F]">
+                <input
+                  type="checkbox"
+                  checked={rememberDevice}
+                  onChange={(e) => setRememberDevice(e.target.checked)}
+                  className="w-4 h-4 rounded-[4px] border-[#CDD2D6] accent-[#1F4E8C] cursor-pointer"
+                />
+                <span>Keep me signed in on this computer</span>
+              </label>
+
+              <button
+                type="submit"
+                disabled={isLoading}
+                className="w-full min-h-[44px] bg-[#1F4E8C] hover:bg-[#163B6B] text-white rounded-[6px] font-semibold text-[15px] transition-colors flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
+              >
+                {isLoading ? (
+                  <div className="w-5 h-5 border-2 border-white border-t-transparent rounded-full animate-spin" />
+                ) : (
+                  <>
+                    <LogIn className="w-4 h-4" /> Sign In To WebRajya Invoice
+                  </>
+                )}
+              </button>
+            </form>
+
+            <div className="mt-6 pt-4 border-t border-[#CDD2D6] flex items-center justify-between text-sm text-[#4C555E]">
+              <span className="flex items-center gap-1.5">
+                <Headphones className="w-4 h-4" /> Need Assistance?
+              </span>
+              <span className="font-semibold text-[#171B1F] tabular-nums">Aryan Rajput: 9630013483</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* Bottom Footer Bar */}
+      <footer className="bg-white border-t border-[#CDD2D6] px-6 py-3 flex items-center justify-between gap-4 text-xs text-[#4C555E] shrink-0">
+        <div className="flex items-center gap-2.5 flex-wrap">
+          <span className="font-semibold text-[#171B1F] tracking-wide">WEBRAJYA SOLUTIONS</span>
+          <span className="px-2 py-0.5 rounded-[6px] bg-[#ECF0FF] border border-[#CDD2D6] text-[#1F4E8C] font-semibold">OFFICIAL</span>
+          <span>© {new Date().getFullYear()} WebRajya (webrajya.com). All rights reserved.</span>
+        </div>
+        <div className="flex items-center gap-4 tabular-nums">
+          <span>Email: infowebrajya@gmail.com</span>
+          <span className="font-semibold text-[#171B1F]">Support: 9630013483 (Aryan Rajput)</span>
+        </div>
+      </footer>
+    </div>
+
+    {/* MOBILE LOGIN (< 768px) — Apple-style Minimal Centered Sign-In */}
+    <div className="md:hidden min-h-screen flex flex-col bg-white text-[#181C23] font-sans select-none">
+      {/* Apple-style Minimal Translucent Header */}
+      <header className="sticky top-0 z-20 w-full bg-white/85 backdrop-blur-md border-b border-[#C1C6D6]/40">
+        <div className="w-full px-4 py-2 flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2 min-w-0">
+            <div className="w-8 h-8 shrink-0 rounded-[8px] bg-[#181C23] text-white flex items-center justify-center">
+              <Receipt className="w-[18px] h-[18px]" />
+            </div>
+            <span className="text-[17px] font-semibold text-[#181C23] tracking-tight truncate">
+              WebRajya Invoice
+            </span>
+          </div>
+
+          <div className="flex items-center gap-1 shrink-0">
+            <a
+              href={WINDOWS_EXE_URL}
+              aria-label="Download .exe"
+              className="h-8 inline-flex items-center justify-center gap-1 px-2.5 rounded-full bg-[#F2F3FD] text-[#181C23] text-[12px] font-medium hover:bg-[#ECEDF7] transition-colors"
+            >
+              <Download className="w-3.5 h-3.5 text-[#0059B5]" />
+              <span>.exe</span>
+            </a>
+            <a
+              href="https://webrajya.com"
+              target="_blank"
+              rel="noopener noreferrer"
+              aria-label="Open webrajya.com"
+              className="inline-flex items-center justify-center w-8 h-8 rounded-full text-[#414753] hover:bg-[#F2F3FD] hover:text-[#181C23] transition-colors"
+            >
+              <Globe className="w-[18px] h-[18px]" />
+            </a>
+          </div>
+        </div>
+      </header>
+
+      {/* Authentic Apple Centered Sign-In */}
+      <main className="flex-1 flex flex-col items-center justify-center px-6 py-8">
+        <div className="w-full max-w-sm flex flex-col items-center gap-6">
+          {/* App Emblem & Title */}
+          <div className="flex flex-col items-center text-center gap-1">
+            <div className="w-14 h-14 rounded-[16px] bg-[#F2F3FD] border border-[#C1C6D6]/50 flex items-center justify-center mb-1">
+              <Store className="w-7 h-7 text-[#0059B5]" />
+            </div>
+            <h1 className="text-[28px] leading-[34px] tracking-[-0.5px] font-semibold text-[#181C23]">
+              Sign in to WebRajya Invoice
+            </h1>
+            <p className="text-[14px] leading-[20px] text-[#414753]">
+              Staff &amp; Counter Login
+            </p>
+          </div>
+
           {errorMsg && (
-            <div className="mb-4 p-3 rounded-xl bg-red-50 border border-red-200 text-red-700 text-xs font-semibold flex items-start gap-2 animate-in fade-in duration-200">
-              <AlertCircle className="w-4 h-4 text-red-600 shrink-0 mt-0.5" />
+            <div className="w-full p-3 rounded-[12px] bg-[#FFDAD6] border border-[#BA1A1A]/30 text-[#93000A] text-xs font-medium flex items-start gap-2">
+              <AlertCircle className="w-4 h-4 text-[#BA1A1A] shrink-0 mt-0.5" />
               <span>{errorMsg}</span>
             </div>
           )}
 
-          {/* Form */}
-          <form onSubmit={handleSubmit} className="space-y-4">
-            <div>
-              <label className="block text-xs font-bold text-[#0F172A] mb-1.5 uppercase tracking-wider">
-                Staff Name
-              </label>
-              <div className="relative flex items-center">
-                <UserIcon className="w-4 h-4 absolute left-3.5 text-[#8C7C68] pointer-events-none" />
+          <form onSubmit={handleSubmit} className="w-full flex flex-col gap-4">
+            {/* Joined Input Stack */}
+            <div className="w-full rounded-[16px] border border-[#C1C6D6] bg-white overflow-hidden focus-within:border-[#0059B5] focus-within:ring-2 focus-within:ring-[#0059B5]/20 transition-colors">
+              <label className="block border-b border-[#C1C6D6]/60">
+                <span className="sr-only">Staff Name</span>
                 <input
                   type="text"
                   required
+                  autoComplete="username"
                   value={email}
                   onChange={(e) => setEmail(e.target.value.toUpperCase())}
-                  placeholder="Enter staff name"
-                  className="w-full pl-10 pr-4 py-3 bg-[#FAF7F2] border border-[#E5D7C3] rounded-xl text-sm text-[#0F172A] placeholder-[#A39480] font-semibold focus:outline-none focus:border-[#D9683E] focus:bg-white focus:ring-2 focus:ring-[#D9683E]/20 transition-all"
+                  placeholder="Staff Name"
+                  className="w-full px-4 py-3.5 bg-transparent border-0 text-[#181C23] placeholder:text-[#414753] text-[16px] focus:ring-0 focus:outline-none"
                 />
-              </div>
-            </div>
-
-            <div>
-              <label className="block text-xs font-bold text-[#0F172A] mb-1.5 uppercase tracking-wider">
-                PIN / Password
               </label>
-              <div className="relative flex items-center">
-                <KeyRound className="w-4 h-4 absolute left-3.5 text-[#8C7C68] pointer-events-none" />
+
+              <label className="relative flex items-center">
+                <span className="sr-only">PIN / Password</span>
                 <input
                   type={showPassword ? 'text' : 'password'}
                   inputMode="numeric"
                   required
+                  autoComplete="current-password"
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
-                  placeholder="Enter PIN / password"
-                  className="w-full pl-10 pr-11 py-3 bg-[#FAF7F2] border border-[#E5D7C3] rounded-xl text-sm text-[#0F172A] placeholder-[#A39480] font-mono focus:outline-none focus:border-[#D9683E] focus:bg-white focus:ring-2 focus:ring-[#D9683E]/20 transition-all"
+                  placeholder="PIN / Password"
+                  className="w-full pl-4 pr-12 py-3.5 bg-transparent border-0 text-[#181C23] placeholder:text-[#414753] text-[16px] focus:ring-0 focus:outline-none"
                 />
                 <button
                   type="button"
+                  aria-label="Show PIN or password"
                   onClick={() => setShowPassword(!showPassword)}
-                  className="absolute right-3.5 text-[#8C7C68] hover:text-[#0F172A] transition-colors cursor-pointer"
+                  className="absolute right-3 p-1 rounded-full text-[#414753] hover:text-[#181C23] cursor-pointer"
                   tabIndex={-1}
                 >
-                  {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                  {showPassword ? <EyeOff className="w-5 h-5" /> : <Eye className="w-5 h-5" />}
                 </button>
-              </div>
+              </label>
             </div>
 
-            {/* Counter / Device Name & Hardware Permissions */}
-            <div className="p-2.5 bg-[#FAF6EE] border border-[#E5D7C3] rounded-xl space-y-2">
-              <div>
-                <label className="block text-[11px] font-bold text-[#6B5E4C] uppercase tracking-wider mb-1">
-                  This Device / Counter Name
-                </label>
-                <div className="relative">
-                  <Monitor className="w-3.5 h-3.5 text-[#8C7A65] absolute left-2.5 top-1/2 -translate-y-1/2" />
-                  <input
-                    type="text"
-                    value={deviceName}
-                    onChange={(e) => setDeviceName(e.target.value)}
-                    placeholder="e.g. Counter 1 PC / Owner Mobile"
-                    className="w-full pl-8 pr-3 py-1.5 bg-white border border-[#E5D7C3] rounded-lg text-xs font-bold text-[#0F172A] focus:outline-none focus:border-[#D9683E]"
-                  />
-                </div>
+            {/* Apple Settings-style Inset Device & Camera Group */}
+            <div className="w-full bg-[#F2F3FD] rounded-[16px] px-4 divide-y divide-[#C1C6D6]/50">
+              <div className="py-3 flex items-center justify-between gap-2">
+                <span className="text-[13px] font-medium text-[#414753]">Counter</span>
+                <input
+                  type="text"
+                  value={deviceName}
+                  onChange={(e) => setDeviceName(e.target.value)}
+                  aria-label="Counter device name"
+                  className="text-right bg-transparent border-0 p-0 font-mono text-[13px] font-medium text-[#181C23] focus:ring-0 focus:outline-none min-w-0 flex-1"
+                />
               </div>
-              <div className="flex items-center justify-between text-[11px] gap-2">
-                <span className="text-[#6B5E4C] font-medium flex items-center gap-1">
-                  <Camera className="w-3.5 h-3.5 text-[#D9683E] shrink-0" />
-                  <span>Camera Permission</span>
-                </span>
+
+              <div className="py-2.5 flex items-center justify-between gap-2">
+                <div className="flex items-center gap-1.5 min-w-0">
+                  {cameraPermStatus === 'granted' ? (
+                    <CheckCircle2 className="w-[17px] h-[17px] text-[#1E8E3E] shrink-0" />
+                  ) : (
+                    <Camera className="w-[17px] h-[17px] text-[#414753] shrink-0" />
+                  )}
+                  <span className="text-[13px] font-medium text-[#414753]">
+                    {cameraPermStatus === 'granted' ? 'Camera Ready' : 'Camera'}
+                  </span>
+                </div>
+
                 <button
                   type="button"
                   onClick={handleRequestDevicePermissions}
-                  className={`px-2 py-0.5 rounded-md font-bold cursor-pointer transition-colors whitespace-nowrap shrink-0 ${
+                  className={`shrink-0 inline-flex items-center justify-center px-2.5 py-1 rounded-full text-[13px] font-medium transition-colors cursor-pointer ${
                     cameraPermStatus === 'granted'
-                      ? 'bg-emerald-100 text-emerald-800 border border-emerald-200'
+                      ? 'text-[#1E8E3E]'
                       : cameraPermStatus === 'denied'
-                      ? 'bg-red-100 text-red-800 border border-red-200'
+                      ? 'text-[#BA1A1A] hover:bg-[#FFDAD6]/60'
                       : cameraPermStatus === 'https_required'
-                      ? 'bg-amber-100 text-amber-800 border border-amber-200'
-                      : 'bg-white hover:bg-[#F2E6D5] text-[#0F172A] border border-[#E5D7C3]'
+                      ? 'text-[#9B3F00] hover:bg-[#FFDAD6]/40'
+                      : 'text-[#0059B5] hover:bg-[#0059B5]/10'
                   }`}
                 >
                   {cameraPermStatus === 'granted'
-                    ? '✓ Allowed'
+                    ? 'Granted'
                     : cameraPermStatus === 'denied'
                     ? 'Blocked (Fix)'
                     : cameraPermStatus === 'https_required'
-                    ? 'HTTPS Required'
-                    : 'Allow Permissions'}
+                    ? 'HTTPS'
+                    : 'Allow'}
                 </button>
               </div>
+
               {showPermHelp && (cameraPermStatus === 'denied' || cameraPermStatus === 'https_required') && (
-                <div className="mt-2 p-2.5 rounded-lg bg-white border border-[#E5D7C3] text-[11px] text-[#475569] space-y-1.5">
+                <div className="py-3 text-[11px] text-[#414753] space-y-1.5">
                   {cameraPermStatus === 'https_required' ? (
-                    <p className="font-medium text-amber-800">
-                      Live camera requires an <strong>HTTPS</strong> URL (not <span className="font-mono">http://</span>). You can still sign in and use <strong>Take Photo with Camera</strong> to scan barcodes.
+                    <p>
+                      Live camera requires an <strong>HTTPS</strong> URL. You can still sign in and use <strong>Take Photo with Camera</strong>.
                     </p>
                   ) : (
-                    <>
-                      <p className="font-bold text-[#0F172A]">How to allow camera for WebRajya POS:</p>
-                      <ol className="list-decimal list-inside space-y-0.5 text-[10.5px]">
-                        <li>Open <strong>Google Chrome</strong> on your phone → go to this WebRajya URL → tap the <strong>Lock / Site Settings (ⓘ)</strong> icon → <strong>Permissions → Camera → Allow</strong>.</li>
-                        <li>Also check <strong>Android Settings → Apps → Chrome → Permissions → Camera → Allow</strong> (Chrome manages camera for installed web apps).</li>
-                      </ol>
-                    </>
+                    <p>
+                      Allow Camera in Chrome Site Settings (ⓘ icon → Permissions → Camera → Allow).
+                    </p>
                   )}
-                  <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5">
-                    {cameraPermStatus === 'denied' && (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          navigator.clipboard?.writeText('chrome://settings/content/camera').catch(() => {});
-                        }}
-                        className="px-2 py-1 rounded text-[10px] font-bold text-[#2563EB] bg-blue-50 hover:bg-blue-100 border border-blue-200 cursor-pointer"
-                        title="Copy chrome://settings/content/camera to paste in Chrome"
-                      >
-                        Copy Chrome Camera Link
-                      </button>
-                    )}
-                    <div className="flex items-center gap-2 ml-auto">
-                      <button
-                        type="button"
-                        onClick={() => setShowPermHelp(false)}
-                        className="px-2 py-1 rounded text-[10px] font-bold text-[#64748B] hover:bg-slate-100 cursor-pointer"
-                      >
-                        Hide
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => void checkCameraPermission()}
-                        className="px-2.5 py-1 rounded bg-[#0F172A] text-white text-[10px] font-bold cursor-pointer hover:bg-[#1E293B]"
-                      >
-                        Re-check
-                      </button>
-                    </div>
+                  <div className="flex items-center justify-end gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setShowPermHelp(false)}
+                      className="px-2 py-1 text-[11px] font-medium text-[#414753]"
+                    >
+                      Hide
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => void checkCameraPermission()}
+                      className="px-2.5 py-1 rounded-full bg-[#0059B5] text-white text-[11px] font-medium"
+                    >
+                      Re-check
+                    </button>
                   </div>
                 </div>
               )}
             </div>
 
-            {/* 1-Time Login / Remember Session */}
-            <div className="flex items-center justify-between text-xs py-1">
-              <label className="flex items-center gap-2 cursor-pointer select-none text-[#6B5E4C] hover:text-[#0F172A] font-medium">
-                <input
-                  type="checkbox"
-                  checked={rememberDevice}
-                  onChange={(e) => setRememberDevice(e.target.checked)}
-                  className="w-4 h-4 rounded border-[#E5D7C3] text-[#D9683E] focus:ring-[#D9683E]/30 accent-[#D9683E] cursor-pointer"
-                />
-                <span>
-                  {isMobile ? (
-                    <strong className="text-emerald-700">✓ 1-Time Login: Stay signed in on this mobile phone</strong>
-                  ) : (
-                    'Keep me signed in on this computer'
-                  )}
-                </span>
-              </label>
-            </div>
+            {/* Centered Keep me signed in Checkbox */}
+            <label className="inline-flex items-center justify-center gap-2 cursor-pointer select-none py-1">
+              <input
+                type="checkbox"
+                checked={rememberDevice}
+                onChange={(e) => setRememberDevice(e.target.checked)}
+                className="w-4 h-4 rounded-[4px] border-[#C1C6D6] accent-[#0059B5] cursor-pointer"
+              />
+              <span className="text-[14px] text-[#181C23]">
+                {isMobile ? '1-Time Login: Stay signed in on this phone' : 'Keep me signed in on this computer'}
+              </span>
+            </label>
 
+            {/* Apple Pill CTA */}
             <button
               type="submit"
               disabled={isLoading}
-              className="w-full py-3.5 bg-[#0F172A] hover:bg-[#1E293B] text-white rounded-xl font-black text-sm transition-all shadow-md hover:shadow-lg flex items-center justify-center gap-2 cursor-pointer mt-2 active:scale-[0.99] disabled:opacity-50"
+              className="w-full inline-flex items-center justify-center gap-2 px-6 py-3.5 rounded-full bg-[#0059B5] hover:bg-[#0071E3] text-white text-[15px] font-medium active:scale-[0.99] transition-colors cursor-pointer disabled:opacity-50"
             >
               {isLoading ? (
                 <div className="w-5 h-5 border-2 border-white border-t-transparent rounded-full animate-spin" />
               ) : (
                 <>
-                  <LogIn className="w-4 h-4 text-[#D9683E]" /> Sign In To WebRajya Invoice
+                  <span>Sign In</span>
+                  <ArrowRight className="w-[18px] h-[18px]" />
                 </>
               )}
             </button>
           </form>
-
-          {/* Quick Support Contact Banner */}
-          <div className="mt-5 pt-4 border-t border-[#E8DEC9] flex items-center justify-between text-xs text-[#6B5E4C]">
-            <span className="flex items-center gap-1">
-              <Headphones className="w-3.5 h-3.5 text-[#DC2626]" /> Need Assistance?
-            </span>
-            <span className="font-bold text-[#0F172A]">Aryan Rajput: 9630013483</span>
-          </div>
-        </div>
-
-        {/* Windows .exe Download helper under login card */}
-        <div className="mt-4 flex items-center justify-center">
-          <a
-            href={WINDOWS_EXE_URL}
-            className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-white border border-[#E5D7C3] shadow-xs text-xs font-bold text-[#0F172A] hover:border-emerald-500 hover:text-emerald-700 transition-all cursor-pointer"
-          >
-            <Download className="w-3.5 h-3.5 text-emerald-600" />
-            <span>Using a Counter PC? <strong>Download WebRajya for Windows (.exe)</strong></span>
-          </a>
         </div>
       </main>
 
-      {/* WEBRAJYA PRODUCT CATALOGUE FOOTER */}
-      <footer className="z-10 bg-[#FAF6EE] border-t border-[#E8DEC9] px-6 py-6 space-y-4">
-        <div className="max-w-6xl mx-auto flex flex-col md:flex-row items-center justify-between gap-4">
-          
-          {/* WebRajya Branding & Website */}
-          <div className="space-y-1 text-center md:text-left">
-            <div className="flex items-center justify-center md:justify-start gap-2">
-              <span className="text-sm font-black text-[#0F172A] tracking-wider">WEBRAJYA SOLUTIONS</span>
-              <span className="text-[10px] px-2 py-0.5 rounded-full bg-[#D9683E] text-white font-black uppercase">Official</span>
-            </div>
-            <p className="text-xs text-[#6B5E4C]">
-              Connected Software That Runs Your Business | Visit <a href="https://webrajya.com" target="_blank" rel="noopener noreferrer" className="text-[#D9683E] font-bold hover:underline">webrajya.com</a>
-            </p>
-          </div>
-
-          {/* WebRajya Product Catalogue Pills */}
-          <div className="flex flex-wrap items-center justify-center gap-2 text-[11px] font-bold text-[#0F172A]">
-            <span className="px-3 py-1.5 rounded-xl bg-white border border-[#E5D7C3] flex items-center gap-1.5 shadow-2xs">
-              <ShoppingBag className="w-3.5 h-3.5 text-[#D9683E]" /> Retail Invoicing
-            </span>
-            <span className="px-3 py-1.5 rounded-xl bg-white border border-[#E5D7C3] flex items-center gap-1.5 shadow-2xs">
-              <Receipt className="w-3.5 h-3.5 text-[#2563EB]" /> GST E-Invoicing
-            </span>
-            <span className="px-3 py-1.5 rounded-xl bg-white border border-[#E5D7C3] flex items-center gap-1.5 shadow-2xs">
-              <Package className="w-3.5 h-3.5 text-emerald-600" /> Smart Stock Control
-            </span>
-            <span className="px-3 py-1.5 rounded-xl bg-white border border-[#E5D7C3] flex items-center gap-1.5 shadow-2xs">
-              <Globe className="w-3.5 h-3.5 text-purple-600" /> Retail ERP Suite
-            </span>
-          </div>
-        </div>
-
-        {/* Bottom Copyright & Contact Bar */}
-        <div className="max-w-6xl mx-auto pt-3 border-t border-[#E8DEC9] flex flex-col sm:flex-row items-center justify-between text-[11px] text-[#6B5E4C] gap-2">
-          <div>
-            © {new Date().getFullYear()} <strong className="text-[#0F172A]">WebRajya</strong> (<a href="https://webrajya.com" className="hover:underline">webrajya.com</a>). All rights reserved.
-          </div>
-          <div className="flex items-center gap-3 font-mono">
-            <span>Email: <strong className="text-[#0F172A]">infowebrajya@gmail.com</strong></span>
-            <span>•</span>
-            <span>Support: <strong className="text-[#0F172A]">9630013483 (Aryan Rajput)</strong></span>
-          </div>
-        </div>
+      {/* Quiet Apple-style Footer */}
+      <footer className="w-full bg-[#F9F9FF] border-t border-[#C1C6D6]/40 py-4 px-4 text-center">
+        <p className="text-[12px] font-medium text-[#414753]">
+          WebRajya Invoice • Offline-Ready Counter ERP
+        </p>
       </footer>
     </div>
+    </>
   );
 };
