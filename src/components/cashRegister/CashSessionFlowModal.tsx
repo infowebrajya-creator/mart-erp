@@ -9,6 +9,7 @@ import {
 import { useSalesStore } from '../../store/useSalesStore';
 import { useAuthStore } from '../../store/useAuthStore';
 import { useExpenseStore, SHOP_EXPENSE_CATEGORIES } from '../../store/useExpenseStore';
+import { db } from '../../lib/db';
 import { flushOfflineBuffer, useRealtimeStore } from '../../lib/realtimeSync';
 import { exportFullLocalBackupJson } from '../../lib/exportProcessor';
 import { formatCurrency } from '../../utils/formatters';
@@ -88,10 +89,17 @@ export const CashSessionFlowModal: React.FC = () => {
   const [expDesc, setExpDesc] = useState<string>('');
   const [expMode, setExpMode] = useState<'cash' | 'upi'>('cash');
   const [autoBackupOnLogout, setAutoBackupOnLogout] = useState<boolean>(true);
+  const [khataLogs, setKhataLogs] = useState<any[]>([]);
 
   useEffect(() => {
     if (isClosingModalOpen) {
       void loadExpenses();
+      void db.auditLogs
+        .where('action')
+        .equals('CUSTOMER_PAYMENT_RECEIVED')
+        .toArray()
+        .then(setKhataLogs)
+        .catch(() => setKhataLogs([]));
     }
   }, [isClosingModalOpen, loadExpenses]);
 
@@ -205,6 +213,29 @@ export const CashSessionFlowModal: React.FC = () => {
       }
     }
 
+    let khataDuesPaid = 0;
+    let khataAdvanceAdded = 0;
+    let khataCashIn = 0;
+    for (const log of khataLogs) {
+      const logMs = log.createdAt ? new Date(log.createdAt).getTime() : 0;
+      if (startMs && logMs < startMs) continue;
+      const d = log.details || {};
+      const amtRec = Number(d.amountReceived || 0);
+      const prevBal = Number(d.previousBalance || 0);
+      const newBal = Number(d.newBalance || 0);
+      const prevWal = Number(d.previousWallet || 0);
+      const newWal = Number(d.newWallet || 0);
+      const duePaid = Math.max(0, prevBal - newBal);
+      const advAdded = Math.max(0, newWal - prevWal);
+      khataDuesPaid += duePaid;
+      khataAdvanceAdded += advAdded;
+      if (d.paymentMode === 'cash') {
+        khataCashIn += amtRec;
+      }
+    }
+
+    walletAddedTotal += khataAdvanceAdded;
+
     const activeModes = Object.entries(byMode).filter(([, v]) => v.txns > 0);
     const startingCash = activeSession?.openingCash || 0;
     const sessionExpenses = allExpenses.filter((e) => {
@@ -216,7 +247,7 @@ export const CashSessionFlowModal: React.FC = () => {
       .filter((e) => e.paymentMode !== 'upi')
       .reduce((sum, e) => sum + Number(e.amount || 0), 0);
     const totalExpenses = sessionExpenses.reduce((sum, e) => sum + Number(e.amount || 0), 0);
-    const expectedClosing = startingCash + cashSales - cashExpenses;
+    const expectedClosing = startingCash + cashSales + khataCashIn - cashExpenses;
 
     return {
       totalSales,
@@ -224,6 +255,8 @@ export const CashSessionFlowModal: React.FC = () => {
       creditSales,
       paidViaWallet,
       walletAddedTotal,
+      khataDuesPaid,
+      khataCashIn,
       startingCash,
       cashExpenses,
       totalExpenses,
@@ -231,7 +264,7 @@ export const CashSessionFlowModal: React.FC = () => {
       expectedClosing,
       activeModes,
     };
-  }, [invoices, activeSession, allExpenses]);
+  }, [invoices, activeSession, allExpenses, khataLogs]);
 
   if (!isAuthenticated) return null;
 
@@ -504,9 +537,9 @@ export const CashSessionFlowModal: React.FC = () => {
               <div className="grid grid-cols-2 gap-3">
                 <div className="bg-white border border-[#DFE6F1] rounded-xl p-3.5 space-y-1.5">
                   <div className="text-xs font-black text-[#10213F] flex items-center gap-1.5">
-                    <Wallet className="w-3.5 h-3.5 text-[#15803D]" /> Customer Wallet (Credit) : {Math.round(sessionStats.walletAddedTotal)}
+                    <Wallet className="w-3.5 h-3.5 text-[#15803D]" /> Customer Wallet (Credit) : {Math.round(sessionStats.walletAddedTotal + sessionStats.khataDuesPaid)}
                   </div>
-                  <div className="text-xs text-[#475569]">• Dues Paid: ₹0</div>
+                  <div className="text-xs text-[#475569]">• Dues Paid: ₹{Math.round(sessionStats.khataDuesPaid)}</div>
                   <div className="text-xs text-[#475569]">• Advance Added: ₹{sessionStats.walletAddedTotal.toFixed(0)}</div>
                 </div>
                 <div className="bg-white border border-[#DFE6F1] rounded-xl p-3.5 space-y-1.5">

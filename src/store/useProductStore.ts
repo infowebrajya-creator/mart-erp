@@ -362,7 +362,7 @@ export const useProductStore = create<ProductState>((set, get) => ({
       sku: String(item.sku || '').toUpperCase(),
       barcode: item.barcode || '',
       name: String(item.name || item.product_name || '').toUpperCase(),
-      category: String(item.category || 'General Supplies').toUpperCase(),
+      category: String(item.category || 'Uncategorized').trim(),
       packInfo: item.pack_info || item.pack || '1*1',
       unit: (item.unit as UnitType) || 'Pcs',
       mrp: Number(item.mrp ?? item.sale_rate ?? 0),
@@ -757,6 +757,13 @@ export const useProductStore = create<ProductState>((set, get) => ({
         let res = await client.from('products').update(fullPayload).eq('id', id).select('id');
         if (res.error && (res.error.code === 'PGRST204' || res.error.message?.includes('column'))) {
           res = await client.from('products').update(corePayload).eq('id', id).select('id');
+        }
+        if (res.error && updates.category !== undefined) {
+          res = await client
+            .from('products')
+            .update({ category: updates.category, updated_at: now })
+            .eq('id', id)
+            .select('id');
         }
 
         // If product row wasn't in Supabase yet (0 rows updated), upsert the full record

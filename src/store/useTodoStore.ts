@@ -49,12 +49,27 @@ async function persistTodos(todos: TodoItem[]): Promise<void> {
   const client = getSupabaseClient();
   if (client) {
     try {
-      await client.from('store_settings').upsert(
-        { key: KV_KEY, value: todos, updated_at: now },
-        { onConflict: 'key' }
-      );
-    } catch {
-      // Offline / cloud table optional
+      const { data: row } = await client
+        .from('store_settings')
+        .select('id, billing_settings')
+        .limit(1)
+        .maybeSingle();
+      const nextBillingSettings = {
+        ...(row?.billing_settings || {}),
+        todos,
+      };
+      if (row?.id) {
+        await client
+          .from('store_settings')
+          .update({ billing_settings: nextBillingSettings, updated_at: now })
+          .eq('id', row.id);
+      } else {
+        await client
+          .from('store_settings')
+          .insert({ billing_settings: nextBillingSettings, updated_at: now });
+      }
+    } catch (err) {
+      console.warn('[useTodoStore] Failed to sync todos to Supabase:', err);
     }
   }
 }
@@ -95,16 +110,17 @@ export const useTodoStore = create<TodoState>((set, get) => ({
       if (client) {
         const { data } = await client
           .from('store_settings')
-          .select('value')
-          .eq('key', KV_KEY)
+          .select('billing_settings')
+          .limit(1)
           .maybeSingle();
-        if (data && Array.isArray(data.value)) {
-          const cloudTodos = data.value as TodoItem[];
+        const cloudTodos = data?.billing_settings?.todos;
+        if (Array.isArray(cloudTodos)) {
           await db.keyValueSettings.put({
             key: KV_KEY,
             value: cloudTodos,
           });
-          set({ todos: cloudTodos, isLoading: false });
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(cloudTodos));
+          set({ todos: cloudTodos as TodoItem[], isLoading: false });
           return;
         }
       }

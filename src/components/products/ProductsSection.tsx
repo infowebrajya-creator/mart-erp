@@ -52,6 +52,9 @@ export const ProductsSection: React.FC<ProductsSectionProps> = ({
   const [editingCatName, setEditingCatName] = useState<string | null>(null);
   const [editingCatValue, setEditingCatValue] = useState('');
   const [isRenamingCat, setIsRenamingCat] = useState(false);
+  const [selectedProductIds, setSelectedProductIds] = useState<string[]>([]);
+  const [bulkCategoryTarget, setBulkCategoryTarget] = useState('');
+  const [isBulkMovingCat, setIsBulkMovingCat] = useState(false);
 
   const { shopProfile, loadSettings } = useSettingsStore();
   const { batches, loadBatches } = useBatchStore();
@@ -850,10 +853,81 @@ export const ProductsSection: React.FC<ProductsSectionProps> = ({
 
         {/* 2. DESKTOP & TABLET DENSE TABLE VIEW (>= 768px) */}
         <div className="hidden md:flex flex-1 bg-white border border-[#E2E8F0] rounded-xl overflow-hidden flex-col min-h-0">
+          {selectedProductIds.length > 0 && (
+            <div className="px-3 py-2 bg-[#EFF6FF] border-b border-[#BFDBFE] flex flex-wrap items-center justify-between gap-2 text-xs">
+              <div className="font-bold text-[#1E40AF]">
+                {selectedProductIds.length} product(s) selected
+              </div>
+              <div className="flex items-center gap-2">
+                <select
+                  value={bulkCategoryTarget}
+                  onChange={(e) => setBulkCategoryTarget(e.target.value)}
+                  className="h-8 px-2 bg-white border border-[#93C5FD] rounded-lg text-xs text-[#172B4D]"
+                >
+                  <option value="">Choose target category...</option>
+                  {allCategories
+                    .filter((c) => c !== 'All Categories')
+                    .map((c) => (
+                      <option key={c} value={c}>
+                        {c}
+                      </option>
+                    ))}
+                </select>
+                <Button
+                  variant="primary"
+                  size="sm"
+                  disabled={!bulkCategoryTarget || isBulkMovingCat}
+                  onClick={async () => {
+                    if (!bulkCategoryTarget) return;
+                    setIsBulkMovingCat(true);
+                    try {
+                      for (const pid of selectedProductIds) {
+                        await updateProduct(pid, { category: bulkCategoryTarget });
+                      }
+                      onToast('success', 'Categories Updated', `Moved ${selectedProductIds.length} product(s) to "${bulkCategoryTarget}".`);
+                      setSelectedProductIds([]);
+                    } finally {
+                      setIsBulkMovingCat(false);
+                    }
+                  }}
+                >
+                  {isBulkMovingCat ? 'Moving...' : 'Move to Category'}
+                </Button>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setSelectedProductIds([])}
+                >
+                  Clear
+                </Button>
+              </div>
+            </div>
+          )}
           <div className="overflow-x-auto overflow-y-auto flex-1">
             <table className="w-full text-left border-collapse text-xs">
               <thead className="bg-[#F8FAFC] text-[#475569] font-medium sticky top-0 border-b border-[#E2E8F0] text-[11px]">
                 <tr>
+                  <th className="p-3 w-8 text-center">
+                    <input
+                      type="checkbox"
+                      aria-label="Select all visible products"
+                      checked={
+                        paginatedProducts.length > 0 &&
+                        paginatedProducts.every((p) => selectedProductIds.includes(p.id))
+                      }
+                      onChange={(e) => {
+                        if (e.target.checked) {
+                          setSelectedProductIds((prev) =>
+                            Array.from(new Set([...prev, ...paginatedProducts.map((p) => p.id)]))
+                          );
+                        } else {
+                          const pageIds = new Set(paginatedProducts.map((p) => p.id));
+                          setSelectedProductIds((prev) => prev.filter((id) => !pageIds.has(id)));
+                        }
+                      }}
+                      className="w-3.5 h-3.5 rounded cursor-pointer"
+                    />
+                  </th>
                   <th className="p-3">Barcode</th>
                   <th className="p-3">Product name</th>
                   <th className="p-3">Category</th>
@@ -869,7 +943,7 @@ export const ProductsSection: React.FC<ProductsSectionProps> = ({
               <tbody className="divide-y divide-[#E2E8F0]">
                 {filteredProducts.length === 0 ? (
                   <tr>
-                    <td colSpan={10} className="py-16 text-center text-[#64748B]">
+                    <td colSpan={11} className="py-16 text-center text-[#64748B]">
                       <Package className="w-10 h-10 mx-auto mb-2 text-[#94A3B8]" />
                       <div className="font-bold text-[#172B4D]">No products found matching criteria</div>
                       <button onClick={handleOpenAddModal} className="mt-2 text-xs text-[#2563EB] hover:underline font-bold cursor-pointer">+ Add New Product</button>
@@ -886,6 +960,21 @@ export const ProductsSection: React.FC<ProductsSectionProps> = ({
                     );
                     return (
                       <tr key={prod.id} className={`hover:bg-[#F0F6FF] transition-colors ${!prod.isActive ? 'opacity-60 bg-[#F5F9FF]' : ''}`}>
+                        <td className="p-3 w-8 text-center">
+                          <input
+                            type="checkbox"
+                            aria-label={`Select ${prod.name}`}
+                            checked={selectedProductIds.includes(prod.id)}
+                            onChange={(e) => {
+                              if (e.target.checked) {
+                                setSelectedProductIds((prev) => [...prev, prod.id]);
+                              } else {
+                                setSelectedProductIds((prev) => prev.filter((id) => id !== prod.id));
+                              }
+                            }}
+                            className="w-3.5 h-3.5 rounded cursor-pointer"
+                          />
+                        </td>
                         <td className="p-3 font-mono font-bold text-[#2563EB]">{prod.barcode || '-'}</td>
                         <td className="p-3 font-semibold text-[#172B4D]">
                           {prod.name}
