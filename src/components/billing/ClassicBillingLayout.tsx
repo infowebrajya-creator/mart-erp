@@ -21,7 +21,9 @@ export const ClassicBillingLayout: React.FC<BillingLayoutProps> = (props) => {
     selectedKhataCustomer, canEditPrice, canGiveDiscount, totals, totalCustomerSavings,
     cartGrossProfit, cartMarginPct, freightAmount, billDiscountPct, billDiscountAmount,
     promoCode, promoBanners, promoNudges, availableDueBalance, availableWalletBalance,
-    autoApplyWallet, walletAppliedAmount, finalPayableAfterWallet, cashTenderedInput,
+    autoApplyWallet, walletAppliedAmount, availableLoyaltyPoints, redeemLoyaltyPoints,
+    loyaltyPointsToRedeem, loyaltyDiscountAmount, pointsEarnedOnBill,
+    finalPayableAfterWallet, cashTenderedInput,
     onlineTenderedInput, effectiveCashPaid, effectiveOnlinePaid, changeReturnAmount,
     keepChangeInWallet, creditDueAmount, returnRefundMode, isSubmitting, paperFormatLabel,
     customerContainerRef, mobileContainerRef, productSearchContainerRef, barcodeInputRef,
@@ -38,7 +40,7 @@ export const ClassicBillingLayout: React.FC<BillingLayoutProps> = (props) => {
     updateItemAddlDiscountFlat, setItemAddlDiscountMode, handleSyncProductSp,
     handleApplyBoxMultiplier, getPackMultiplier, removeItem, clearBill,
     setIsProductPickerOpen, setFreightAmount, handleBillDiscountPctChange,
-    handleBillDiscountAmountChange, setPromoCode, setAutoApplyWallet,
+    handleBillDiscountAmountChange, setPromoCode, setAutoApplyWallet, setRedeemLoyaltyPoints,
     setKeepChangeInWallet, settleDueWithWallet, setReturnRefundMode,
     setCashTenderedInput, setOnlineTenderedInput, setPaymentMode, selectAllOnTap,
     handleOnlySaveBill, handleConfirmSaveBill, setIsHoldDraftsOpen, setIsQuickPayOpen,
@@ -1238,6 +1240,37 @@ export const ClassicBillingLayout: React.FC<BillingLayoutProps> = (props) => {
                   <div className="flex items-center justify-between font-mono font-black text-[#15803D]">
                     <span className="font-sans">Wallet Minus:</span>
                     <span>- ₹{walletAppliedAmount.toFixed(2)}</span>
+                  </div>
+                )}
+              </div>
+            )}
+
+            {/* Royalty / Loyalty Points Row */}
+            {!isReturnMode && selectedKhataCustomer && (availableLoyaltyPoints > 0 || pointsEarnedOnBill > 0) && (
+              <div className="p-2 bg-[#FEFCE8] border border-[#FDE047] rounded-[8px] space-y-1 text-xs">
+                {availableLoyaltyPoints > 0 && (
+                  <label className="flex items-center justify-between cursor-pointer">
+                    <span className="font-bold text-[#854D0E]">
+                      Redeem Points ({availableLoyaltyPoints} pts)
+                    </span>
+                    <input
+                      type="checkbox"
+                      checked={redeemLoyaltyPoints}
+                      onChange={(e) => setRedeemLoyaltyPoints(e.target.checked)}
+                      className="w-4 h-4 rounded border-[#FACC15] text-[#CA8A04] cursor-pointer"
+                    />
+                  </label>
+                )}
+                {loyaltyDiscountAmount > 0 && (
+                  <div className="flex items-center justify-between font-mono font-black text-[#15803D]">
+                    <span className="font-sans">Points Used ({loyaltyPointsToRedeem} pts):</span>
+                    <span>- ₹{loyaltyDiscountAmount.toFixed(2)}</span>
+                  </div>
+                )}
+                {pointsEarnedOnBill > 0 && (
+                  <div className="flex items-center justify-between text-[11px] font-semibold text-[#854D0E]">
+                    <span>Points Earned on Bill:</span>
+                    <span className="font-mono font-bold">+{pointsEarnedOnBill} pts</span>
                   </div>
                 )}
               </div>

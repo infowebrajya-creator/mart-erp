@@ -291,7 +291,7 @@ export function createSuggestedProduct(
     purchaseRate,
     saleRate,
     hsnCode: defaults?.hsnCode || '4820',
-    gstRate: defaults?.gstRate || 12,
+    gstRate: defaults?.gstRate ?? 12,
     taxType: 'inclusive',
     stockQty: 0,
     minStockLevel: 10,

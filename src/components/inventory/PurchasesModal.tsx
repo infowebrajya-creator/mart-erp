@@ -41,6 +41,9 @@ export const PurchasesModal: React.FC<PurchasesModalProps> = ({
     open: false,
     vendor: null,
   });
+  const [cashPaidInput, setCashPaidInput] = useState('');
+  const [onlinePaidInput, setOnlinePaidInput] = useState('');
+  const [showPaymentRow, setShowPaymentRow] = useState(false);
 
   useEffect(() => {
     if (isOpen) {
@@ -105,7 +108,20 @@ export const PurchasesModal: React.FC<PurchasesModalProps> = ({
     );
   };
 
-  const grandTotal = lines.reduce((sum, l) => sum + Number(l.totalAmount || 0), 0);
+  const subtotalAmt = Math.round(
+    lines.reduce((sum, l) => sum + Number(l.qty || 0) * Number(l.purchaseRate || 0), 0) * 100
+  ) / 100;
+  const totalGstAmt = Math.round(
+    lines.reduce(
+      (sum, l) => sum + Number(l.qty || 0) * Number(l.purchaseRate || 0) * (Number(l.gstRate || 0) / 100),
+      0
+    ) * 100
+  ) / 100;
+  const grandTotal = Math.round((subtotalAmt + totalGstAmt) * 100) / 100;
+
+  const cashPaidNum = Math.max(0, Number(cashPaidInput || 0));
+  const onlinePaidNum = Math.max(0, Number(onlinePaidInput || 0));
+  const balanceDueNum = Math.max(0, Math.round((grandTotal - (cashPaidNum + onlinePaidNum)) * 100) / 100);
 
   const handleSavePurchase = async () => {
     if (!supplierName.trim()) {
@@ -131,7 +147,11 @@ export const PurchasesModal: React.FC<PurchasesModalProps> = ({
           invoiceNumber: invoiceNumber.trim(),
           invoiceDate
         },
-        items: lines
+        items: lines,
+        payment: {
+          cashPaid: cashPaidNum,
+          onlinePaid: onlinePaidNum,
+        },
       });
       onToast(
         'success',
@@ -139,6 +159,9 @@ export const PurchasesModal: React.FC<PurchasesModalProps> = ({
         `Added ${res.totalStockAdded} units across ${res.updatedCount + res.createdCount} item(s) & updated MRP batches.`
       );
       setLines([]);
+      setCashPaidInput('');
+      setOnlinePaidInput('');
+      setShowPaymentRow(false);
       setInvoiceNumber(`PUR-${Date.now().toString().slice(-5)}`);
       onClose();
     } catch (err: any) {
@@ -482,29 +505,124 @@ export const PurchasesModal: React.FC<PurchasesModalProps> = ({
           )}
         </div>
 
-        {/* Footer */}
-        <div className="px-5 py-3 bg-[#F8FAFC] border-t border-[#E2E8F0] flex items-center justify-between">
-          <div className="text-xs font-bold text-[#475569]">
-            Items: <strong className="font-mono text-[#0F172A]">{lines.length}</strong> • Grand Total:{' '}
-            <strong className="font-mono text-base text-[#15803D]">{formatCurrency(grandTotal)}</strong>
-          </div>
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              onClick={onClose}
-              className="px-4 py-2 bg-white border border-[#D8E1EC] rounded-lg text-xs font-bold text-[#475569] cursor-pointer"
-            >
-              Close
-            </button>
-            <button
-              type="button"
-              disabled={isSaving || lines.length === 0}
-              onClick={handleSavePurchase}
-              className="px-4 py-2 bg-[#2563EB] hover:bg-[#1D4ED8] disabled:opacity-50 text-white rounded-lg text-xs font-black flex items-center gap-1.5 cursor-pointer"
-            >
-              <Check className="w-4 h-4" />
-              <span>{isSaving ? 'Saving...' : 'Save Purchase & Inward Stock'}</span>
-            </button>
+        {/* Footer + Payment Option */}
+        <div className="px-5 py-3 bg-[#F8FAFC] border-t border-[#E2E8F0] space-y-2.5">
+          {showPaymentRow && (
+            <div className="p-2.5 bg-white border border-[#CBD5E1] rounded-xl flex flex-wrap items-end justify-between gap-2.5">
+              <div className="flex flex-wrap items-end gap-2.5">
+                <div>
+                  <label className="block text-[10px] font-bold uppercase text-[#475569] mb-1">Cash Paid ₹</label>
+                  <input
+                    type="number"
+                    min="0"
+                    step="0.01"
+                    value={cashPaidInput}
+                    onChange={(e) => setCashPaidInput(e.target.value)}
+                    placeholder="0"
+                    className="w-28 h-8 px-2 border border-[#CBD5E1] rounded-lg text-xs font-mono font-bold text-[#10213F]"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[10px] font-bold uppercase text-[#475569] mb-1">Online / UPI Paid ₹</label>
+                  <input
+                    type="number"
+                    min="0"
+                    step="0.01"
+                    value={onlinePaidInput}
+                    onChange={(e) => setOnlinePaidInput(e.target.value)}
+                    placeholder="0"
+                    className="w-28 h-8 px-2 border border-[#CBD5E1] rounded-lg text-xs font-mono font-bold text-[#10213F]"
+                  />
+                </div>
+                <div className="flex items-center gap-1 pb-0.5">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setCashPaidInput(String(grandTotal));
+                      setOnlinePaidInput('');
+                    }}
+                    className="px-2 py-1 text-[10px] font-bold bg-[#F1F5F9] hover:bg-[#E2E8F0] text-[#334155] rounded cursor-pointer"
+                  >
+                    Full Cash
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setCashPaidInput('');
+                      setOnlinePaidInput(String(grandTotal));
+                    }}
+                    className="px-2 py-1 text-[10px] font-bold bg-[#F1F5F9] hover:bg-[#E2E8F0] text-[#334155] rounded cursor-pointer"
+                  >
+                    Full Online
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setCashPaidInput('');
+                      setOnlinePaidInput('');
+                    }}
+                    className="px-2 py-1 text-[10px] font-bold bg-[#F1F5F9] hover:bg-[#E2E8F0] text-[#334155] rounded cursor-pointer"
+                  >
+                    Full Balance
+                  </button>
+                </div>
+              </div>
+              <div className="text-right">
+                <div className="text-[10px] font-bold uppercase text-[#64748B]">Balance Added to Vendor</div>
+                <div className="text-sm font-black font-mono text-[#DC2626]">{formatCurrency(balanceDueNum)}</div>
+              </div>
+            </div>
+          )}
+
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="text-xs font-bold text-[#475569] flex flex-wrap items-center gap-2">
+              <span>
+                Items: <strong className="font-mono text-[#0F172A]">{lines.length}</strong>
+              </span>
+              <span>•</span>
+              <span>
+                Subtotal: <strong className="font-mono text-[#0F172A]">{formatCurrency(subtotalAmt)}</strong>
+              </span>
+              <span>•</span>
+              <span>
+                GST: <strong className="font-mono text-[#0F172A]">{formatCurrency(totalGstAmt)}</strong>
+              </span>
+              <span>•</span>
+              <span>
+                Grand Total: <strong className="font-mono text-base text-[#15803D]">{formatCurrency(grandTotal)}</strong>
+              </span>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setShowPaymentRow((v) => !v)}
+                className={`px-3 py-2 border rounded-lg text-xs font-bold cursor-pointer ${
+                  showPaymentRow || cashPaidNum > 0 || onlinePaidNum > 0
+                    ? 'bg-[#EFF6FF] border-[#2563EB] text-[#1D4ED8]'
+                    : 'bg-white border-[#D8E1EC] text-[#334155] hover:bg-[#F1F5F9]'
+                }`}
+              >
+                {cashPaidNum > 0 || onlinePaidNum > 0
+                  ? `Paid: ₹${cashPaidNum + onlinePaidNum} (Bal ₹${balanceDueNum})`
+                  : 'Payment Option (Cash / Online / Bal)'}
+              </button>
+              <button
+                type="button"
+                onClick={onClose}
+                className="px-4 py-2 bg-white border border-[#D8E1EC] rounded-lg text-xs font-bold text-[#475569] cursor-pointer"
+              >
+                Close
+              </button>
+              <button
+                type="button"
+                disabled={isSaving || lines.length === 0}
+                onClick={handleSavePurchase}
+                className="px-4 py-2 bg-[#2563EB] hover:bg-[#1D4ED8] disabled:opacity-50 text-white rounded-lg text-xs font-black flex items-center gap-1.5 cursor-pointer"
+              >
+                <Check className="w-4 h-4" />
+                <span>{isSaving ? 'Saving...' : 'Save Purchase & Inward Stock'}</span>
+              </button>
+            </div>
           </div>
         </div>
       </div>

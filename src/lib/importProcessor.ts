@@ -63,27 +63,42 @@ export const STANDARD_IMPORT_FIELDS: { key: keyof ColumnMapping; label: string; 
 ];
 
 export function autoDetectColumnMapping(headers: string[]): ColumnMapping {
-  const findMatch = (candidates: string[]) => {
-    return headers.find(h => candidates.some(c => h.toLowerCase().replace(/[^a-z0-9]/g, '').includes(c.toLowerCase()))) || '';
+  const norm = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, '');
+  const findMatch = (candidates: string[], excludeSubstrings: string[] = []) => {
+    const eligible = headers.filter((h) => {
+      const nh = norm(h);
+      return !excludeSubstrings.some((ex) => nh.includes(ex));
+    });
+    // 1. Exact match in candidate priority order
+    for (const c of candidates) {
+      const exact = eligible.find((h) => norm(h) === c.toLowerCase());
+      if (exact) return exact;
+    }
+    // 2. Substring match in candidate priority order
+    for (const c of candidates) {
+      const sub = eligible.find((h) => norm(h).includes(c.toLowerCase()));
+      if (sub) return sub;
+    }
+    return '';
   };
 
   return {
-    sku: findMatch(['sku', 'itemcode', 'code', 'productcode']),
+    sku: findMatch(['sku', 'itemcode', 'productcode', 'code']),
     barcode: findMatch(['barcode', 'upc', 'ean']),
-    name: findMatch(['productname', 'name', 'title', 'itemname', 'description']),
+    name: findMatch(['productname', 'itemname', 'name', 'title', 'description']),
     category: findMatch(['category', 'group']),
-    packInfo: findMatch(['pack', 'packinfo', 'packaging']),
+    packInfo: findMatch(['packinfo', 'pack', 'packaging']),
     unit: findMatch(['unit', 'uom']),
     mrp: findMatch(['mrp', 'maxretailprice']),
-    purchaseRate: findMatch(['purchaserate', 'costprice', 'buyprice', 'cost']),
-    saleRate: findMatch(['sellingrate', 'salerate', 'rate', 'price', 'saleprice']),
-    hsnCode: findMatch(['hsn', 'hsncode', 'sac']),
-    gstRate: findMatch(['gst', 'gstrate', 'tax', 'taxrate']),
+    purchaseRate: findMatch(['purchaserate', 'purchaseprice', 'costprice', 'buyprice', 'cost']),
+    saleRate: findMatch(['sellingrate', 'salerate', 'saleprice', 'sellingprice', 'rate', 'price'], ['purchase', 'cost', 'buy', 'mrp', 'gst', 'tax']),
+    hsnCode: findMatch(['hsncode', 'hsn', 'sac']),
+    gstRate: findMatch(['gstrate', 'gst', 'taxrate', 'tax'], ['taxtype', 'taxmode']),
     taxType: findMatch(['taxtype', 'taxmode']),
-    stockQty: findMatch(['stock', 'stockquantity', 'qty', 'quantity', 'balance']),
-    minStockLevel: findMatch(['minstock', 'lowstock', 'reorder', 'threshold']),
+    stockQty: findMatch(['stockquantity', 'stockqty', 'stock', 'qty', 'quantity', 'balance'], ['lowstock', 'minstock']),
+    minStockLevel: findMatch(['lowstockthreshold', 'minstocklevel', 'minstock', 'lowstock', 'reorder', 'threshold']),
     isActive: findMatch(['isactive', 'active', 'status']),
-    expiryDate: findMatch(['expirydate', 'expiry', 'expdate', 'exp']),
+    expiryDate: findMatch(['expirydate', 'expdate', 'expiry', 'exp']),
   };
 }
 

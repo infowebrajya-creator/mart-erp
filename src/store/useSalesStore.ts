@@ -121,7 +121,7 @@ function mapLocalInvoiceToRemote(inv: Invoice) {
     discount_pct: it.discountPct || 0,
     discount_amount: it.discountAmount || 0,
     hsn_code: it.hsnCode || null,
-    gst_rate: it.gstRate || 12,
+    gst_rate: it.gstRate ?? 12,
     gst_amount: ((it.cgstAmount || 0) + (it.sgstAmount || 0) + (it.igstAmount || 0)) || 0,
     total_amount: it.totalAmount,
     created_at: inv.createdAt
@@ -248,7 +248,7 @@ export function mapRemoteInvoiceToLocal(remoteInv: any): Invoice {
     addlDiscountAmount: 0,
     discountPct: Number(it.discount_pct || 0),
     discountAmount: Number(it.discount_amount || 0),
-    gstRate: Number(it.gst_rate || 12) as any,
+    gstRate: Number(it.gst_rate ?? 12) as any,
     taxType: 'inclusive' as any,
     taxableAmount: Number(it.total_amount || 0),
     cgstAmount: Number(it.gst_amount ? it.gst_amount / 2 : 0),
@@ -337,7 +337,7 @@ async function ensureProductsExistInSupabase(client: any, items: any[]) {
         mrp: Number(it.mrp || it.unit_rate || it.unitRate || 0),
         sale_rate: Number(it.unit_rate || it.unitRate || 0),
         hsn_code: it.hsn_code || it.hsnCode || '4820',
-        gst_rate: Number(it.gst_rate || it.gstRate || 12),
+        gst_rate: Number(it.gst_rate ?? it.gstRate ?? 12),
         category: 'General Supplies',
         is_active: true
       }));

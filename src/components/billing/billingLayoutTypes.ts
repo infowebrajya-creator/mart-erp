@@ -75,6 +75,11 @@ export interface BillingLayoutProps {
   availableWalletBalance: number;
   autoApplyWallet: boolean;
   walletAppliedAmount: number;
+  availableLoyaltyPoints: number;
+  redeemLoyaltyPoints: boolean;
+  loyaltyPointsToRedeem: number;
+  loyaltyDiscountAmount: number;
+  pointsEarnedOnBill: number;
   finalPayableAfterWallet: number;
   cashTenderedInput: string;
   onlineTenderedInput: string;
@@ -147,6 +152,7 @@ export interface BillingLayoutProps {
   setPromoCode: (code: string) => void;
   setAutoApplyWallet: React.Dispatch<React.SetStateAction<boolean>>;
   setKeepChangeInWallet: React.Dispatch<React.SetStateAction<boolean>>;
+  setRedeemLoyaltyPoints: React.Dispatch<React.SetStateAction<boolean>>;
   settleDueWithWallet: (customerId: string) => Promise<number>;
   setReturnRefundMode: React.Dispatch<React.SetStateAction<'cash' | 'wallet'>>;
   setCashTenderedInput: React.Dispatch<React.SetStateAction<string>>;

@@ -1062,6 +1062,13 @@ export const CustomersSection: React.FC<CustomersSectionProps> = ({ onToast }) =
                           }
                           return <div className="text-sm font-black text-emerald-700">{formatCurrency(0)}</div>;
                         })()}
+                        {(cust.loyaltyPoints || 0) > 0 && (
+                          <div className="mt-0.5">
+                            <span className="text-[10px] font-bold font-mono text-[#854D0E] bg-[#FEFCE8] border border-[#FDE047] px-1.5 py-0.2 rounded">
+                              ★ {cust.loyaltyPoints} pts
+                            </span>
+                          </div>
+                        )}
                       </td>
                       <td className="p-3 text-center">
                         <div className="flex items-center justify-center gap-1.5">

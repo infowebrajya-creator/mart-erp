@@ -133,6 +133,9 @@ export interface Invoice {
   createdBy?: string;
   createdByRole?: UserRole;
   appliedPromotions?: AppliedPromotionSnapshot[];
+  pointsEarned?: number;
+  pointsRedeemed?: number;
+  loyaltyDiscount?: number;
   createdAt: string;
   synced?: boolean;
 }
@@ -163,6 +166,9 @@ export interface Customer {
   pincode?: string;
   gstin?: string;
   creditBalance: number;
+  loyaltyPoints?: number;
+  totalPointsEarned?: number;
+  totalPointsRedeemed?: number;
   walletBalance?: number;
   creditLimit?: number;
   notes?: string;
@@ -258,6 +264,11 @@ export interface BillingSettings {
   whatsappPdfStyle: WhatsAppPdfStyle;
   quickSearchAdd?: boolean;
   restrictZeroStockBilling?: boolean;
+  loyaltyEnabled?: boolean;
+  loyaltyEarnPerAmount?: number;
+  loyaltyPointValue?: number;
+  loyaltyMinRedeemPoints?: number;
+  loyaltyMaxRedeemPct?: number;
   updateSpFromSalesCart?: boolean;
   pinLockEnabled?: boolean;
   adminPinHash?: string;
@@ -465,6 +476,17 @@ export interface PurchaseOrder {
   receivedAt?: string;
   createdAt: string;
   updatedAt: string;
+}
+
+export interface LoyaltyTransaction {
+  id: string;
+  customerId: string;
+  invoiceId?: string;
+  type: 'earn' | 'redeem' | 'adjust';
+  points: number;
+  balanceAfter: number;
+  note?: string;
+  createdAt: string;
 }
 
 export interface VendorPayment {

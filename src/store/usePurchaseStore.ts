@@ -81,6 +81,10 @@ interface PurchaseState {
     };
     items: PurchaseInvoiceItem[];
     billImageUrl?: string;
+    payment?: {
+      cashPaid: number;
+      onlinePaid: number;
+    };
   }) => Promise<{
     success: boolean;
     invoiceId: string;
@@ -347,7 +351,7 @@ export const usePurchaseStore = create<PurchaseState>((set, get) => ({
     set({ aiProvider });
   },
 
-  inwardPurchaseInvoice: async ({ supplier, items, billImageUrl }) => {
+  inwardPurchaseInvoice: async ({ supplier, items, billImageUrl, payment }) => {
     const client = getSupabaseClient();
     const now = new Date().toISOString();
     const invoiceId = `pinv_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
@@ -524,6 +528,9 @@ export const usePurchaseStore = create<PurchaseState>((set, get) => ({
       await db.purchaseInvoices.put(purchaseInvoice);
 
       // Upsert Supplier
+      const cashPaid = Math.max(0, Number(payment?.cashPaid || 0));
+      const onlinePaid = Math.max(0, Number(payment?.onlinePaid || 0));
+      const balanceAdded = Math.max(0, Math.round((grandTotal - (cashPaid + onlinePaid)) * 100) / 100);
       const existingSuppliers = await db.suppliers.where('name').equals(supplier.name).toArray().catch(() => []);
       if (existingSuppliers.length > 0) {
         const s = existingSuppliers[0];
@@ -531,7 +538,7 @@ export const usePurchaseStore = create<PurchaseState>((set, get) => ({
           mobile: supplier.mobile || s.mobile,
           gstin: supplier.gstin || s.gstin,
           address: supplier.address || s.address,
-          balancePayable: (s.balancePayable || 0) + grandTotal
+          balancePayable: (s.balancePayable || 0) + balanceAdded
         });
       } else {
         const newSupplier: Supplier = {
@@ -540,7 +547,7 @@ export const usePurchaseStore = create<PurchaseState>((set, get) => ({
           mobile: supplier.mobile,
           gstin: supplier.gstin,
           address: supplier.address,
-          balancePayable: grandTotal,
+          balancePayable: balanceAdded,
           createdAt: now
         };
         await db.suppliers.put(newSupplier);
@@ -669,6 +676,18 @@ export const usePurchaseStore = create<PurchaseState>((set, get) => ({
       }
 
       await db.purchaseInvoices.update(invoiceId, { synced: true }).catch(() => {});
+
+      const cashPaid = Math.max(0, Number(payment?.cashPaid || 0));
+      const onlinePaid = Math.max(0, Number(payment?.onlinePaid || 0));
+      if (savedSupplier && (cashPaid > 0 || onlinePaid > 0)) {
+        await get().recordVendorPayment({
+          supplierId: savedSupplier.id,
+          poId: invoiceId,
+          cashAmount: cashPaid,
+          onlineAmount: onlinePaid,
+          note: `Purchase Bill #${supplier.invoiceNumber}`,
+        });
+      }
     }
 
     // Refresh products, purchases, and suppliers AFTER cloud upserts finish

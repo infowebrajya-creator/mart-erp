@@ -21,7 +21,9 @@ export const CompactBillingLayout: React.FC<BillingLayoutProps> = (props) => {
     selectedKhataCustomer, canEditPrice, canGiveDiscount, totals,
     cartGrossProfit, cartMarginPct, freightAmount, billDiscountPct, billDiscountAmount,
     promoCode, promoBanners, promoNudges, availableDueBalance, availableWalletBalance,
-    autoApplyWallet, walletAppliedAmount, finalPayableAfterWallet, cashTenderedInput,
+    autoApplyWallet, walletAppliedAmount, availableLoyaltyPoints, redeemLoyaltyPoints,
+    loyaltyPointsToRedeem, loyaltyDiscountAmount, pointsEarnedOnBill,
+    finalPayableAfterWallet, cashTenderedInput,
     onlineTenderedInput, effectiveCashPaid, effectiveOnlinePaid, changeReturnAmount,
     keepChangeInWallet, creditDueAmount, returnRefundMode, isSubmitting, paperFormatLabel,
     customerContainerRef, mobileContainerRef, productSearchContainerRef, barcodeInputRef,
@@ -38,7 +40,7 @@ export const CompactBillingLayout: React.FC<BillingLayoutProps> = (props) => {
     updateItemAddlDiscountFlat, setItemAddlDiscountMode, handleSyncProductSp,
     handleApplyBoxMultiplier, getPackMultiplier, removeItem, clearBill,
     setIsProductPickerOpen, setFreightAmount, handleBillDiscountPctChange,
-    handleBillDiscountAmountChange, setPromoCode, setAutoApplyWallet,
+    handleBillDiscountAmountChange, setPromoCode, setAutoApplyWallet, setRedeemLoyaltyPoints,
     setKeepChangeInWallet, settleDueWithWallet, setReturnRefundMode,
     setCashTenderedInput, setOnlineTenderedInput, selectAllOnTap,
     handleOnlySaveBill, handleConfirmSaveBill, setIsHoldDraftsOpen, setIsQuickPayOpen,
@@ -916,6 +918,37 @@ export const CompactBillingLayout: React.FC<BillingLayoutProps> = (props) => {
                   className="w-3.5 h-3.5 text-[#15803D] rounded"
                 />
               </label>
+            )}
+
+            {/* Royalty / Loyalty Points Toggle */}
+            {!isReturnMode && selectedKhataCustomer && (availableLoyaltyPoints > 0 || pointsEarnedOnBill > 0) && (
+              <div className="px-2.5 py-1.5 bg-[#FEFCE8] border border-[#FDE047] rounded-lg text-xs space-y-0.5">
+                {availableLoyaltyPoints > 0 && (
+                  <label className="flex items-center justify-between cursor-pointer">
+                    <span className="font-medium text-[#854D0E]">
+                      Redeem Points ({availableLoyaltyPoints} pts)
+                    </span>
+                    <input
+                      type="checkbox"
+                      checked={redeemLoyaltyPoints}
+                      onChange={(e) => setRedeemLoyaltyPoints(e.target.checked)}
+                      className="w-3.5 h-3.5 text-[#CA8A04] rounded"
+                    />
+                  </label>
+                )}
+                {loyaltyDiscountAmount > 0 && (
+                  <div className="flex items-center justify-between font-mono font-semibold text-[#15803D] text-[11px]">
+                    <span>Points Discount ({loyaltyPointsToRedeem} pts)</span>
+                    <span>-₹{loyaltyDiscountAmount.toFixed(2)}</span>
+                  </div>
+                )}
+                {pointsEarnedOnBill > 0 && (
+                  <div className="flex items-center justify-between text-[11px] text-[#854D0E]">
+                    <span>Points Earned</span>
+                    <span className="font-mono font-semibold">+{pointsEarnedOnBill} pts</span>
+                  </div>
+                )}
+              </div>
             )}
 
             {isReturnMode ? (

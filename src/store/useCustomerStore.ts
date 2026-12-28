@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import { Customer } from '../types';
+import { Customer, LoyaltyTransaction } from '../types';
 import { db } from '../lib/db';
 import { getSupabaseClient } from '../lib/supabase';
 
@@ -18,6 +18,15 @@ interface CustomerState {
   recordCustomerPayment: (customerId: string, amount: number, paymentMode: 'cash' | 'upi', notes?: string) => Promise<void>;
   settleDueWithWallet: (customerId: string) => Promise<number>;
   syncCustomerInMemory: (customer: Customer) => void;
+  applyLoyaltyForInvoice: (params: {
+    customerId: string;
+    invoiceId: string;
+    invoiceNumber: string;
+    pointsEarned: number;
+    pointsRedeemed: number;
+  }) => Promise<void>;
+  adjustLoyaltyPoints: (customerId: string, deltaPoints: number, note?: string) => Promise<void>;
+  loadLoyaltyTransactions: (customerId?: string) => Promise<LoyaltyTransaction[]>;
 }
 
 export function netCustomerBalances(creditBalance: number, walletBalance: number): {
@@ -46,6 +55,9 @@ export function toSupabaseCustomerPayload(cust: Partial<Customer>) {
   if (cust.address !== undefined) payload.address = cust.address?.trim() || null;
   if (cust.creditBalance !== undefined) payload.credit_balance = Number(cust.creditBalance) || 0;
   if (cust.walletBalance !== undefined) payload.wallet_balance = Number(cust.walletBalance) || 0;
+  if (cust.loyaltyPoints !== undefined) payload.loyalty_points = Number(cust.loyaltyPoints) || 0;
+  if (cust.totalPointsEarned !== undefined) payload.total_points_earned = Number(cust.totalPointsEarned) || 0;
+  if (cust.totalPointsRedeemed !== undefined) payload.total_points_redeemed = Number(cust.totalPointsRedeemed) || 0;
   if (cust.createdAt !== undefined) payload.created_at = cust.createdAt;
   return payload;
 }
@@ -66,6 +78,9 @@ export function mapRemoteCustomerToLocal(row: any): Customer {
     gstin: row.gstin || '',
     creditBalance: netted.creditBalance,
     walletBalance: netted.walletBalance,
+    loyaltyPoints: Number(row.loyalty_points || 0),
+    totalPointsEarned: Number(row.total_points_earned || 0),
+    totalPointsRedeemed: Number(row.total_points_redeemed || 0),
     creditLimit: 0,
     notes: '',
     isActive: true,
@@ -536,5 +551,174 @@ export const useCustomerStore = create<CustomerState>((set, get) => ({
     });
 
     return settledAmount;
+  },
+
+  applyLoyaltyForInvoice: async ({ customerId, invoiceId, invoiceNumber, pointsEarned, pointsRedeemed }) => {
+    const existing = await db.customers.get(customerId);
+    if (!existing) return;
+
+    const now = new Date().toISOString();
+    const curPts = Math.max(0, Number(existing.loyaltyPoints || 0));
+    const afterRedeem = Math.max(0, Number((curPts - Math.max(0, pointsRedeemed)).toFixed(2)));
+    const nextPts = Number((afterRedeem + Math.max(0, pointsEarned)).toFixed(2));
+    const nextEarned = Number((Number(existing.totalPointsEarned || 0) + Math.max(0, pointsEarned)).toFixed(2));
+    const nextRedeemed = Number((Number(existing.totalPointsRedeemed || 0) + Math.max(0, pointsRedeemed)).toFixed(2));
+
+    await get().updateCustomer(customerId, {
+      loyaltyPoints: nextPts,
+      totalPointsEarned: nextEarned,
+      totalPointsRedeemed: nextRedeemed,
+    });
+
+    const client = getSupabaseClient();
+    if (client) {
+      try {
+        await client
+          .from('customers')
+          .update({
+            loyalty_points: nextPts,
+            total_points_earned: nextEarned,
+            total_points_redeemed: nextRedeemed,
+            updated_at: now,
+          })
+          .eq('id', customerId);
+      } catch {
+        // ignore if column migration not yet run
+      }
+    }
+
+    const txRows: LoyaltyTransaction[] = [];
+    if (pointsRedeemed > 0) {
+      txRows.push({
+        id: `loy_red_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+        customerId,
+        invoiceId,
+        type: 'redeem',
+        points: -Math.abs(pointsRedeemed),
+        balanceAfter: afterRedeem,
+        note: `Redeemed on Bill #${invoiceNumber}`,
+        createdAt: now,
+      });
+    }
+    if (pointsEarned > 0) {
+      txRows.push({
+        id: `loy_earn_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+        customerId,
+        invoiceId,
+        type: 'earn',
+        points: Math.abs(pointsEarned),
+        balanceAfter: nextPts,
+        note: `Earned on Bill #${invoiceNumber}`,
+        createdAt: now,
+      });
+    }
+
+    if (txRows.length > 0) {
+      await db.loyaltyTransactions.bulkPut(txRows);
+      if (client) {
+        try {
+          await client.from('loyalty_transactions').upsert(
+            txRows.map((t) => ({
+              id: t.id,
+              customer_id: t.customerId,
+              invoice_id: t.invoiceId || null,
+              type: t.type,
+              points: t.points,
+              balance_after: t.balanceAfter,
+              note: t.note || '',
+              created_at: t.createdAt,
+            }))
+          );
+        } catch {
+          // ignore offline sync error
+        }
+      }
+    }
+  },
+
+  adjustLoyaltyPoints: async (customerId, deltaPoints, note = 'Manual adjustment') => {
+    const existing = await db.customers.get(customerId);
+    if (!existing) return;
+    const now = new Date().toISOString();
+    const curPts = Math.max(0, Number(existing.loyaltyPoints || 0));
+    const nextPts = Math.max(0, Number((curPts + deltaPoints).toFixed(2)));
+    const nextEarned =
+      deltaPoints > 0
+        ? Number((Number(existing.totalPointsEarned || 0) + deltaPoints).toFixed(2))
+        : Number(existing.totalPointsEarned || 0);
+
+    await get().updateCustomer(customerId, {
+      loyaltyPoints: nextPts,
+      totalPointsEarned: nextEarned,
+    });
+
+    const tx: LoyaltyTransaction = {
+      id: `loy_adj_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+      customerId,
+      type: 'adjust',
+      points: deltaPoints,
+      balanceAfter: nextPts,
+      note,
+      createdAt: now,
+    };
+    await db.loyaltyTransactions.put(tx);
+
+    const client = getSupabaseClient();
+    if (client) {
+      try {
+        await client
+          .from('customers')
+          .update({
+            loyalty_points: nextPts,
+            total_points_earned: nextEarned,
+            updated_at: now,
+          })
+          .eq('id', customerId);
+        await client.from('loyalty_transactions').upsert({
+          id: tx.id,
+          customer_id: tx.customerId,
+          invoice_id: null,
+          type: tx.type,
+          points: tx.points,
+          balance_after: tx.balanceAfter,
+          note: tx.note || '',
+          created_at: tx.createdAt,
+        });
+      } catch {
+        // ignore offline sync error
+      }
+    }
+  },
+
+  loadLoyaltyTransactions: async (customerId?: string) => {
+    try {
+      const client = getSupabaseClient();
+      if (client) {
+        let q = client.from('loyalty_transactions').select('*').order('created_at', { ascending: false }).limit(200);
+        if (customerId) q = q.eq('customer_id', customerId);
+        const { data, error } = await q;
+        if (!error && Array.isArray(data)) {
+          for (const row of data as any[]) {
+            await db.loyaltyTransactions.put({
+              id: String(row.id),
+              customerId: String(row.customer_id),
+              invoiceId: row.invoice_id || undefined,
+              type: (row.type || 'earn') as LoyaltyTransaction['type'],
+              points: Number(row.points || 0),
+              balanceAfter: Number(row.balance_after || 0),
+              note: row.note || undefined,
+              createdAt: String(row.created_at || new Date().toISOString()),
+            });
+          }
+        }
+      }
+      const list = customerId
+        ? await db.loyaltyTransactions.where('customerId').equals(customerId).reverse().toArray()
+        : await db.loyaltyTransactions.orderBy('createdAt').reverse().toArray();
+      return list;
+    } catch {
+      const fallback = await db.loyaltyTransactions.toArray().catch(() => []);
+      return customerId ? fallback.filter((t) => t.customerId === customerId) : fallback;
+    }
   }
 }));

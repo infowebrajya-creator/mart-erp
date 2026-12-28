@@ -2010,6 +2010,86 @@ export const SettingsSection: React.FC<SettingsSectionProps> = ({ onToast }) => 
                 </div>
               )}
             </div>
+
+            {/* Customer Royalty / Loyalty Points Settings */}
+            <div className="pt-4 border-t border-[#E2E8F0] space-y-3">
+              <div className="flex items-center justify-between">
+                <div>
+                  <h4 className="text-xs font-extrabold uppercase tracking-wider text-[#10213F]">
+                    Customer Royalty / Loyalty Points
+                  </h4>
+                  <p className="text-[11px] text-[#64748B] mt-0.5">
+                    Reward repeat customers with points on every bill and allow point redemption at checkout.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => handleToggleBillingSetting('loyaltyEnabled', billingForm.loyaltyEnabled === false)}
+                  className={`px-3 py-1.5 rounded-lg text-xs font-bold border cursor-pointer transition-colors ${
+                    billingForm.loyaltyEnabled !== false
+                      ? 'bg-[#DCFCE7] text-[#15803D] border-[#86EFAC]'
+                      : 'bg-[#F1F5F9] text-[#64748B] border-[#CBD5E1]'
+                  }`}
+                >
+                  {billingForm.loyaltyEnabled !== false ? 'Enabled (ON)' : 'Disabled (OFF)'}
+                </button>
+              </div>
+
+              {billingForm.loyaltyEnabled !== false && (
+                <div className="grid grid-cols-1 sm:grid-cols-4 gap-3 p-3.5 bg-[#F8FAFC] border border-[#E2E8F0] rounded-xl">
+                  <div>
+                    <label className="block text-[10px] font-bold uppercase text-[#475569] mb-1">
+                      Earn 1 Point Per (₹)
+                    </label>
+                    <input
+                      type="number"
+                      min="1"
+                      value={billingForm.loyaltyEarnPerAmount ?? 100}
+                      onChange={(e) => handleToggleBillingSetting('loyaltyEarnPerAmount', Math.max(1, Number(e.target.value) || 100))}
+                      className="w-full h-8 px-2 bg-white border border-[#CBD5E1] rounded-lg text-xs font-mono font-bold text-[#10213F]"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[10px] font-bold uppercase text-[#475569] mb-1">
+                      1 Point Value (₹)
+                    </label>
+                    <input
+                      type="number"
+                      min="0.1"
+                      step="0.1"
+                      value={billingForm.loyaltyPointValue ?? 1}
+                      onChange={(e) => handleToggleBillingSetting('loyaltyPointValue', Math.max(0.1, Number(e.target.value) || 1))}
+                      className="w-full h-8 px-2 bg-white border border-[#CBD5E1] rounded-lg text-xs font-mono font-bold text-[#10213F]"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[10px] font-bold uppercase text-[#475569] mb-1">
+                      Min Points to Redeem
+                    </label>
+                    <input
+                      type="number"
+                      min="0"
+                      value={billingForm.loyaltyMinRedeemPoints ?? 10}
+                      onChange={(e) => handleToggleBillingSetting('loyaltyMinRedeemPoints', Math.max(0, Number(e.target.value) || 0))}
+                      className="w-full h-8 px-2 bg-white border border-[#CBD5E1] rounded-lg text-xs font-mono font-bold text-[#10213F]"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[10px] font-bold uppercase text-[#475569] mb-1">
+                      Max Bill % Redeemable
+                    </label>
+                    <input
+                      type="number"
+                      min="1"
+                      max="100"
+                      value={billingForm.loyaltyMaxRedeemPct ?? 50}
+                      onChange={(e) => handleToggleBillingSetting('loyaltyMaxRedeemPct', Math.min(100, Math.max(1, Number(e.target.value) || 50)))}
+                      className="w-full h-8 px-2 bg-white border border-[#CBD5E1] rounded-lg text-xs font-mono font-bold text-[#10213F]"
+                    />
+                  </div>
+                </div>
+              )}
+            </div>
           </div>
         )}
 

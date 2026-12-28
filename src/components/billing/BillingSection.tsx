@@ -63,7 +63,7 @@ export const BillingSection: React.FC<BillingSectionProps> = ({ isActiveTab = tr
 
   const { products, isLoading: isCatalogLoading, loadProducts, updateProduct, adjustStock } = useProductStore();
   const { getBatchesForProduct } = useBatchStore();
-  const { customers, findOrCreateCustomer, updateCustomer, settleDueWithWallet } = useCustomerStore();
+  const { customers, findOrCreateCustomer, updateCustomer, settleDueWithWallet, applyLoyaltyForInvoice } = useCustomerStore();
   const { createCompletedInvoice, recordReturnInvoice } = useSalesStore();
   const { promotions, redemptions, loadPromotions, loadRedemptions, recordRedemptions } = usePromotionStore();
   const { shopProfile, printSettings, billingSettings } = useSettingsStore();
@@ -113,6 +113,7 @@ export const BillingSection: React.FC<BillingSectionProps> = ({ isActiveTab = tr
   const [onlineTenderedInput, setOnlineTenderedInput] = useState<string>('');
   const [keepChangeInWallet, setKeepChangeInWallet] = useState<boolean>(false);
   const [autoApplyWallet, setAutoApplyWallet] = useState<boolean>(true);
+  const [redeemLoyaltyPoints, setRedeemLoyaltyPoints] = useState<boolean>(false);
   const [returnRefundMode, setReturnRefundMode] = useState<'cash' | 'wallet'>('cash');
   const [isHoldDraftsOpen, setIsHoldDraftsOpen] = useState(false);
   const [isQuickPayOpen, setIsQuickPayOpen] = useState(false);
@@ -718,7 +719,26 @@ export const BillingSection: React.FC<BillingSectionProps> = ({ isActiveTab = tr
     autoApplyWallet && availableWalletBalance > 0
       ? Number(Math.min(availableWalletBalance, totals.netPayable).toFixed(2))
       : 0;
-  const finalPayableAfterWallet = Math.max(0, Number((totals.netPayable - walletAppliedAmount).toFixed(2)));
+
+  const loyaltyEnabled = billingSettings.loyaltyEnabled !== false;
+  const loyaltyEarnPer = Math.max(1, Number(billingSettings.loyaltyEarnPerAmount || 100));
+  const loyaltyPtVal = Math.max(0.1, Number(billingSettings.loyaltyPointValue || 1));
+  const loyaltyMinRedeem = Math.max(0, Number(billingSettings.loyaltyMinRedeemPoints ?? 10));
+  const loyaltyMaxPct = Math.min(100, Math.max(1, Number(billingSettings.loyaltyMaxRedeemPct ?? 50)));
+  const availableLoyaltyPoints = Number(selectedKhataCustomer?.loyaltyPoints || 0);
+  const afterWalletPayable = Math.max(0, Number((totals.netPayable - walletAppliedAmount).toFixed(2)));
+  const maxLoyaltyDiscountRs = Number((afterWalletPayable * (loyaltyMaxPct / 100)).toFixed(2));
+  const loyaltyPointsToRedeem =
+    loyaltyEnabled && !isReturnMode && redeemLoyaltyPoints && availableLoyaltyPoints >= loyaltyMinRedeem
+      ? Math.min(availableLoyaltyPoints, Math.floor(maxLoyaltyDiscountRs / loyaltyPtVal))
+      : 0;
+  const loyaltyDiscountAmount = Number((loyaltyPointsToRedeem * loyaltyPtVal).toFixed(2));
+
+  const finalPayableAfterWallet = Math.max(0, Number((afterWalletPayable - loyaltyDiscountAmount).toFixed(2)));
+  const pointsEarnedOnBill =
+    loyaltyEnabled && !isReturnMode && selectedKhataCustomer
+      ? Math.floor(finalPayableAfterWallet / loyaltyEarnPer)
+      : 0;
 
   const effectiveCashPaid =
     cashTenderedInput === '' && onlineTenderedInput === ''
@@ -1011,10 +1031,24 @@ export const BillingSection: React.FC<BillingSectionProps> = ({ isActiveTab = tr
         challanPurpose: invoiceType === 'delivery_challan' ? challanPurpose : undefined,
         notes,
         appliedPromotions: appliedPromotions.length > 0 ? appliedPromotions : undefined,
+        pointsEarned: pointsEarnedOnBill > 0 ? pointsEarnedOnBill : undefined,
+        pointsRedeemed: loyaltyPointsToRedeem > 0 ? loyaltyPointsToRedeem : undefined,
+        loyaltyDiscount: loyaltyDiscountAmount > 0 ? loyaltyDiscountAmount : undefined,
         idempotencyKey,
         transactionRef: upiRef,
         upiReference: upiRef
       }, shopProfile.invoicePrefix);
+
+      if (selectedKhataCustomer && (pointsEarnedOnBill > 0 || loyaltyPointsToRedeem > 0)) {
+        void applyLoyaltyForInvoice({
+          customerId: selectedKhataCustomer.id,
+          invoiceId: inv.id,
+          invoiceNumber: inv.invoiceNumber,
+          pointsEarned: pointsEarnedOnBill,
+          pointsRedeemed: loyaltyPointsToRedeem,
+        });
+      }
+      setRedeemLoyaltyPoints(false);
 
       if (appliedPromotions.length > 0) {
         void recordRedemptions(
@@ -1118,8 +1152,22 @@ export const BillingSection: React.FC<BillingSectionProps> = ({ isActiveTab = tr
         copyType: 'original',
         challanPurpose: invoiceType === 'delivery_challan' ? challanPurpose : undefined,
         notes,
+        pointsEarned: pointsEarnedOnBill > 0 ? pointsEarnedOnBill : undefined,
+        pointsRedeemed: loyaltyPointsToRedeem > 0 ? loyaltyPointsToRedeem : undefined,
+        loyaltyDiscount: loyaltyDiscountAmount > 0 ? loyaltyDiscountAmount : undefined,
         idempotencyKey,
       }, shopProfile.invoicePrefix);
+
+      if (selectedKhataCustomer && (pointsEarnedOnBill > 0 || loyaltyPointsToRedeem > 0)) {
+        void applyLoyaltyForInvoice({
+          customerId: selectedKhataCustomer.id,
+          invoiceId: inv.id,
+          invoiceNumber: inv.invoiceNumber,
+          pointsEarned: pointsEarnedOnBill,
+          pointsRedeemed: loyaltyPointsToRedeem,
+        });
+      }
+      setRedeemLoyaltyPoints(false);
 
       setCashTenderedInput('');
       setOnlineTenderedInput('');
@@ -1190,8 +1238,22 @@ export const BillingSection: React.FC<BillingSectionProps> = ({ isActiveTab = tr
         challanPurpose: invoiceType === 'delivery_challan' ? challanPurpose : undefined,
         notes,
         appliedPromotions: appliedPromotions.length > 0 ? appliedPromotions : undefined,
+        pointsEarned: pointsEarnedOnBill > 0 ? pointsEarnedOnBill : undefined,
+        pointsRedeemed: loyaltyPointsToRedeem > 0 ? loyaltyPointsToRedeem : undefined,
+        loyaltyDiscount: loyaltyDiscountAmount > 0 ? loyaltyDiscountAmount : undefined,
         idempotencyKey,
       }, shopProfile.invoicePrefix);
+
+      if (selectedKhataCustomer && (pointsEarnedOnBill > 0 || loyaltyPointsToRedeem > 0)) {
+        void applyLoyaltyForInvoice({
+          customerId: selectedKhataCustomer.id,
+          invoiceId: inv.id,
+          invoiceNumber: inv.invoiceNumber,
+          pointsEarned: pointsEarnedOnBill,
+          pointsRedeemed: loyaltyPointsToRedeem,
+        });
+      }
+      setRedeemLoyaltyPoints(false);
 
       if (appliedPromotions.length > 0) {
         void recordRedemptions(
@@ -1422,7 +1484,8 @@ export const BillingSection: React.FC<BillingSectionProps> = ({ isActiveTab = tr
     selectedKhataCustomer, canEditPrice, canGiveDiscount, totals, totalCustomerSavings,
     cartGrossProfit, cartMarginPct, freightAmount, billDiscountPct, billDiscountAmount,
     promoCode, promoBanners, promoNudges, availableDueBalance, availableWalletBalance,
-    autoApplyWallet, walletAppliedAmount, finalPayableAfterWallet, cashTenderedInput,
+    autoApplyWallet, walletAppliedAmount, availableLoyaltyPoints, redeemLoyaltyPoints,
+    loyaltyPointsToRedeem, loyaltyDiscountAmount, pointsEarnedOnBill, finalPayableAfterWallet, cashTenderedInput,
     onlineTenderedInput, effectiveCashPaid, effectiveOnlinePaid, changeReturnAmount,
     keepChangeInWallet, creditDueAmount, returnRefundMode, isSubmitting, paperFormatLabel,
     customerContainerRef, mobileContainerRef, productSearchContainerRef, barcodeInputRef,
@@ -1439,7 +1502,7 @@ export const BillingSection: React.FC<BillingSectionProps> = ({ isActiveTab = tr
     updateItemAddlDiscountFlat, setItemAddlDiscountMode, handleSyncProductSp,
     handleApplyBoxMultiplier, getPackMultiplier, removeItem, clearBill,
     setIsProductPickerOpen, setFreightAmount, handleBillDiscountPctChange,
-    handleBillDiscountAmountChange, setPromoCode, setAutoApplyWallet,
+    handleBillDiscountAmountChange, setPromoCode, setAutoApplyWallet, setRedeemLoyaltyPoints,
     setKeepChangeInWallet, settleDueWithWallet, setReturnRefundMode,
     setCashTenderedInput, setOnlineTenderedInput, setPaymentMode, selectAllOnTap,
     handleOnlySaveBill, handleConfirmSaveBill, setIsHoldDraftsOpen, setIsQuickPayOpen,

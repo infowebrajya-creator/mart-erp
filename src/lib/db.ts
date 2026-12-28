@@ -1,5 +1,5 @@
 import Dexie, { Table } from 'dexie';
-import type { Product, ProductBatch, Invoice, DraftInvoice, StockMovement, Customer, Supplier, VendorProduct, PurchaseOrder, VendorPayment, PurchaseInvoice, ProductSerial, ShopProfile, PrintSettings, BillingSettings, SupabaseConfig, Promotion, PromotionRedemption, PettyExpense, StaffAttendance } from '../types';
+import type { Product, ProductBatch, Invoice, DraftInvoice, StockMovement, Customer, Supplier, VendorProduct, PurchaseOrder, VendorPayment, LoyaltyTransaction, PurchaseInvoice, ProductSerial, ShopProfile, PrintSettings, BillingSettings, SupabaseConfig, Promotion, PromotionRedemption, PettyExpense, StaffAttendance } from '../types';
 
 export class WebRajyaDatabase extends Dexie {
   products!: Table<Product, string>;
@@ -12,6 +12,7 @@ export class WebRajyaDatabase extends Dexie {
   vendorProducts!: Table<VendorProduct, string>;
   purchaseOrders!: Table<PurchaseOrder, string>;
   vendorPayments!: Table<VendorPayment, string>;
+  loyaltyTransactions!: Table<LoyaltyTransaction, string>;
   purchaseInvoices!: Table<PurchaseInvoice, string>;
   productSerials!: Table<ProductSerial, string>;
   promotions!: Table<Promotion, string>;
@@ -127,6 +128,28 @@ export class WebRajyaDatabase extends Dexie {
       auditLogs: 'id, action, recordId, createdAt',
       keyValueSettings: 'key'
     });
+
+    this.version(8).stores({
+      products: 'id, barcode, name, category, hsnCode, stockQty, synced, updatedAt',
+      productBatches: 'id, productId, batchNo, mrp, stockQty, updatedAt',
+      invoices: 'id, invoiceNumber, date, customerName, customerMobile, status, idempotencyKey, synced, createdAt',
+      drafts: 'id, draftName, updatedAt',
+      stockMovements: 'id, productId, createdAt, type',
+      customers: 'id, mobile, name, createdAt',
+      suppliers: 'id, name, mobile, gstin, createdAt',
+      vendorProducts: 'id, supplierId, productId, [supplierId+productId], lastSuppliedAt',
+      purchaseOrders: 'id, poNumber, supplierId, supplierName, status, createdAt',
+      vendorPayments: 'id, supplierId, poId, paymentDate, createdAt',
+      loyaltyTransactions: 'id, customerId, invoiceId, type, createdAt',
+      purchaseInvoices: 'id, invoiceNumber, supplierName, invoiceDate, status, synced, createdAt',
+      productSerials: 'id, productId, serialNumber, status, invoiceId, createdAt',
+      promotions: 'id, status, scope, promoType, startDate, endDate, code, updatedAt',
+      promotionRedemptions: 'id, promotionId, invoiceId, customerId, redeemedAt',
+      shopExpenses: 'id, date, sessionId, category, paymentMode, createdAt',
+      staffAttendance: 'id, staffId, date, status, updatedAt',
+      auditLogs: 'id, action, recordId, createdAt',
+      keyValueSettings: 'key'
+    });
   }
 }
 
@@ -186,7 +209,12 @@ export const DEFAULT_BILLING_SETTINGS: BillingSettings = {
   chatGptUrl: 'https://chatgpt.com/',
   soundEnabled: true,
   showQuickSettleButton: false,
-  enableMultipleBillingCarts: true
+  enableMultipleBillingCarts: true,
+  loyaltyEnabled: true,
+  loyaltyEarnPerAmount: 100,
+  loyaltyPointValue: 1,
+  loyaltyMinRedeemPoints: 10,
+  loyaltyMaxRedeemPct: 50
 };
 
 export const DEFAULT_SUPABASE_CONFIG: SupabaseConfig = {
