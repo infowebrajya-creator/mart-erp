@@ -133,6 +133,72 @@ export const BillingSection: React.FC<BillingSectionProps> = ({ isActiveTab = tr
   const qtyInputRef = useRef<HTMLInputElement>(null);
   const cashInputRef = useRef<HTMLInputElement>(null);
 
+  // Isolate tender / wallet / loyalty UI state per billing cart tab so switching or creating a new cart never leaks values
+  const cartTenderMapRef = useRef<Record<string, {
+    cashTenderedInput: string;
+    onlineTenderedInput: string;
+    keepChangeInWallet: boolean;
+    autoApplyWallet: boolean;
+    redeemLoyaltyPoints: boolean;
+    returnRefundMode: 'cash' | 'wallet';
+  }>>({});
+  const prevCartIdRef = useRef<string>(activeCartId);
+
+  useEffect(() => {
+    if (prevCartIdRef.current !== activeCartId) {
+      const saved = cartTenderMapRef.current[activeCartId];
+      setCashTenderedInput(saved?.cashTenderedInput ?? '');
+      setOnlineTenderedInput(saved?.onlineTenderedInput ?? '');
+      setKeepChangeInWallet(saved?.keepChangeInWallet ?? false);
+      setAutoApplyWallet(saved?.autoApplyWallet ?? true);
+      setRedeemLoyaltyPoints(saved?.redeemLoyaltyPoints ?? false);
+      setReturnRefundMode(saved?.returnRefundMode ?? 'cash');
+
+      // Also clear transient fast-entry / search dropdown state when switching tabs
+      setFastSearch('');
+      setFastQty(1);
+      setFastFreeQty(0);
+      setFastRate(0);
+      setSelectedProduct(null);
+      setShowSuggestions(false);
+      setIsCustomerDropdownOpen(false);
+      setIsMobileDropdownOpen(false);
+
+      prevCartIdRef.current = activeCartId;
+    }
+  }, [activeCartId]);
+
+  useEffect(() => {
+    if (prevCartIdRef.current !== activeCartId) return;
+    cartTenderMapRef.current[activeCartId] = {
+      cashTenderedInput,
+      onlineTenderedInput,
+      keepChangeInWallet,
+      autoApplyWallet,
+      redeemLoyaltyPoints,
+      returnRefundMode,
+    };
+  }, [
+    activeCartId,
+    cashTenderedInput,
+    onlineTenderedInput,
+    keepChangeInWallet,
+    autoApplyWallet,
+    redeemLoyaltyPoints,
+    returnRefundMode,
+  ]);
+
+  const handleClearBillAndReset = () => {
+    delete cartTenderMapRef.current[activeCartId];
+    setCashTenderedInput('');
+    setOnlineTenderedInput('');
+    setKeepChangeInWallet(false);
+    setAutoApplyWallet(true);
+    setRedeemLoyaltyPoints(false);
+    setReturnRefundMode('cash');
+    clearBill();
+  };
+
   const selectAllOnTap = {
     onFocus: (e: React.FocusEvent<HTMLInputElement>) => {
       const el = e.currentTarget;
@@ -1500,7 +1566,7 @@ export const BillingSection: React.FC<BillingSectionProps> = ({ isActiveTab = tr
     handleAddFastItem, setIsQuickAddModalOpen, setQuickAddQuery, updateItemQty,
     updateItemFreeQty, updateItemUnit, updateItemRate, updateItemAddlDiscount,
     updateItemAddlDiscountFlat, setItemAddlDiscountMode, handleSyncProductSp,
-    handleApplyBoxMultiplier, getPackMultiplier, removeItem, clearBill,
+    handleApplyBoxMultiplier, getPackMultiplier, removeItem, clearBill: handleClearBillAndReset,
     setIsProductPickerOpen, setFreightAmount, handleBillDiscountPctChange,
     handleBillDiscountAmountChange, setPromoCode, setAutoApplyWallet, setRedeemLoyaltyPoints,
     setKeepChangeInWallet, settleDueWithWallet, setReturnRefundMode,
