@@ -58,6 +58,8 @@ export const BillingSection: React.FC<BillingSectionProps> = ({ isActiveTab = tr
     updateItemSchemeDiscount, updateItemAddlDiscount, updateItemAddlDiscountFlat, setItemAddlDiscountMode, removeItem, clearBill,
     restoreActiveCartFromIndexedDB,
     promoCode, appliedPromotions, promoBanners, promoNudges, setPromoCode, applyEvaluatedPromotions,
+    cashTenderedInput, onlineTenderedInput, keepChangeInWallet, autoApplyWallet, redeemLoyaltyPoints, returnRefundMode,
+    setCashTenderedInput, setOnlineTenderedInput, setKeepChangeInWallet, setAutoApplyWallet, setRedeemLoyaltyPoints, setReturnRefundMode,
     isReturnMode, carts, activeCartId, switchCart, addNewCart, closeCart
   } = useBillingStore();
 
@@ -109,12 +111,6 @@ export const BillingSection: React.FC<BillingSectionProps> = ({ isActiveTab = tr
   const [isProductPickerOpen, setIsProductPickerOpen] = useState(false);
   const [isQuickAddModalOpen, setIsQuickAddModalOpen] = useState(false);
   const [quickAddQuery, setQuickAddQuery] = useState<string | null>(null);
-  const [cashTenderedInput, setCashTenderedInput] = useState<string>('');
-  const [onlineTenderedInput, setOnlineTenderedInput] = useState<string>('');
-  const [keepChangeInWallet, setKeepChangeInWallet] = useState<boolean>(false);
-  const [autoApplyWallet, setAutoApplyWallet] = useState<boolean>(true);
-  const [redeemLoyaltyPoints, setRedeemLoyaltyPoints] = useState<boolean>(false);
-  const [returnRefundMode, setReturnRefundMode] = useState<'cash' | 'wallet'>('cash');
   const [isHoldDraftsOpen, setIsHoldDraftsOpen] = useState(false);
   const [isQuickPayOpen, setIsQuickPayOpen] = useState(false);
   const [isNewBillModalOpen, setIsNewBillModalOpen] = useState(false);
@@ -133,69 +129,19 @@ export const BillingSection: React.FC<BillingSectionProps> = ({ isActiveTab = tr
   const qtyInputRef = useRef<HTMLInputElement>(null);
   const cashInputRef = useRef<HTMLInputElement>(null);
 
-  // Isolate tender / wallet / loyalty UI state per billing cart tab so switching or creating a new cart never leaks values
-  const cartTenderMapRef = useRef<Record<string, {
-    cashTenderedInput: string;
-    onlineTenderedInput: string;
-    keepChangeInWallet: boolean;
-    autoApplyWallet: boolean;
-    redeemLoyaltyPoints: boolean;
-    returnRefundMode: 'cash' | 'wallet';
-  }>>({});
-  const prevCartIdRef = useRef<string>(activeCartId);
-
+  // Clear transient fast-entry / search dropdown state when switching cart tabs
   useEffect(() => {
-    if (prevCartIdRef.current !== activeCartId) {
-      const saved = cartTenderMapRef.current[activeCartId];
-      setCashTenderedInput(saved?.cashTenderedInput ?? '');
-      setOnlineTenderedInput(saved?.onlineTenderedInput ?? '');
-      setKeepChangeInWallet(saved?.keepChangeInWallet ?? false);
-      setAutoApplyWallet(saved?.autoApplyWallet ?? true);
-      setRedeemLoyaltyPoints(saved?.redeemLoyaltyPoints ?? false);
-      setReturnRefundMode(saved?.returnRefundMode ?? 'cash');
-
-      // Also clear transient fast-entry / search dropdown state when switching tabs
-      setFastSearch('');
-      setFastQty(1);
-      setFastFreeQty(0);
-      setFastRate(0);
-      setSelectedProduct(null);
-      setShowSuggestions(false);
-      setIsCustomerDropdownOpen(false);
-      setIsMobileDropdownOpen(false);
-
-      prevCartIdRef.current = activeCartId;
-    }
+    setFastSearch('');
+    setFastQty(1);
+    setFastFreeQty(0);
+    setFastRate(0);
+    setSelectedProduct(null);
+    setShowSuggestions(false);
+    setIsCustomerDropdownOpen(false);
+    setIsMobileDropdownOpen(false);
   }, [activeCartId]);
 
-  useEffect(() => {
-    if (prevCartIdRef.current !== activeCartId) return;
-    cartTenderMapRef.current[activeCartId] = {
-      cashTenderedInput,
-      onlineTenderedInput,
-      keepChangeInWallet,
-      autoApplyWallet,
-      redeemLoyaltyPoints,
-      returnRefundMode,
-    };
-  }, [
-    activeCartId,
-    cashTenderedInput,
-    onlineTenderedInput,
-    keepChangeInWallet,
-    autoApplyWallet,
-    redeemLoyaltyPoints,
-    returnRefundMode,
-  ]);
-
   const handleClearBillAndReset = () => {
-    delete cartTenderMapRef.current[activeCartId];
-    setCashTenderedInput('');
-    setOnlineTenderedInput('');
-    setKeepChangeInWallet(false);
-    setAutoApplyWallet(true);
-    setRedeemLoyaltyPoints(false);
-    setReturnRefundMode('cash');
     clearBill();
   };
 

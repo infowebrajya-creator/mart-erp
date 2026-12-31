@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 
 interface NumericCellInputProps {
   value: number;
@@ -28,6 +28,13 @@ export const NumericCellInput: React.FC<NumericCellInputProps> = ({
   onBlurCommit,
 }) => {
   const [draft, setDraft] = useState<string | null>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    if (document.activeElement !== inputRef.current) {
+      setDraft(null);
+    }
+  }, [value]);
 
   const selectWhole = (el: HTMLInputElement) => {
     setTimeout(() => {
@@ -41,6 +48,7 @@ export const NumericCellInput: React.FC<NumericCellInputProps> = ({
 
   return (
     <input
+      ref={inputRef}
       type="number"
       min={min}
       max={max}

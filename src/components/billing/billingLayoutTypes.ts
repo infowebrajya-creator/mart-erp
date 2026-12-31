@@ -150,13 +150,13 @@ export interface BillingLayoutProps {
   handleBillDiscountPctChange: (pct: number) => void;
   handleBillDiscountAmountChange: (amt: number) => void;
   setPromoCode: (code: string) => void;
-  setAutoApplyWallet: React.Dispatch<React.SetStateAction<boolean>>;
-  setKeepChangeInWallet: React.Dispatch<React.SetStateAction<boolean>>;
-  setRedeemLoyaltyPoints: React.Dispatch<React.SetStateAction<boolean>>;
+  setAutoApplyWallet: (val: boolean) => void;
+  setKeepChangeInWallet: (val: boolean) => void;
+  setRedeemLoyaltyPoints: (val: boolean) => void;
   settleDueWithWallet: (customerId: string) => Promise<number>;
-  setReturnRefundMode: React.Dispatch<React.SetStateAction<'cash' | 'wallet'>>;
-  setCashTenderedInput: React.Dispatch<React.SetStateAction<string>>;
-  setOnlineTenderedInput: React.Dispatch<React.SetStateAction<string>>;
+  setReturnRefundMode: (mode: 'cash' | 'wallet') => void;
+  setCashTenderedInput: (val: string) => void;
+  setOnlineTenderedInput: (val: string) => void;
   setPaymentMode: (mode: PaymentMode) => void;
   selectAllOnTap: {
     onFocus: (e: React.FocusEvent<HTMLInputElement>) => void;

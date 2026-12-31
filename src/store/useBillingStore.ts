@@ -25,6 +25,12 @@ export interface BillingCartSlot {
   appliedPromotions: AppliedPromotionSnapshot[];
   promoBanners: string[];
   promoNudges: string[];
+  cashTenderedInput: string;
+  onlineTenderedInput: string;
+  keepChangeInWallet: boolean;
+  autoApplyWallet: boolean;
+  redeemLoyaltyPoints: boolean;
+  returnRefundMode: 'cash' | 'wallet';
   idempotencyKey: string;
 }
 
@@ -46,6 +52,12 @@ interface BillingState {
   appliedPromotions: AppliedPromotionSnapshot[];
   promoBanners: string[];
   promoNudges: string[];
+  cashTenderedInput: string;
+  onlineTenderedInput: string;
+  keepChangeInWallet: boolean;
+  autoApplyWallet: boolean;
+  redeemLoyaltyPoints: boolean;
+  returnRefundMode: 'cash' | 'wallet';
   idempotencyKey: string;
   restrictZeroStockBilling: boolean;
   defaultInvoiceType: InvoiceType;
@@ -67,6 +79,12 @@ interface BillingState {
   setIsInterstate: (isInterstate: boolean) => void;
   setNotes: (notes: string) => void;
   setPromoCode: (code: string) => void;
+  setCashTenderedInput: (val: string) => void;
+  setOnlineTenderedInput: (val: string) => void;
+  setKeepChangeInWallet: (val: boolean) => void;
+  setAutoApplyWallet: (val: boolean) => void;
+  setRedeemLoyaltyPoints: (val: boolean) => void;
+  setReturnRefundMode: (mode: 'cash' | 'wallet') => void;
   applyEvaluatedPromotions: (evalRes: CartPromoEvaluationResult) => void;
 
   addItemByProduct: (product: Product, qty?: number, schemeDiscPct?: number, addlDiscPct?: number, freeQty?: number, remark?: string, serialNumber?: string, batch?: ProductBatch) => { added: boolean; reason?: string };
@@ -118,7 +136,70 @@ const createEmptyCartSlot = (id: string, label: string, defaultInvoiceType: Invo
   appliedPromotions: [],
   promoBanners: [],
   promoNudges: [],
+  cashTenderedInput: '',
+  onlineTenderedInput: '',
+  keepChangeInWallet: false,
+  autoApplyWallet: true,
+  redeemLoyaltyPoints: false,
+  returnRefundMode: 'cash',
   idempotencyKey: generateIdemKey()
+});
+
+const snapshotActiveIntoSlot = (slot: BillingCartSlot, state: BillingState): BillingCartSlot => ({
+  ...slot,
+  customerName: state.customerName,
+  customerMobile: state.customerMobile,
+  customerGstin: state.customerGstin,
+  customerAddress: state.customerAddress,
+  invoiceType: state.invoiceType,
+  items: state.items,
+  paymentMode: state.paymentMode,
+  paidAmount: state.paidAmount,
+  billDiscountAmount: state.billDiscountAmount,
+  billDiscountPct: state.billDiscountPct,
+  freightAmount: state.freightAmount,
+  isInterstate: state.isInterstate,
+  notes: state.notes,
+  promoCode: state.promoCode,
+  appliedPromotions: state.appliedPromotions,
+  promoBanners: state.promoBanners,
+  promoNudges: state.promoNudges,
+  cashTenderedInput: state.cashTenderedInput,
+  onlineTenderedInput: state.onlineTenderedInput,
+  keepChangeInWallet: state.keepChangeInWallet,
+  autoApplyWallet: state.autoApplyWallet,
+  redeemLoyaltyPoints: state.redeemLoyaltyPoints,
+  returnRefundMode: state.returnRefundMode,
+  idempotencyKey: state.idempotencyKey,
+});
+
+const extractSlotIntoState = (slot: BillingCartSlot) => ({
+  activeCartId: slot.id,
+  isReturnMode: Boolean(slot.isReturn),
+  customerName: slot.customerName || '',
+  customerMobile: slot.customerMobile || '',
+  customerGstin: slot.customerGstin || '',
+  customerAddress: slot.customerAddress || '',
+  invoiceType: slot.invoiceType || 'simple',
+  items: slot.items || [],
+  paymentMode: slot.paymentMode || 'cash',
+  paidAmount: slot.paidAmount || 0,
+  billDiscountAmount: slot.billDiscountAmount || 0,
+  billDiscountPct: slot.billDiscountPct || 0,
+  freightAmount: slot.freightAmount || 0,
+  isInterstate: Boolean(slot.isInterstate),
+  notes: slot.notes || '',
+  promoCode: slot.promoCode || '',
+  appliedPromotions: slot.appliedPromotions || [],
+  promoBanners: slot.promoBanners || [],
+  promoNudges: slot.promoNudges || [],
+  cashTenderedInput: slot.cashTenderedInput ?? '',
+  onlineTenderedInput: slot.onlineTenderedInput ?? '',
+  keepChangeInWallet: Boolean(slot.keepChangeInWallet),
+  autoApplyWallet: slot.autoApplyWallet ?? true,
+  redeemLoyaltyPoints: Boolean(slot.redeemLoyaltyPoints),
+  returnRefundMode: slot.returnRefundMode || 'cash',
+  idempotencyKey: slot.idempotencyKey || generateIdemKey(),
 });
 
 const INITIAL_CARTS: BillingCartSlot[] = [
@@ -147,6 +228,12 @@ export const useBillingStore = create<BillingState>((set, get) => ({
   appliedPromotions: [],
   promoBanners: [],
   promoNudges: [],
+  cashTenderedInput: '',
+  onlineTenderedInput: '',
+  keepChangeInWallet: false,
+  autoApplyWallet: true,
+  redeemLoyaltyPoints: false,
+  returnRefundMode: 'cash',
   idempotencyKey: generateIdemKey(),
   restrictZeroStockBilling: false,
   defaultInvoiceType: 'simple',
@@ -162,45 +249,12 @@ export const useBillingStore = create<BillingState>((set, get) => ({
     if (!target) return;
 
     const updatedCarts = state.carts.map((c) =>
-      c.id === state.activeCartId
-        ? {
-            ...c,
-            customerName: state.customerName,
-            customerMobile: state.customerMobile,
-            customerGstin: state.customerGstin,
-            customerAddress: state.customerAddress,
-            invoiceType: state.invoiceType,
-            items: state.items,
-            paymentMode: state.paymentMode,
-            paidAmount: state.paidAmount,
-            billDiscountAmount: state.billDiscountAmount,
-            billDiscountPct: state.billDiscountPct,
-            freightAmount: state.freightAmount,
-            isInterstate: state.isInterstate,
-            notes: state.notes,
-            idempotencyKey: state.idempotencyKey
-          }
-        : c
+      c.id === state.activeCartId ? snapshotActiveIntoSlot(c, state) : c
     );
 
     set({
       carts: updatedCarts,
-      activeCartId: target.id,
-      isReturnMode: Boolean(target.isReturn),
-      customerName: target.customerName,
-      customerMobile: target.customerMobile,
-      customerGstin: target.customerGstin,
-      customerAddress: target.customerAddress,
-      invoiceType: target.invoiceType,
-      items: target.items,
-      paymentMode: target.paymentMode,
-      paidAmount: target.paidAmount,
-      billDiscountAmount: target.billDiscountAmount,
-      billDiscountPct: target.billDiscountPct,
-      freightAmount: target.freightAmount,
-      isInterstate: target.isInterstate,
-      notes: target.notes,
-      idempotencyKey: target.idempotencyKey
+      ...extractSlotIntoState(target),
     });
     get().persistActiveCartToIndexedDB(true);
   },
@@ -224,45 +278,12 @@ export const useBillingStore = create<BillingState>((set, get) => ({
     const newSlot = createEmptyCartSlot(newId, `Billing Cart ${nextNum}`, state.defaultInvoiceType || 'simple');
 
     const updatedCarts = state.carts.map((c) =>
-      c.id === state.activeCartId
-        ? {
-            ...c,
-            customerName: state.customerName,
-            customerMobile: state.customerMobile,
-            customerGstin: state.customerGstin,
-            customerAddress: state.customerAddress,
-            invoiceType: state.invoiceType,
-            items: state.items,
-            paymentMode: state.paymentMode,
-            paidAmount: state.paidAmount,
-            billDiscountAmount: state.billDiscountAmount,
-            billDiscountPct: state.billDiscountPct,
-            freightAmount: state.freightAmount,
-            isInterstate: state.isInterstate,
-            notes: state.notes,
-            idempotencyKey: state.idempotencyKey
-          }
-        : c
+      c.id === state.activeCartId ? snapshotActiveIntoSlot(c, state) : c
     );
 
     set({
       carts: [...updatedCarts, newSlot],
-      activeCartId: newId,
-      isReturnMode: false,
-      customerName: '',
-      customerMobile: '',
-      customerGstin: '',
-      customerAddress: '',
-      invoiceType: state.defaultInvoiceType || 'simple',
-      items: [],
-      paymentMode: 'cash',
-      paidAmount: 0,
-      billDiscountAmount: 0,
-      billDiscountPct: 0,
-      freightAmount: 0,
-      isInterstate: false,
-      notes: '',
-      idempotencyKey: newSlot.idempotencyKey
+      ...extractSlotIntoState(newSlot),
     });
     get().persistActiveCartToIndexedDB(true);
   },
@@ -278,22 +299,7 @@ export const useBillingStore = create<BillingState>((set, get) => ({
       const nextActive = remaining[Math.max(0, idx - 1)];
       set({
         carts: remaining,
-        activeCartId: nextActive.id,
-        isReturnMode: Boolean(nextActive.isReturn),
-        customerName: nextActive.customerName,
-        customerMobile: nextActive.customerMobile,
-        customerGstin: nextActive.customerGstin,
-        customerAddress: nextActive.customerAddress,
-        invoiceType: nextActive.invoiceType,
-        items: nextActive.items,
-        paymentMode: nextActive.paymentMode,
-        paidAmount: nextActive.paidAmount,
-        billDiscountAmount: nextActive.billDiscountAmount,
-        billDiscountPct: nextActive.billDiscountPct,
-        freightAmount: nextActive.freightAmount,
-        isInterstate: nextActive.isInterstate,
-        notes: nextActive.notes,
-        idempotencyKey: nextActive.idempotencyKey
+        ...extractSlotIntoState(nextActive),
       });
     } else {
       set({ carts: remaining });
@@ -361,6 +367,37 @@ export const useBillingStore = create<BillingState>((set, get) => ({
 
   setPromoCode: (promoCode) => {
     set({ promoCode });
+    get().persistActiveCartToIndexedDB();
+  },
+
+  setCashTenderedInput: (cashTenderedInput) => {
+    set({ cashTenderedInput });
+    get().persistActiveCartToIndexedDB();
+  },
+
+  setOnlineTenderedInput: (onlineTenderedInput) => {
+    set({ onlineTenderedInput });
+    get().persistActiveCartToIndexedDB();
+  },
+
+  setKeepChangeInWallet: (keepChangeInWallet) => {
+    set({ keepChangeInWallet });
+    get().persistActiveCartToIndexedDB();
+  },
+
+  setAutoApplyWallet: (autoApplyWallet) => {
+    set({ autoApplyWallet });
+    get().persistActiveCartToIndexedDB();
+  },
+
+  setRedeemLoyaltyPoints: (redeemLoyaltyPoints) => {
+    set({ redeemLoyaltyPoints });
+    get().persistActiveCartToIndexedDB();
+  },
+
+  setReturnRefundMode: (returnRefundMode) => {
+    set({ returnRefundMode });
+    get().persistActiveCartToIndexedDB();
   },
 
   applyEvaluatedPromotions: (evalRes) => {
@@ -378,9 +415,16 @@ export const useBillingStore = create<BillingState>((set, get) => ({
           it.totalAmount !== cur.totalAmount
         );
       });
+    const hadPromoBillDiscount = state.appliedPromotions.some((p) => p.scope === 'bill');
+    const hasNewPromoBillDiscount =
+      evalRes.appliedPromotions.some((p) => p.scope === 'bill') ||
+      evalRes.billDiscountAmount > 0 ||
+      evalRes.billDiscountPct > 0;
+    const shouldSyncBillDisc = hasNewPromoBillDiscount || hadPromoBillDiscount;
     const billDiscChanged =
-      evalRes.billDiscountAmount !== state.billDiscountAmount ||
-      evalRes.billDiscountPct !== state.billDiscountPct;
+      shouldSyncBillDisc &&
+      (evalRes.billDiscountAmount !== state.billDiscountAmount ||
+        evalRes.billDiscountPct !== state.billDiscountPct);
     const sameStringArray = (a: string[], b: string[]) =>
       a.length === b.length && a.every((val, idx) => val === b[idx]);
     const samePromos =
@@ -398,8 +442,12 @@ export const useBillingStore = create<BillingState>((set, get) => ({
 
     set({
       ...(itemsChanged ? { items: evalRes.updatedItems } : {}),
-      billDiscountAmount: evalRes.billDiscountAmount,
-      billDiscountPct: evalRes.billDiscountPct,
+      ...(shouldSyncBillDisc
+        ? {
+            billDiscountAmount: evalRes.billDiscountAmount,
+            billDiscountPct: evalRes.billDiscountPct,
+          }
+        : {}),
       appliedPromotions: evalRes.appliedPromotions,
       promoBanners: evalRes.bannerMessages,
       promoNudges: evalRes.nudgeMessages,
@@ -711,32 +759,20 @@ export const useBillingStore = create<BillingState>((set, get) => ({
   clearBill: () => {
     const state = get();
     const defaultType = state.defaultInvoiceType || 'simple';
-    const freshKey = generateIdemKey();
+    const emptySlot = createEmptyCartSlot(
+      state.activeCartId,
+      state.carts.find((c) => c.id === state.activeCartId)?.label || 'Billing Cart 1',
+      defaultType,
+      state.isReturnMode
+    );
     const updatedCarts = state.carts.map((c) =>
-      c.id === state.activeCartId ? createEmptyCartSlot(c.id, c.label, defaultType, Boolean(c.isReturn)) : c
+      c.id === state.activeCartId ? emptySlot : c
     );
     set({
       carts: updatedCarts,
-      customerName: '',
-      customerMobile: '',
-      customerGstin: '',
-      customerAddress: '',
-      invoiceType: defaultType,
-      items: [],
-      paymentMode: 'cash',
-      paidAmount: 0,
-      billDiscountAmount: 0,
-      billDiscountPct: 0,
-      freightAmount: 0,
-      isInterstate: false,
-      notes: '',
-      promoCode: '',
-      appliedPromotions: [],
-      promoBanners: [],
-      promoNudges: [],
-      idempotencyKey: freshKey
+      ...extractSlotIntoState(emptySlot),
     });
-    db.keyValueSettings.delete('activeBillingCart').catch(() => {});
+    get().persistActiveCartToIndexedDB(true);
   },
 
   loadInvoiceIntoActiveBill: (inv: Invoice) => {
@@ -828,25 +864,26 @@ export const useBillingStore = create<BillingState>((set, get) => ({
 
     const doPersist = async () => {
       const state = get();
-      if (state.items.length === 0) {
+      const updatedCarts = state.carts.map((c) =>
+        c.id === state.activeCartId ? snapshotActiveIntoSlot(c, state) : c
+      );
+      const hasAnyContent = updatedCarts.some(
+        (c) =>
+          c.items.length > 0 ||
+          Boolean(c.customerName.trim()) ||
+          Boolean(c.customerMobile.trim()) ||
+          c.billDiscountAmount > 0 ||
+          Boolean(c.cashTenderedInput) ||
+          Boolean(c.onlineTenderedInput)
+      );
+      if (!hasAnyContent) {
         await db.keyValueSettings.delete('activeBillingCart').catch(() => {});
         return;
       }
       const cartData = {
-        customerName: state.customerName,
-        customerMobile: state.customerMobile,
-        customerGstin: state.customerGstin,
-        customerAddress: state.customerAddress,
-        invoiceType: state.invoiceType,
-        items: state.items,
-        paymentMode: state.paymentMode,
-        paidAmount: state.paidAmount,
-        billDiscountAmount: state.billDiscountAmount,
-        billDiscountPct: state.billDiscountPct,
-        freightAmount: state.freightAmount,
-        isInterstate: state.isInterstate,
-        notes: state.notes,
-        idempotencyKey: state.idempotencyKey,
+        version: 2,
+        activeCartId: state.activeCartId,
+        carts: updatedCarts,
         savedAt: new Date().toISOString()
       };
       await db.keyValueSettings.put({ key: 'activeBillingCart', value: cartData }).catch(() => {});
@@ -862,23 +899,44 @@ export const useBillingStore = create<BillingState>((set, get) => ({
   restoreActiveCartFromIndexedDB: async () => {
     try {
       const rec = await db.keyValueSettings.get('activeBillingCart');
-      if (rec && rec.value && rec.value.items && rec.value.items.length > 0) {
-        const val = rec.value;
+      const val = rec?.value;
+      if (!val) return;
+
+      if (val.version === 2 && Array.isArray(val.carts) && val.carts.length > 0) {
+        const defaultType = get().defaultInvoiceType || 'simple';
+        const restoredCarts: BillingCartSlot[] = val.carts.map((c: Partial<BillingCartSlot>) => ({
+          ...createEmptyCartSlot(c.id || 'cart_1', c.label || 'Billing Cart 1', defaultType, Boolean(c.isReturn)),
+          ...c,
+          items: Array.isArray(c.items) ? c.items : [],
+        }));
+        const target =
+          restoredCarts.find((c) => c.id === val.activeCartId) || restoredCarts[0];
         set({
+          carts: restoredCarts,
+          ...extractSlotIntoState(target),
+        });
+      } else if (val.items && val.items.length > 0) {
+        const current = get();
+        const patchedSlot: BillingCartSlot = {
+          ...createEmptyCartSlot(current.activeCartId, 'Billing Cart 1', current.defaultInvoiceType || 'simple'),
           customerName: val.customerName || '',
           customerMobile: val.customerMobile || '',
           customerGstin: val.customerGstin || '',
           customerAddress: val.customerAddress || '',
-          invoiceType: val.invoiceType || get().defaultInvoiceType || 'simple',
+          invoiceType: val.invoiceType || current.defaultInvoiceType || 'simple',
           items: val.items || [],
           paymentMode: val.paymentMode || 'cash',
           paidAmount: val.paidAmount || 0,
           billDiscountAmount: val.billDiscountAmount || 0,
           billDiscountPct: val.billDiscountPct || 0,
           freightAmount: val.freightAmount || 0,
-          isInterstate: val.isInterstate || false,
+          isInterstate: Boolean(val.isInterstate),
           notes: val.notes || '',
           idempotencyKey: val.idempotencyKey || generateIdemKey()
+        };
+        set({
+          carts: current.carts.map((c) => (c.id === current.activeCartId ? patchedSlot : c)),
+          ...extractSlotIntoState(patchedSlot),
         });
       }
     } catch (e) {
