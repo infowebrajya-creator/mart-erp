@@ -614,85 +614,6 @@ export const SettingsSection: React.FC<SettingsSectionProps> = ({ onToast }) => 
     }
   };
 
-  const renderOfficialAppsBanner = () => (
-    isInsideElectron ? (
-      <div className="p-4 rounded-2xl bg-gradient-to-r from-[#0F172A] to-[#1E3A8A] text-white flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 shadow-sm border border-blue-900/40">
-        <div className="flex items-center gap-3.5">
-          <div className="w-11 h-11 rounded-xl bg-white p-1 shrink-0 overflow-hidden shadow-xs">
-            <img src="/logo.png" alt="WebRajya Logo" className="w-full h-full object-contain" />
-          </div>
-          <div>
-            <div className="flex items-center gap-2">
-              <span className="text-[10px] font-black uppercase tracking-wider bg-emerald-600 px-2 py-0.5 rounded text-white flex items-center gap-1">
-                <span className="w-1.5 h-1.5 rounded-full bg-white animate-pulse"></span>
-                Windows Desktop App Active
-              </span>
-              <span className="text-xs font-black text-white">WebRajya Native Edition</span>
-            </div>
-            <p className="text-[11px] text-blue-100/80 mt-0.5">
-              Running with native Windows print spooler access & 0-click silent printing.
-            </p>
-          </div>
-        </div>
-        <div className="flex items-center gap-2">
-          <a
-            href="/brochure.html"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="px-3 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-xs font-bold text-white border border-white/20 flex items-center gap-1.5 transition-colors cursor-pointer"
-            title="Open Printable A4 Product Brochure"
-          >
-            <FileText className="w-3.5 h-3.5 text-blue-200" />
-            <span>Sales Brochure</span>
-          </a>
-          <span className="px-3 py-1.5 rounded-lg bg-white/10 text-xs font-bold text-blue-200 border border-white/15">
-            Desktop Client v1.0.0
-          </span>
-        </div>
-      </div>
-    ) : (
-      <div className="p-4 rounded-xl md:rounded-none bg-white text-[#10213F] md:text-[#171B1F] flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 border border-[#E2E8F0] md:border-[#CDD2D6]">
-        <div className="flex items-center gap-3.5">
-          <div className="w-10 h-10 rounded-xl md:rounded-[6px] bg-[#F8FAFC] md:bg-[#1F4E8C] border border-[#E2E8F0] md:border-[#1F4E8C] p-1 md:p-0 shrink-0 overflow-hidden flex items-center justify-center">
-            <img src="/logo.png" alt="WebRajya Logo" className="w-full h-full object-contain md:hidden" />
-            <Monitor className="hidden md:block w-5 h-5 text-white" />
-          </div>
-          <div>
-            <div className="text-sm md:text-[18px] md:leading-[24px] font-semibold text-[#10213F] md:text-[#171B1F]">Get WebRajya for Windows &amp; Mobile</div>
-            <p className="text-xs md:text-sm text-[#64748B] md:text-[#4C555E] mt-0.5">
-              Download Windows .exe for 0-click silent printing, or install Chrome PWA on mobile/tablet.
-            </p>
-          </div>
-        </div>
-
-        <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 shrink-0 w-full sm:w-auto">
-          <a
-            href="/brochure.html"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="px-3.5 py-2 md:min-h-[44px] bg-white hover:bg-[#F8FAFC] md:hover:bg-[#EDEFF0] text-[#10213F] md:text-[#171B1F] rounded-lg md:rounded-[6px] text-xs md:text-sm font-medium flex items-center justify-center gap-1.5 border border-[#CBD5E1] md:border-[#CDD2D6] transition-colors cursor-pointer"
-            title="Open Printable A4 Product Brochure"
-          >
-            <FileText className="w-3.5 h-3.5 md:w-4 md:h-4 text-[#64748B] md:text-[#4C555E]" />
-            <span>Sales Brochure</span>
-          </a>
-
-          <button
-            type="button"
-            onClick={() => {
-              setInstallModalTab(typeof navigator !== 'undefined' && /win/i.test(navigator.userAgent) ? 'windows' : 'pwa');
-              setIsInstallModalOpen(true);
-            }}
-            className="w-full sm:w-auto px-4 py-2 md:min-h-[44px] bg-[#2161E8] md:bg-[#1F4E8C] hover:bg-[#174FC5] md:hover:bg-[#163B6B] text-white rounded-lg md:rounded-[6px] text-xs md:text-[15px] font-medium md:font-semibold flex items-center justify-center gap-2 transition-colors shrink-0 cursor-pointer"
-          >
-            <Download className="w-3.5 h-3.5 md:w-4 md:h-4" />
-            <span>{isInstalled || isStandalone ? 'App Ready • Open Info' : 'Download / Install App'}</span>
-          </button>
-        </div>
-      </div>
-    )
-  );
-
   const handleHardwareScanKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
     if (!scanStartTimeRef.current) {
       scanStartTimeRef.current = Date.now();
@@ -952,11 +873,6 @@ export const SettingsSection: React.FC<SettingsSectionProps> = ({ onToast }) => 
                 )}
               </div>
             ))}
-          </div>
-
-          {/* Official Apps Card at bottom of Hub */}
-          <div className="pt-1">
-            {renderOfficialAppsBanner()}
           </div>
         </div>
       )}
