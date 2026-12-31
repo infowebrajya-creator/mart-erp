@@ -200,6 +200,7 @@ export const DEFAULT_BILLING_SETTINGS: BillingSettings = {
   requireCustomerDetails: true,
   restrictZeroStockBilling: false,
   updateSpFromSalesCart: false,
+  autoBackupOnLogout: false,
   pinLockEnabled: false,
   adminPinHash: '',
   adminPasswordHash: '',

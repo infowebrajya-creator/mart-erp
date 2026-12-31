@@ -9,6 +9,7 @@ import {
 import { useSalesStore } from '../../store/useSalesStore';
 import { useAuthStore } from '../../store/useAuthStore';
 import { useExpenseStore, SHOP_EXPENSE_CATEGORIES } from '../../store/useExpenseStore';
+import { useSettingsStore } from '../../store/useSettingsStore';
 import { db } from '../../lib/db';
 import { flushOfflineBuffer, useRealtimeStore } from '../../lib/realtimeSync';
 import { exportMasterFullDataExcel } from '../../lib/exportProcessor';
@@ -50,6 +51,7 @@ export const CashSessionFlowModal: React.FC = () => {
   const { isAuthenticated, user, logout } = useAuthStore();
   const { invoices } = useSalesStore();
   const { expenses: allExpenses, loadExpenses, addExpense, removeExpense } = useExpenseStore();
+  const { billingSettings, saveBillingSettings } = useSettingsStore();
   const pendingOfflineCount = useRealtimeStore((s) => s.pendingOfflineCount);
   const {
     activeSession,
@@ -88,7 +90,7 @@ export const CashSessionFlowModal: React.FC = () => {
   const [expAmount, setExpAmount] = useState<string>('');
   const [expDesc, setExpDesc] = useState<string>('');
   const [expMode, setExpMode] = useState<'cash' | 'upi'>('cash');
-  const [autoBackupOnLogout, setAutoBackupOnLogout] = useState<boolean>(true);
+  const autoBackupOnLogout = billingSettings?.autoBackupOnLogout === true;
   const [khataLogs, setKhataLogs] = useState<any[]>([]);
 
   useEffect(() => {
@@ -413,7 +415,12 @@ export const CashSessionFlowModal: React.FC = () => {
                 <input
                   type="checkbox"
                   checked={autoBackupOnLogout}
-                  onChange={(e) => setAutoBackupOnLogout(e.target.checked)}
+                  onChange={(e) => {
+                    void saveBillingSettings({
+                      ...billingSettings,
+                      autoBackupOnLogout: e.target.checked,
+                    });
+                  }}
                   className="w-3.5 h-3.5 rounded border-slate-300 text-[#1D4ED8]"
                 />
                 <span>Auto-download Full Excel Backup (.xlsx) on Logout</span>

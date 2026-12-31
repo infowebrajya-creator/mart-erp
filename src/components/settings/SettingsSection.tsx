@@ -2824,6 +2824,27 @@ export const SettingsSection: React.FC<SettingsSectionProps> = ({ onToast }) => 
               </span>
             </div>
 
+            {/* Auto-Download Excel Backup on Logout Toggle */}
+            <div className="flex items-center justify-between gap-4 p-4 bg-white border border-[#D8E1EC] rounded-xl shadow-xs">
+              <div>
+                <div className="font-bold text-xs text-[#172B4D]">Auto-download Full Excel Backup (.xlsx) on Logout</div>
+                <p className="text-[11px] text-[#64748B] mt-0.5">
+                  When enabled, closing your shift and logging out automatically downloads a full Excel backup to your device.
+                </p>
+              </div>
+              <label className="inline-flex items-center gap-2 cursor-pointer shrink-0">
+                <span className={`px-2 py-0.5 rounded-[6px] border text-xs font-semibold ${billingForm.autoBackupOnLogout === true ? 'bg-[#E7F6EC] border-[#15803D] text-[#171B1F]' : 'bg-[#EDEFF0] border-[#CDD2D6] text-[#4C555E]'}`}>
+                  {billingForm.autoBackupOnLogout === true ? 'On' : 'Off'}
+                </span>
+                <input
+                  type="checkbox"
+                  checked={billingForm.autoBackupOnLogout === true}
+                  onChange={(e) => handleToggleBillingSetting('autoBackupOnLogout', e.target.checked)}
+                  className="w-4 h-4 rounded border-[#CDD2D6] text-[#1F4E8C] cursor-pointer"
+                />
+              </label>
+            </div>
+
             <div className="p-4 bg-[#F5F9FF] border border-[#D8E1EC] rounded-xl space-y-3">
               <div className="font-bold text-[#172B4D]">Export Complete JSON Database Backup</div>
               <p className="text-[11px] text-[#64748B]">Download all local products, invoices, stock movements, and settings into a single JSON file for safe offline keeping.</p>

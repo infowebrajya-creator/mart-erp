@@ -270,6 +270,7 @@ export interface BillingSettings {
   loyaltyMinRedeemPoints?: number;
   loyaltyMaxRedeemPct?: number;
   updateSpFromSalesCart?: boolean;
+  autoBackupOnLogout?: boolean;
   pinLockEnabled?: boolean;
   adminPinHash?: string;
   adminPasswordHash?: string;
