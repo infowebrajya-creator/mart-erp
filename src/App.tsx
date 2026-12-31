@@ -526,14 +526,14 @@ export function App() {
         {/* LEFT: Brand Identity + Vertical Separator */}
         <div className="flex items-center gap-2.5 shrink-0">
           <div className="w-9 h-9 rounded-[8px] md:rounded-[6px] bg-white md:bg-[#1F4E8C] p-0.5 md:p-1.5 shadow-xs md:shadow-none shrink-0 flex items-center justify-center overflow-hidden border border-white/20 md:border-[#1F4E8C]">
-            <img src="/logo.png" alt="WebRajya Invoice" className="w-full h-full object-contain md:brightness-0 md:invert" />
+            <img src="/logo.png" alt="PRO MART POS by WebRajya" className="w-full h-full object-contain md:brightness-0 md:invert" />
           </div>
           <div className="flex flex-col leading-none">
             <h1 className="text-[15px] font-bold md:font-semibold text-white md:text-[#171B1F] tracking-wide md:tracking-normal uppercase md:normal-case leading-tight">
-              WebRajya
+              PRO MART
             </h1>
             <span className="text-[11px] font-bold md:font-medium text-[#E5AD45] md:text-[#4C555E] tracking-[0.14em] md:tracking-normal uppercase md:normal-case leading-tight">
-              Invoice
+              POS by WebRajya
             </span>
           </div>
           <div className="hidden md:block h-6 w-px bg-[#CDD2D6] ml-2 mr-1" />

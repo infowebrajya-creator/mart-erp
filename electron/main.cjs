@@ -5,13 +5,17 @@ const fs = require('fs');
 let mainWindow = null;
 
 function createWindow() {
+  const windowIcon = process.platform === 'win32'
+    ? path.join(__dirname, '../public/icon.ico')
+    : path.join(__dirname, '../public/pwa-512x512.png');
+
   mainWindow = new BrowserWindow({
     width: 1366,
     height: 800,
     minWidth: 1024,
     minHeight: 700,
-    title: 'WebRajya Invoice - Retail POS & Inventory',
-    icon: path.join(__dirname, '../public/icon.ico'),
+    title: 'PRO MART POS by WebRajya',
+    icon: windowIcon,
     webPreferences: {
       preload: path.join(__dirname, 'preload.cjs'),
       nodeIntegration: false,
@@ -22,8 +26,46 @@ function createWindow() {
     autoHideMenuBar: true
   });
 
-  // Remove default menu bar for clean POS kiosk appearance
-  Menu.setApplicationMenu(null);
+  if (process.platform === 'darwin') {
+    const macMenu = Menu.buildFromTemplate([
+      {
+        label: app.name,
+        submenu: [
+          { role: 'about' },
+          { type: 'separator' },
+          { role: 'hide' },
+          { role: 'hideOthers' },
+          { role: 'unhide' },
+          { type: 'separator' },
+          { role: 'quit' }
+        ]
+      },
+      {
+        label: 'Edit',
+        submenu: [
+          { role: 'undo' },
+          { role: 'redo' },
+          { type: 'separator' },
+          { role: 'cut' },
+          { role: 'copy' },
+          { role: 'paste' },
+          { role: 'selectAll' }
+        ]
+      },
+      {
+        label: 'Window',
+        submenu: [
+          { role: 'minimize' },
+          { role: 'zoom' },
+          { role: 'close' }
+        ]
+      }
+    ]);
+    Menu.setApplicationMenu(macMenu);
+  } else {
+    // Remove default menu bar for clean Windows/Linux POS kiosk appearance
+    Menu.setApplicationMenu(null);
+  }
 
   // Load Vite dev server if running in development, or dist/index.html in production
   const devServerUrl = process.env.VITE_DEV_SERVER_URL || 'http://localhost:5174';

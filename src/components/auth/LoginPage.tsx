@@ -146,20 +146,13 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onOpenSupport }) => {
           </div>
           <div>
             <div className="text-[14px] font-semibold text-[#171B1F] tracking-wide uppercase leading-none">
-              WEBRAJYA INVOICE
+              PRO MART
             </div>
-            <div className="text-xs text-[#4C555E] mt-0.5">Retail Billing &amp; Store ERP</div>
+            <div className="text-xs text-[#4C555E] mt-0.5">POS by WebRajya • Retail Billing &amp; Store ERP</div>
           </div>
         </div>
 
         <div className="flex items-center gap-2.5">
-          <a
-            href={WINDOWS_EXE_URL}
-            className="inline-flex items-center gap-1.5 min-h-[40px] px-3.5 rounded-[6px] bg-[#15803D] hover:opacity-90 text-white text-sm font-semibold transition-opacity cursor-pointer"
-          >
-            <Download className="w-4 h-4" />
-            <span>Download Windows App (.exe)</span>
-          </a>
           <a
             href="https://webrajya.com"
             target="_blank"
@@ -186,7 +179,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onOpenSupport }) => {
               </span>
             </div>
             <h1 className="text-[28px] leading-[34px] tracking-[-0.4px] font-semibold text-white mt-4">
-              Sign In To WebRajya Invoice.
+              Sign In To PRO MART.
             </h1>
             <p className="text-sm text-white/85 mt-1.5">
               Zero-lag speed, offline resilience, and fast retail billing built for high-volume counters.
@@ -266,7 +259,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onOpenSupport }) => {
               <div>
                 <h2 className="text-lg font-semibold text-[#171B1F]">Staff &amp; Counter Login</h2>
                 <p className="text-sm text-[#4C555E] mt-0.5">
-                  Enter your credentials to access WebRajya Invoice
+                  Enter your credentials to access PRO MART POS by WebRajya
                 </p>
               </div>
               <span className="px-2.5 py-1 rounded-[6px] bg-[#E7F6EC] border border-[#15803D] text-[#15803D] text-xs font-medium whitespace-nowrap shrink-0">
@@ -389,7 +382,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onOpenSupport }) => {
                   <div className="w-5 h-5 border-2 border-white border-t-transparent rounded-full animate-spin" />
                 ) : (
                   <>
-                    <LogIn className="w-4 h-4" /> Sign In To WebRajya Invoice
+                    <LogIn className="w-4 h-4" /> Sign In To PRO MART
                   </>
                 )}
               </button>
@@ -429,7 +422,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onOpenSupport }) => {
               <Receipt className="w-[18px] h-[18px]" />
             </div>
             <span className="text-[17px] font-semibold text-[#181C23] tracking-tight truncate">
-              WebRajya Invoice
+              PRO MART
             </span>
           </div>
 
@@ -464,10 +457,10 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onOpenSupport }) => {
               <Store className="w-7 h-7 text-[#0059B5]" />
             </div>
             <h1 className="text-[28px] leading-[34px] tracking-[-0.5px] font-semibold text-[#181C23]">
-              Sign in to WebRajya Invoice
+              Sign in to PRO MART
             </h1>
             <p className="text-[14px] leading-[20px] text-[#414753]">
-              Staff &amp; Counter Login
+              POS by WebRajya • Staff &amp; Counter Login
             </p>
           </div>
 
@@ -632,7 +625,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onOpenSupport }) => {
       {/* Quiet Apple-style Footer */}
       <footer className="w-full bg-[#F9F9FF] border-t border-[#C1C6D6]/40 py-4 px-4 text-center">
         <p className="text-[12px] font-medium text-[#414753]">
-          WebRajya Invoice • Offline-Ready Counter ERP
+          PRO MART POS by WebRajya • Offline-Ready Counter ERP
         </p>
       </footer>
     </div>

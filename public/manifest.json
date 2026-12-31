@@ -1,7 +1,7 @@
 {
   "id": "/",
-  "name": "WebRajya Invoice - Retail POS",
-  "short_name": "WebRajya POS",
+  "name": "PRO MART POS by WebRajya",
+  "short_name": "PRO MART",
   "description": "High-speed offline-first Retail Billing POS, Inventory, and GST Invoice Management System",
   "start_url": "/",
   "scope": "/",

@@ -12,12 +12,14 @@
     "print-bridge": "node scripts/label-print-bridge.mjs",
     "test": "tsx scripts/comprehensiveFeatureCheck.ts && tsx scripts/preHandoverAudit.ts && tsx scripts/verifyRealtimeMultiDeviceSync.ts && tsx scripts/verifyStockIntegrity.ts && tsx scripts/verifySerialAndHardware.ts && tsx scripts/verifyAiConciseness.ts",
     "electron:dev": "electron .",
-    "dist:win": "npm run build && electron-builder --win nsis --x64",
-    "dist:dir": "npm run build && electron-builder --dir"
+    "dist:win": "ELECTRON_BUILD=1 npm run build && electron-builder --win nsis --x64",
+    "dist:mac": "ELECTRON_BUILD=1 npm run build && electron-builder --mac",
+    "dist:all": "ELECTRON_BUILD=1 npm run build && electron-builder --mac --win",
+    "dist:dir": "ELECTRON_BUILD=1 npm run build && electron-builder --dir"
   },
   "build": {
     "appId": "com.webrajya.invoice",
-    "productName": "WebRajya Invoice POS",
+    "productName": "PRO MART POS by WebRajya",
     "directories": {
       "output": "release"
     },
@@ -36,15 +38,39 @@
         }
       ],
       "icon": "public/icon.ico",
-      "artifactName": "WebRajya-Invoice-Setup.${ext}"
+      "artifactName": "PRO-MART-POS-Setup.${ext}"
     },
     "nsis": {
       "oneClick": false,
       "allowToChangeInstallationDirectory": true,
       "createDesktopShortcut": true,
       "createStartMenuShortcut": true,
-      "shortcutName": "WebRajya Invoice POS",
-      "uninstallDisplayName": "WebRajya Invoice POS"
+      "shortcutName": "PRO MART POS by WebRajya",
+      "uninstallDisplayName": "PRO MART POS by WebRajya"
+    },
+    "mac": {
+      "target": [
+        {
+          "target": "dmg",
+          "arch": [
+            "arm64",
+            "x64"
+          ]
+        },
+        {
+          "target": "zip",
+          "arch": [
+            "arm64",
+            "x64"
+          ]
+        }
+      ],
+      "icon": "public/icon.icns",
+      "category": "public.app-category.business",
+      "artifactName": "PRO-MART-POS-Mac-${arch}.${ext}"
+    },
+    "dmg": {
+      "title": "PRO MART POS by WebRajya"
     }
   },
   "dependencies": {

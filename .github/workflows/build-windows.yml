@@ -40,6 +40,8 @@ jobs:
 
       - name: Compile WebRajya App (Vite + TypeScript)
         run: npm run build
+        env:
+          ELECTRON_BUILD: '1'
 
       - name: Package Native Windows Executable (.exe)
         run: npx electron-builder --win nsis --x64

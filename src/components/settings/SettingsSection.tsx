@@ -350,7 +350,7 @@ export const SettingsSection: React.FC<SettingsSectionProps> = ({ onToast }) => 
           </style>
         </head>
         <body>
-          <div class="c b">*** WEBRAJYA INVOICE ***</div>
+          <div class="c b">*** PRO MART POS BY WEBRAJYA ***</div>
           <div class="c">${shopProfile.shopName || 'Retail Store'}</div>
           <div class="line"></div>
           <div>TEST PRINT: Native Windows Silent Spooler</div>
@@ -1096,7 +1096,7 @@ export const SettingsSection: React.FC<SettingsSectionProps> = ({ onToast }) => 
                     </span>
                   </div>
                   <p className="text-xs text-[#64748B] mt-0.5">
-                    Change the password used by Admin to sign in to WebRajya Invoice. Syncs across all devices.
+                    Change the password used by Admin to sign in to PRO MART POS by WebRajya. Syncs across all devices.
                   </p>
                 </div>
                 <div className="flex items-center gap-2.5 shrink-0">
@@ -3008,7 +3008,7 @@ export const SettingsSection: React.FC<SettingsSectionProps> = ({ onToast }) => 
                   <Sparkles className="w-4 h-4 text-purple-600" /> Google Gemini 2.0 Flash AI Configuration
                 </h3>
                 <p className="text-[11px] text-[#64748B] mt-0.5">
-                  Powers the WebRajya Invoice Chatbot and Purchase Bill Scanner (AI Inwarding) at 100% free cost.
+                  Powers the PRO MART POS Chatbot and Purchase Bill Scanner (AI Inwarding) at 100% free cost.
                 </p>
               </div>
               <span className={`text-[10px] font-black uppercase px-2 py-0.5 rounded-full border ${
@@ -3313,7 +3313,7 @@ export const SettingsSection: React.FC<SettingsSectionProps> = ({ onToast }) => 
                 </div>
                 <div className="border border-[#CDD2D6] bg-[#EDEFF0] p-3 flex flex-col gap-2 h-[340px]">
                   <div className="h-7 bg-white border border-[#CDD2D6] px-2 flex items-center justify-between text-xs font-medium">
-                    <span className="text-[#171B1F]">WebRajya Invoice</span>
+                    <span className="text-[#171B1F]">PRO MART POS by WebRajya</span>
                     <span className="text-[#1F4E8C]">Cart 1 · Cart 2</span>
                   </div>
                   <div className="flex-1 grid grid-cols-[1fr_140px] gap-2">
