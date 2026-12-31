@@ -790,6 +790,16 @@ export const useBillingStore = create<BillingState>((set, get) => ({
       freightAmount: inv.freightAmount || 0,
       isInterstate: inv.isInterstate || false,
       notes: inv.notes ? `Quotation #${inv.invoiceNumber} converted: ${inv.notes}` : `Converted from Quotation #${inv.invoiceNumber}`,
+      promoCode: '',
+      appliedPromotions: [],
+      promoBanners: [],
+      promoNudges: [],
+      cashTenderedInput: '',
+      onlineTenderedInput: '',
+      keepChangeInWallet: false,
+      autoApplyWallet: true,
+      redeemLoyaltyPoints: false,
+      returnRefundMode: 'cash',
       idempotencyKey: generateIdemKey()
     });
     get().persistActiveCartToIndexedDB(true);
@@ -838,11 +848,26 @@ export const useBillingStore = create<BillingState>((set, get) => ({
       customerName: draft.customerName || '',
       customerMobile: draft.customerMobile || '',
       customerGstin: draft.customerGstin || '',
+      customerAddress: '',
       invoiceType: draft.invoiceType || 'gst',
       items: draft.items || [],
       paymentMode: draft.paymentMode || 'cash',
+      paidAmount: 0,
+      billDiscountAmount: 0,
+      billDiscountPct: 0,
+      freightAmount: 0,
       isInterstate: draft.isInterstate || false,
       notes: draft.notes || '',
+      promoCode: '',
+      appliedPromotions: [],
+      promoBanners: [],
+      promoNudges: [],
+      cashTenderedInput: '',
+      onlineTenderedInput: '',
+      keepChangeInWallet: false,
+      autoApplyWallet: true,
+      redeemLoyaltyPoints: false,
+      returnRefundMode: 'cash',
       idempotencyKey: generateIdemKey()
     });
 

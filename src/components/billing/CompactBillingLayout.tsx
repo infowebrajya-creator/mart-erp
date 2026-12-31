@@ -196,7 +196,7 @@ export const CompactBillingLayout: React.FC<BillingLayoutProps> = (props) => {
           </div>
 
           {/* Row 2: Customer, Mobile, GSTIN, Remark & GST/Simple Toggle */}
-          <div className="bg-white border border-[#E2E8F0] rounded-xl p-2 shrink-0 space-y-1.5">
+          <div key={`customer-${activeCartId}`} className="bg-white border border-[#E2E8F0] rounded-xl p-2 shrink-0 space-y-1.5">
             <div className="flex items-center gap-1.5">
               {/* Customer Name + Add Button */}
               <div className="relative flex-[1.2] min-w-0 flex items-center gap-1" ref={customerContainerRef}>
@@ -889,7 +889,7 @@ export const CompactBillingLayout: React.FC<BillingLayoutProps> = (props) => {
         </div>
 
         {/* RIGHT PAYMENT SIDEBAR */}
-        <div className="w-[310px] xl:w-[330px] shrink-0 bg-white border border-[#E2E8F0] rounded-xl p-2.5 flex flex-col justify-between gap-2 overflow-hidden">
+        <div key={`sidebar-${activeCartId}`} className="w-[310px] xl:w-[330px] shrink-0 bg-white border border-[#E2E8F0] rounded-xl p-2.5 flex flex-col justify-between gap-2 overflow-hidden">
           <div className="space-y-2.5">
             {/* Dark Navy NET PAYABLE Card */}
             <div

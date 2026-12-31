@@ -135,10 +135,17 @@ export const BillingSection: React.FC<BillingSectionProps> = ({ isActiveTab = tr
     setFastQty(1);
     setFastFreeQty(0);
     setFastRate(0);
+    setFastRemark('');
     setSelectedProduct(null);
     setShowSuggestions(false);
     setIsCustomerDropdownOpen(false);
     setIsMobileDropdownOpen(false);
+    setChallanPurpose('approval');
+    setPendingBatchPick(null);
+    setPendingKgProduct(null);
+    setPendingQtyProduct(null);
+    setIsQuickPayOpen(false);
+    setTimeout(() => barcodeInputRef.current?.focus(), 0);
   }, [activeCartId]);
 
   const handleClearBillAndReset = () => {

@@ -186,7 +186,7 @@ export const ClassicBillingLayout: React.FC<BillingLayoutProps> = (props) => {
       )}
 
       {/* Customer Info & Bill Type Row */}
-      <div className={`grid grid-cols-12 gap-2 rounded-[10px] p-2.5 shrink-0 items-center transition-colors ${
+      <div key={`customer-${activeCartId}`} className={`grid grid-cols-12 gap-2 rounded-[10px] p-2.5 shrink-0 items-center transition-colors ${
         isReturnMode ? 'bg-red-50 border-2 border-red-300' : 'bg-white border border-[#DFE6F1]'
       }`}>
         {/* Customer Autocomplete Input + Add Customer Button */}
@@ -1140,7 +1140,7 @@ export const ClassicBillingLayout: React.FC<BillingLayoutProps> = (props) => {
             </div>
 
             {/* Final Discount (% and ₹) */}
-            <div className="col-span-4 border-l border-[#E2E8F0] pl-3 flex flex-col gap-1">
+            <div key={`discount-${activeCartId}`} className="col-span-4 border-l border-[#E2E8F0] pl-3 flex flex-col gap-1">
               <div className="flex items-center justify-between">
                 <span className="font-semibold text-[#172B4D] text-[11px]">Final Discount</span>
                 <span className="text-[10px] text-[#64748B]">
@@ -1337,7 +1337,8 @@ export const ClassicBillingLayout: React.FC<BillingLayoutProps> = (props) => {
             ) : (
             <>
             {/* ── CLEAN QUICK-SETTLE + CASH / UPI PANEL ── */}
-            <div className="border border-[#DFE6F1] rounded-[8px] bg-[#F8FAFC] p-2.5 space-y-2">
+            {/* 1-Tap Payment Mode + Cash / Online Inputs */}
+            <div key={`tender-${activeCartId}`} className="border border-[#DFE6F1] rounded-[8px] bg-[#F8FAFC] p-2.5 space-y-2">
               {/* 1-Tap Payment Mode Selector */}
               <div className="grid grid-cols-3 gap-1.5">
                 {(() => {
