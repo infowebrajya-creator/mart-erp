@@ -1,14 +1,14 @@
-// WebRajya Invoice - PWA Service Worker (v3.0.0 - Network-First App Bundles)
-const CACHE_NAME = 'webrajya-pos-v3';
+// PRO MART POS by WebRajya - PWA Service Worker (v4.0.0 - Cache Bust Icons & Network-First Bundles)
+const CACHE_NAME = 'pro-mart-pos-v4';
 const STATIC_ASSETS = [
   '/',
   '/index.html',
-  '/manifest.json',
-  '/logo.png',
-  '/favicon.png',
-  '/pwa-192x192.png',
-  '/pwa-512x512.png',
-  '/apple-touch-icon.png'
+  '/manifest.json?v=4',
+  '/logo.png?v=4',
+  '/favicon.png?v=4',
+  '/pwa-192x192.png?v=4',
+  '/pwa-512x512.png?v=4',
+  '/apple-touch-icon.png?v=4'
 ];
 
 // Install event: Pre-cache core shell assets
