@@ -40,6 +40,12 @@ import { useRealtimeStore } from '../../lib/realtimeSync';
 import { useKeyboardShortcuts } from '../../utils/keyboard';
 import { playBeep, playError, playCashChime } from '../../utils/audio';
 import { db } from '../../lib/db';
+import {
+  decodeScaleBarcode,
+  findProductForScalePlu,
+  parseScalePrefixes,
+  resolveScaleItemQty,
+} from '../../lib/scaleBarcode';
 
 interface BillingSectionProps {
   isActiveTab?: boolean;
@@ -685,6 +691,45 @@ export const BillingSection: React.FC<BillingSectionProps> = ({ isActiveTab = tr
     if (matchingSku) {
       handleSelectProduct(matchingSku);
       return;
+    }
+
+    // Weight/Price-Embedded Scale Barcode (EAN-13) Decode
+    if (billingSettings?.scaleBarcodeEnabled !== false) {
+      const decodedScale = decodeScaleBarcode(searchTerm, {
+        prefixes: parseScalePrefixes(billingSettings?.scaleBarcodePrefixes),
+        mode: billingSettings?.scaleBarcodeMode || 'weight_grams',
+      });
+      if (decodedScale) {
+        let scaleProd = findProductForScalePlu(products, decodedScale.pluCode, decodedScale.pluTrimmed);
+        if (!scaleProd) {
+          try {
+            const localAll = await db.products.toArray();
+            scaleProd = findProductForScalePlu(localAll, decodedScale.pluCode, decodedScale.pluTrimmed);
+            if (scaleProd) {
+              useProductStore.setState({ products: localAll });
+            }
+          } catch {}
+        }
+        if (scaleProd) {
+          const decodedQty = resolveScaleItemQty(scaleProd, decodedScale);
+          const res = addItemByProduct(scaleProd, decodedQty, 0, 0, 0, '', cleanSearch);
+          if (!res.added) {
+            playError();
+            onToast('error', 'Stock Restricted', res.reason || `"${scaleProd.name}" is out of stock.`);
+            return;
+          }
+          playBeep();
+          resetFastInputs();
+          setShowSuggestions(false);
+          onToast(
+            'success',
+            'Scale Barcode Added',
+            `${scaleProd.name} • ${decodedQty} ${scaleProd.unit || 'Kg'}`
+          );
+          setTimeout(() => barcodeInputRef.current?.focus(), 50);
+          return;
+        }
+      }
     }
 
     // Matching Products from live search suggestions (name/substring match)

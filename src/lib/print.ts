@@ -3,8 +3,93 @@ import { numberToWordsIndian } from '../utils/numberToWords';
 import { printInvoiceSilentUsb, isUsbPrinterConnected } from './usbPrinter';
 import { printInvoiceSilentBluetooth, isBluetoothPrinterConnected } from './bluetoothPrinter';
 import { ensureSilentPrintersReady, tryLocalBridgePrint } from './silentPrintManager';
+import { buildInvoiceEscPos, buildTestReceiptEscPos } from './escpos';
 
 export { numberToWordsIndian };
+
+export function isAndroidDevice(): boolean {
+  return typeof navigator !== 'undefined' && /android/i.test(navigator.userAgent);
+}
+
+function bytesToBase64(bytes: Uint8Array): string {
+  let binary = '';
+  const chunkSize = 0x8000;
+  for (let i = 0; i < bytes.length; i += chunkSize) {
+    binary += String.fromCharCode(...bytes.subarray(i, i + chunkSize));
+  }
+  return btoa(binary);
+}
+
+export function triggerRawBtBytes(bytes: Uint8Array): boolean {
+  if (typeof window === 'undefined') return false;
+  const b64 = bytesToBase64(bytes);
+  window.location.href = `rawbt:base64,${b64}`;
+  return true;
+}
+
+export function testRawBtPrint(shop: ShopProfile): boolean {
+  const bytes = buildTestReceiptEscPos(shop?.shopName || 'WebRajya Invoice');
+  return triggerRawBtBytes(bytes);
+}
+
+async function shareThermalReceiptText(
+  invoice: Invoice,
+  shop: ShopProfile,
+  paperSize: '58mm' | '80mm'
+): Promise<boolean> {
+  if (typeof navigator === 'undefined' || typeof navigator.share !== 'function') return false;
+  const lines = [
+    `${shop.shopName || 'WebRajya Invoice'} (${paperSize})`,
+    shop.address || '',
+    `Bill: ${invoice.invoiceNumber} | Date: ${formatDateDDMMYYYY(invoice.date)}`,
+    `Customer: ${invoice.customerName || 'Cash Customer'}`,
+    '--------------------------------',
+    ...(invoice.items || []).map(
+      (it, idx) =>
+        `${idx + 1}. ${it.productName} x${it.qty} ${it.unit || 'Pcs'} = Rs.${it.totalAmount.toFixed(2)}`
+    ),
+    '--------------------------------',
+    `NET PAYABLE: Rs.${invoice.netPayable.toFixed(2)}`,
+    `Mode: ${invoice.paymentMode.toUpperCase()}`,
+  ].filter(Boolean);
+
+  try {
+    await navigator.share({
+      title: `Receipt ${invoice.invoiceNumber}`,
+      text: lines.join('\n'),
+    });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+async function tryAndroidThermalBridge(
+  invoice: Invoice,
+  shop: ShopProfile,
+  printSettings: PrintSettings | undefined,
+  paperSize: '58mm' | '80mm'
+): Promise<{ success: true; method: 'rawbt' | 'share' } | null> {
+  const mode = printSettings?.androidPrintBridge || 'auto';
+  if (mode === 'browser') return null;
+
+  if (mode === 'share') {
+    const shared = await shareThermalReceiptText(invoice, shop, paperSize);
+    return shared ? { success: true, method: 'share' } : null;
+  }
+
+  const shouldUseRawBt = mode === 'rawbt' || (mode === 'auto' && isAndroidDevice());
+  if (!shouldUseRawBt) return null;
+
+  const escposBytes = buildInvoiceEscPos(invoice, shop, {
+    ...printSettings,
+    paperSize,
+  } as PrintSettings);
+  if (triggerRawBtBytes(escposBytes)) {
+    return { success: true, method: 'rawbt' };
+  }
+  return null;
+}
 
 function formatDateDDMMYYYY(dateStr: string): string {
   if (!dateStr) return '';
@@ -1066,6 +1151,12 @@ export async function trigger80mmPrint(invoice: Invoice, shop: ShopProfile, prin
     return { success: true, method: 'local_bridge' as const };
   }
 
+  // Try Android Thermal Bridge (RawBT / Share Intent)
+  const androidRes = await tryAndroidThermalBridge(invoice, shop, printSettings, '80mm');
+  if (androidRes) {
+    return androidRes;
+  }
+
   // Fallback to browser print (which is silent when Chrome --kiosk-printing or Electron is active)
   executeBrowserPrint(html, 420, 720, true);
   return { success: true, method: (typeof window !== 'undefined' && window.electronAPI?.isElectron) ? ('electron' as const) : ('browser' as const) };
@@ -1186,6 +1277,10 @@ export async function trigger58mmPrint(invoice: Invoice, shop: ShopProfile, prin
   const html = generate58mmReceiptHtml(invoice, shop, printSettings);
   if (await tryLocalBridgePrint(html, printSettings)) {
     return { success: true, method: 'local_bridge' as const };
+  }
+  const androidRes = await tryAndroidThermalBridge(invoice, shop, printSettings, '58mm');
+  if (androidRes) {
+    return androidRes;
   }
   executeBrowserPrint(html, 320, 600, true);
   return { success: true, method: (typeof window !== 'undefined' && window.electronAPI?.isElectron) ? ('electron' as const) : ('browser' as const) };

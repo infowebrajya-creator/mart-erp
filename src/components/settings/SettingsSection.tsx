@@ -9,6 +9,7 @@ import {
 import { Modal } from '../common/Modal';
 import { PinUnlockModal } from '../common/PinUnlockModal';
 import { StaffRolesPanel } from './StaffRolesPanel';
+import { IosLargeTitleBar, IosInsetGroup, IosListRow } from '../ios';
 import { getSupabaseClient } from '../../lib/supabase';
 import { hashPassword, constantTimeEqual } from '../../utils/sanitize';
 import { BarcodeGeneratorModal } from '../products/BarcodeGeneratorModal';
@@ -24,7 +25,8 @@ import { useBatchStore } from '../../store/useBatchStore';
 import { useExpenseStore } from '../../store/useExpenseStore';
 import { logComplianceEvent } from '../../lib/auditLogger';
 import { ShopProfileSchema } from '../../utils/validation';
-import { PaperSize, PrintEngine, BillingSettings, SilentPrintMode } from '../../types';
+import { PaperSize, PrintEngine, BillingSettings, SilentPrintMode, AndroidPrintBridgeMode } from '../../types';
+import { testRawBtPrint } from '../../lib/print';
 import { checkLocalBridgeHealth, DEFAULT_LOCAL_BRIDGE_URL } from '../../lib/silentPrintManager';
 import { PwaInstallModal } from '../common/PwaInstallModal';
 import { WINDOWS_EXE_URL } from '../../utils/constants';
@@ -653,6 +655,9 @@ export const SettingsSection: React.FC<SettingsSectionProps> = ({ onToast }) => 
     }
   };
 
+  // Toggle to true when POS Shortcuts & Hotkeys tab is needed in the future
+  const SHOW_POS_SHORTCUTS_TAB = false;
+
   const settingCategories = [
     {
       id: 'general' as const,
@@ -742,7 +747,7 @@ export const SettingsSection: React.FC<SettingsSectionProps> = ({ onToast }) => 
       iconBg: 'bg-blue-50 text-[#2563EB] border-blue-200',
       meta: 'F2 – F11'
     }
-  ];
+  ].filter((cat) => SHOW_POS_SHORTCUTS_TAB || cat.id !== 'shortcuts');
 
   const isFullWidthTab = activeTab === 'print' || activeTab === 'billing' || activeTab === 'shop' || activeTab === 'hardware' || activeTab === 'appearance' || activeTab === 'staff';
 
@@ -751,8 +756,8 @@ export const SettingsSection: React.FC<SettingsSectionProps> = ({ onToast }) => 
       {/* CASE 1: Main Settings Hub Menu (activeTab === null) */}
       {activeTab === null && (
         <div className="space-y-4 animate-in fade-in duration-150">
-          {/* Header Card */}
-          <div className="bg-white border border-[#E2E8F0] md:border-[#CDD2D6] rounded-2xl md:rounded-none p-4 sm:p-5 shadow-2xs md:shadow-none">
+          {/* Desktop Header Card */}
+          <div className="hidden md:block bg-white border border-[#CDD2D6] rounded-none p-5">
             <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
               <div className="flex items-center gap-3.5">
                 <div className="w-11 h-11 rounded-xl md:rounded-[6px] bg-[#EFF6FF] md:bg-[#ECF0FF] border border-[#BFDBFE] md:border-[#CDD2D6] flex items-center justify-center text-[#2161E8] md:text-[#1F4E8C] shrink-0">
@@ -788,45 +793,76 @@ export const SettingsSection: React.FC<SettingsSectionProps> = ({ onToast }) => 
           </div>
 
           {/* ========================================================================= */}
-          {/* MOBILE 1-COLUMN LIST (Original UX: untouched for mobile screens)         */}
+          {/* MOBILE iOS 27 VIEW (< 768px)                                              */}
           {/* ========================================================================= */}
-          <div className="space-y-2.5 md:hidden">
-            {settingCategories.map((cat) => (
-              <div
-                key={cat.id}
-                onClick={() => {
-                  if (typeof navigator !== 'undefined' && navigator.vibrate) {
-                    try { navigator.vibrate(15); } catch (_) {}
-                  }
-                  setActiveTab(cat.id);
-                }}
-                className="p-4 bg-white hover:bg-[#F8FAFC] border border-[#D8E1EC] hover:border-[#2563EB]/40 rounded-2xl cursor-pointer transition-all shadow-2xs hover:shadow-xs active:scale-[0.99] flex items-center justify-between gap-3 group"
-              >
-                <div className="flex items-center gap-3.5 min-w-0">
-                  <div className={`w-11 h-11 rounded-xl border flex items-center justify-center shrink-0 shadow-2xs ${cat.iconBg} group-hover:scale-105 transition-transform`}>
-                    {cat.icon}
-                  </div>
-                  <div className="min-w-0">
-                    <div className="flex items-center gap-2">
-                      <h3 className="text-sm font-semibold text-[#10213F] group-hover:text-[#2161E8] transition-colors truncate">
-                        {cat.title}
-                      </h3>
-                      {cat.meta && (
-                        <span className="text-[10px] font-medium px-2 py-0.5 rounded-full bg-[#F8FAFC] text-[#475569] border border-[#E2E8F0] shrink-0 hidden sm:inline-block">
+          <div className="md:hidden space-y-4">
+            <IosLargeTitleBar title="Settings" />
+
+            <IosInsetGroup header="Store & Billing">
+              {settingCategories
+                .filter((c) => ['shop', 'billing', 'general', 'appearance', 'staff'].includes(c.id))
+                .map((cat) => (
+                  <IosListRow
+                    key={cat.id}
+                    title={cat.title}
+                    subtitle={cat.subtitle}
+                    leading={<span className="text-[#0066CC]">{cat.icon}</span>}
+                    trailing={
+                      cat.meta ? (
+                        <span className="text-[13px] text-[rgba(60,60,67,0.68)] tabular-nums">
                           {cat.meta}
                         </span>
-                      )}
-                    </div>
-                    <p className="text-xs text-[#64748B] mt-0.5 leading-relaxed line-clamp-1">
-                      {cat.subtitle}
-                    </p>
-                  </div>
-                </div>
-                <div className="w-8 h-8 rounded-lg flex items-center justify-center text-[#94A3B8] group-hover:text-[#2563EB] group-hover:translate-x-1 transition-all shrink-0">
-                  <ChevronRight className="w-5 h-5" />
-                </div>
-              </div>
-            ))}
+                      ) : undefined
+                    }
+                    showChevron
+                    onClick={() => setActiveTab(cat.id)}
+                  />
+                ))}
+            </IosInsetGroup>
+
+            <IosInsetGroup header="Hardware & Print">
+              {settingCategories
+                .filter((c) => ['print', 'hardware', 'sound'].includes(c.id))
+                .map((cat) => (
+                  <IosListRow
+                    key={cat.id}
+                    title={cat.title}
+                    subtitle={cat.subtitle}
+                    leading={<span className="text-[#0066CC]">{cat.icon}</span>}
+                    trailing={
+                      cat.meta ? (
+                        <span className="text-[13px] text-[rgba(60,60,67,0.68)] tabular-nums">
+                          {cat.meta}
+                        </span>
+                      ) : undefined
+                    }
+                    showChevron
+                    onClick={() => setActiveTab(cat.id)}
+                  />
+                ))}
+            </IosInsetGroup>
+
+            <IosInsetGroup header="Data & AI" footer="License: POS-2026-001">
+              {settingCategories
+                .filter((c) => ['backup', 'ai', 'shortcuts'].includes(c.id))
+                .map((cat) => (
+                  <IosListRow
+                    key={cat.id}
+                    title={cat.title}
+                    subtitle={cat.subtitle}
+                    leading={<span className="text-[#0066CC]">{cat.icon}</span>}
+                    trailing={
+                      cat.meta ? (
+                        <span className="text-[13px] text-[rgba(60,60,67,0.68)] tabular-nums">
+                          {cat.meta}
+                        </span>
+                      ) : undefined
+                    }
+                    showChevron
+                    onClick={() => setActiveTab(cat.id)}
+                  />
+                ))}
+            </IosInsetGroup>
           </div>
 
           {/* ========================================================================= */}
@@ -1166,6 +1202,14 @@ export const SettingsSection: React.FC<SettingsSectionProps> = ({ onToast }) => 
                   title: 'Enable Interstate IGST Checkbox',
                   desc: 'Show IGST toggle on the billing counter for out-of-state GST invoices.',
                   checked: billingForm.enableIgst !== false,
+                  onLabel: 'ON',
+                  offLabel: 'OFF'
+                },
+                {
+                  key: 'scaleBarcodeEnabled' as const,
+                  title: 'Weighing Scale EAN-13 Barcodes',
+                  desc: 'Automatically decode weight/price-embedded EAN-13 barcodes (prefixes 20–29) on scan.',
+                  checked: billingForm.scaleBarcodeEnabled !== false,
                   onLabel: 'ON',
                   offLabel: 'OFF'
                 }
@@ -2508,6 +2552,40 @@ export const SettingsSection: React.FC<SettingsSectionProps> = ({ onToast }) => 
                   </div>
                 )}
 
+                {/* Android Mobile Thermal Printer Bridge (RawBT / Share Intent) */}
+                <div className="p-3 bg-[#F8FAFC] border border-[#CDD2D6] rounded-[6px] space-y-2.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <div>
+                      <div className="text-sm font-semibold text-[#171B1F]">Android Mobile Thermal Bridge</div>
+                      <div className="text-xs text-[#4C555E]">1-tap 58mm/80mm printing on Android phones via RawBT or Share Intent</div>
+                    </div>
+                  </div>
+                  <div className="flex flex-col sm:flex-row gap-2">
+                    <select
+                      value={printForm.androidPrintBridge || 'auto'}
+                      onChange={(e) => setPrintForm({ ...printForm, androidPrintBridge: e.target.value as AndroidPrintBridgeMode })}
+                      className="flex-1 h-10 px-3 bg-white border border-[#CDD2D6] rounded-[6px] text-sm text-[#171B1F] focus:border-[#1F4E8C] focus:outline-none"
+                    >
+                      <option value="auto">Auto (RawBT on Android phones)</option>
+                      <option value="rawbt">Always RawBT (rawbt: ESC/POS)</option>
+                      <option value="share">Share Receipt (Text / System Share)</option>
+                      <option value="browser">Standard Browser Print</option>
+                    </select>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const ok = testRawBtPrint(shopProfile);
+                        if (ok) {
+                          onToast('info', 'Sent to RawBT', 'If RawBT is installed on this Android phone, the test receipt will print.');
+                        }
+                      }}
+                      className="h-10 px-3 bg-white hover:bg-[#ECF0FF] border border-[#1F4E8C] text-[#1F4E8C] rounded-[6px] text-xs font-semibold cursor-pointer shrink-0"
+                    >
+                      Test RawBT Print
+                    </button>
+                  </div>
+                </div>
+
                 <button
                   type="submit"
                   className="md:hidden w-full min-h-[44px] px-4 bg-[#1F4E8C] hover:bg-[#163B6B] text-white rounded-[6px] text-[15px] font-semibold flex items-center justify-center gap-2 transition-colors cursor-pointer"
@@ -3269,7 +3347,7 @@ export const SettingsSection: React.FC<SettingsSectionProps> = ({ onToast }) => 
           </div>
         )}
 
-        {activeTab === 'shortcuts' && (
+        {SHOW_POS_SHORTCUTS_TAB && activeTab === 'shortcuts' && (
           <div className="max-w-4xl space-y-6">
             <div className="flex items-center justify-between border-b border-[#D8E1EC] pb-2">
               <div>

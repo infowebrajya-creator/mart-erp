@@ -11,6 +11,12 @@ import { usePromotionStore } from '../../store/usePromotionStore';
 import { useProductStore, STATIONERY_CATEGORIES } from '../../store/useProductStore';
 import { useCustomerStore } from '../../store/useCustomerStore';
 import { formatCurrency, matchesProductFreeText, scoreProductSearchMatch } from '../../utils/formatters';
+import {
+  decodeScaleBarcode,
+  findProductForScalePlu,
+  parseScalePrefixes,
+  resolveScaleItemQty,
+} from '../../lib/scaleBarcode';
 import { CameraScannerModal } from '../common/CameraScannerModal';
 import { QuickPriceModal } from './QuickPriceModal';
 import { QuickAddProductModal } from './QuickAddProductModal';
@@ -230,7 +236,42 @@ export const MobileBillingView: React.FC<MobileBillingViewProps> = ({
         setSearchQuery('');
         onToast('success', 'Barcode Added to Bill', `Added "${found.name}" (₹${found.saleRate}) to cart.`);
       }
-    } else {
+      return;
+    }
+
+    if (billingSettings?.scaleBarcodeEnabled !== false) {
+      const decodedScale = decodeScaleBarcode(rawCode, {
+        prefixes: parseScalePrefixes(billingSettings?.scaleBarcodePrefixes),
+        mode: billingSettings?.scaleBarcodeMode || 'weight_grams',
+      });
+      if (decodedScale) {
+        let scaleProd = findProductForScalePlu(products, decodedScale.pluCode, decodedScale.pluTrimmed);
+        if (!scaleProd) {
+          try {
+            const localAll = await db.products.toArray();
+            scaleProd = findProductForScalePlu(localAll, decodedScale.pluCode, decodedScale.pluTrimmed);
+            if (scaleProd) useProductStore.setState({ products: localAll });
+          } catch {}
+        }
+        if (scaleProd) {
+          const decodedQty = resolveScaleItemQty(scaleProd, decodedScale);
+          const res = addItemByProduct(scaleProd, decodedQty, 0, 0, 0, '', cleanCode);
+          if (res.added) {
+            triggerHaptic([35, 30, 35]);
+            playBeep();
+            setSearchQuery('');
+            onToast('success', 'Scale Barcode Added', `${scaleProd.name} • ${decodedQty} ${scaleProd.unit || 'Kg'}`);
+          } else {
+            triggerHaptic([70, 40, 70]);
+            playError();
+            onToast('error', 'Stock Restricted', res.reason || `"${scaleProd.name}" is out of stock.`);
+          }
+          return;
+        }
+      }
+    }
+
+    {
       triggerHaptic([70, 40, 70]);
       playError();
       setSearchQuery(rawCode);

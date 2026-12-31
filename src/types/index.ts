@@ -230,11 +230,13 @@ export type PaperSize = '80mm' | '58mm' | 'A5' | 'A4' | 'Thermal';
 export type PrintEngine = 'auto' | 'usb' | 'bluetooth' | 'browser';
 
 export type SilentPrintMode = 'auto' | 'local_bridge' | 'webusb' | 'electron' | 'browser';
+export type AndroidPrintBridgeMode = 'auto' | 'rawbt' | 'share' | 'browser';
 
 export interface PrintSettings {
   paperSize: PaperSize;
   printEngine: PrintEngine;
   silentPrintMode?: SilentPrintMode;
+  androidPrintBridge?: AndroidPrintBridgeMode;
   localBridgeUrl?: string;
   preferredPrinterName?: string;
   autoCutPaper: boolean;
@@ -271,6 +273,9 @@ export interface BillingSettings {
   loyaltyMaxRedeemPct?: number;
   updateSpFromSalesCart?: boolean;
   autoBackupOnLogout?: boolean;
+  scaleBarcodeEnabled?: boolean;
+  scaleBarcodePrefixes?: string;
+  scaleBarcodeMode?: 'weight_grams' | 'price_paise';
   pinLockEnabled?: boolean;
   adminPinHash?: string;
   adminPasswordHash?: string;
