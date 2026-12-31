@@ -93,6 +93,7 @@ export const ReorderAssistantModal: React.FC<ReorderAssistantModalProps> = ({
     loadPurchaseOrders,
     savePurchaseOrder,
     receivePurchaseOrder,
+    deletePurchaseOrder,
   } = usePurchaseStore();
 
   const [activeMode, setActiveMode] = useState<'create' | 'list'>('create');
@@ -107,6 +108,22 @@ export const ReorderAssistantModal: React.FC<ReorderAssistantModalProps> = ({
   const [orderItems, setOrderItems] = useState<ReorderItem[]>([]);
   const [isSavingPo, setIsSavingPo] = useState(false);
   const searchInputRef = useRef<HTMLInputElement>(null);
+
+  const handleDeletePo = async (po: PurchaseOrder) => {
+    const hasReceived = po.status === 'partial' || po.status === 'received';
+    const msg = hasReceived
+      ? `Delete ${po.poNumber} (${po.supplierName})? Note: Stock and payments already received for this PO will remain in inventory/ledger.`
+      : `Delete ${po.poNumber} (${po.supplierName})? This cannot be undone.`;
+    if (!window.confirm(msg)) return;
+    try {
+      await deletePurchaseOrder(po.id);
+      if (editingPo?.id === po.id) setEditingPo(null);
+      if (receivingPo?.id === po.id) setReceivingPo(null);
+      onToast('success', 'PO Deleted', `${po.poNumber} removed.`);
+    } catch (err: any) {
+      onToast('error', 'Delete Failed', err?.message || 'Could not delete PO.');
+    }
+  };
 
   // Receive Stock state (in 'list' tab)
   const [poFilterVendor, setPoFilterVendor] = useState('all');
@@ -1033,6 +1050,15 @@ export const ReorderAssistantModal: React.FC<ReorderAssistantModalProps> = ({
                               >
                                 {po.status === 'received' ? 'View / Recv' : 'Receive Stock'}
                               </Button>
+                              <button
+                                type="button"
+                                onClick={() => void handleDeletePo(po)}
+                                title={`Delete ${po.poNumber}`}
+                                aria-label={`Delete ${po.poNumber}`}
+                                className="p-2 rounded-[6px] border border-[#E2E8F0] text-[#C62828] hover:bg-[#FFEDEA] hover:border-[#C62828] transition-colors cursor-pointer"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                              </button>
                             </div>
                           </td>
                         </tr>
