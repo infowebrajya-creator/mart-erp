@@ -136,12 +136,13 @@ export function getVisibleCategories(
   const result: string[] = [];
 
   const pushUnique = (raw?: string) => {
-    const clean = String(raw || '').trim().toUpperCase();
-    if (!clean || clean === 'ALL CATEGORIES') return;
-    const key = clean.toLowerCase();
+    const trimmed = String(raw || '').trim();
+    if (!trimmed) return;
+    const key = trimmed.toLowerCase();
+    if (key === 'all categories') return;
     if (hiddenSet.has(key) || seen.has(key)) return;
     seen.add(key);
-    result.push(clean);
+    result.push(trimmed);
   };
 
   MART_CATEGORIES.forEach(pushUnique);

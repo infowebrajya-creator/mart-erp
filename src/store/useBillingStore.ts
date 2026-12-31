@@ -207,7 +207,19 @@ export const useBillingStore = create<BillingState>((set, get) => ({
 
   addNewCart: () => {
     const state = get();
-    const nextNum = state.carts.length + 1;
+    const usedNums = new Set(
+      state.carts
+        .filter((c) => !c.isReturn)
+        .map((c) => {
+          const match = /^Billing Cart (\d+)$/i.exec(c.label || '');
+          return match ? parseInt(match[1], 10) : 0;
+        })
+        .filter((n) => n > 0)
+    );
+    let nextNum = 1;
+    while (usedNums.has(nextNum)) {
+      nextNum += 1;
+    }
     const newId = `cart_${Date.now()}_${nextNum}`;
     const newSlot = createEmptyCartSlot(newId, `Billing Cart ${nextNum}`, state.defaultInvoiceType || 'simple');
 

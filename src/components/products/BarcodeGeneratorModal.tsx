@@ -53,7 +53,7 @@ const DEFAULT_LABEL_CONTENT_PREFS: LabelContentPrefs = {
   mrpPrefix: 'MRP:',
   salePrefix: 'OUR:',
   titleSize: 'md',
-  priceSize: 'md',
+  priceSize: 'lg',
   barcodeHeightPx: 24,
   textAlign: 'center',
   priceLayout: 'inline',
@@ -319,14 +319,14 @@ export const BarcodeGeneratorModal: React.FC<BarcodeGeneratorModalProps> = ({
     const titleFontDots = contentPrefs.titleSize === 'sm' ? 15 : contentPrefs.titleSize === 'lg' ? 20 : 17;
     const priceFontDots =
       contentPrefs.priceSize === 'xs'
-        ? 14
+        ? 15
         : contentPrefs.priceSize === 'sm'
-        ? 16
+        ? 18
         : contentPrefs.priceSize === 'lg'
-        ? 23
+        ? 26
         : contentPrefs.priceSize === 'xl'
-        ? 28
-        : 19;
+        ? 32
+        : 22;
     const barcodeDots = Math.min(48, Math.max(28, Math.round(contentPrefs.barcodeHeightPx * 1.9)));
 
     const calcAlignedX = (colLeft: number, text: string, fontDots: number): number => {
@@ -486,10 +486,13 @@ export const BarcodeGeneratorModal: React.FC<BarcodeGeneratorModalProps> = ({
       return true;
     } catch (err) {
       if (interactive) {
+        const isNotFound = err instanceof Error && err.name === 'NotFoundError';
         const errMsg = err instanceof Error ? err.message : 'USB access denied';
-        const hint = `WebUSB Error: ${errMsg}. On Android, plug TVS LP 46 via OTG and select it in Chrome; on desktop, use Print Bridge or Shop LAN URL.`;
+        const hint = isNotFound
+          ? 'No USB OTG printer detected. On mobile: turn on OTG in Phone Settings, tap "RawBT" for Bluetooth, or set your PC\'s LAN Bridge IP (e.g. http://192.168.1.x:4646).'
+          : `WebUSB Error: ${errMsg}. On Android, plug TVS LP 46 via OTG and select it in Chrome; on desktop, use Print Bridge or Shop LAN URL.`;
         setBridgeStatus({ type: 'error', text: hint });
-        onToast('error', 'WebUSB Failed', hint);
+        onToast('error', isNotFound ? 'No USB Printer Found' : 'WebUSB Failed', hint);
       }
       return false;
     }
@@ -856,21 +859,32 @@ export const BarcodeGeneratorModal: React.FC<BarcodeGeneratorModalProps> = ({
             gap: 0px;
           }
           .mrp {
-            font-size: 8px;
-            color: #444;
-            text-decoration: line-through;
-          }
-          .sale {
             font-size: ${
               contentPrefs.priceSize === 'xs'
                 ? '7.5px'
                 : contentPrefs.priceSize === 'sm'
                 ? '8.5px'
                 : contentPrefs.priceSize === 'lg'
-                ? '12px'
+                ? '11px'
                 : contentPrefs.priceSize === 'xl'
-                ? '14px'
-                : '10px'
+                ? '13px'
+                : '9.5px'
+            };
+            font-weight: 800;
+            color: #222;
+            text-decoration: line-through;
+          }
+          .sale {
+            font-size: ${
+              contentPrefs.priceSize === 'xs'
+                ? '8px'
+                : contentPrefs.priceSize === 'sm'
+                ? '9px'
+                : contentPrefs.priceSize === 'lg'
+                ? '12.5px'
+                : contentPrefs.priceSize === 'xl'
+                ? '14.5px'
+                : '10.5px'
             };
             font-weight: 900;
             color: #000;
@@ -1621,10 +1635,10 @@ export const BarcodeGeneratorModal: React.FC<BarcodeGeneratorModalProps> = ({
                         : contentPrefs.priceSize === 'sm'
                         ? 'text-[9px]'
                         : contentPrefs.priceSize === 'lg'
-                        ? 'text-[12px]'
+                        ? 'text-[12.5px]'
                         : contentPrefs.priceSize === 'xl'
-                        ? 'text-[14px]'
-                        : 'text-[10px]';
+                        ? 'text-[14.5px]'
+                        : 'text-[10.5px]';
 
                     return (
                       <div 

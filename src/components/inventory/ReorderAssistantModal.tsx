@@ -533,25 +533,15 @@ export const ReorderAssistantModal: React.FC<ReorderAssistantModalProps> = ({
     const messageLines = [
       `📦 *PURCHASE ORDER (${poNumber})*`,
       `*Store:* ${shopProfile.shopName.toUpperCase()}`,
-      `*Address:* ${shopProfile.address}`,
-      shopProfile.phone ? `*Phone:* ${shopProfile.phone}` : '',
+      `*Vendor:* ${vendorName || 'Distributor'}`,
       `*Date:* ${new Date().toLocaleDateString('en-IN')}`,
       `--------------------------------`,
-      `*Vendor:* ${vendorName || 'Distributor'}`,
-      `--------------------------------`,
-      `*REQUIRED ITEMS:*`,
       ...orderItems.map((it, idx) => {
-        const calc = calcLineTotals(it);
-        const freePart = it.freeQty > 0 ? ` + ${it.freeQty} Free` : '';
-        const hsnPart = it.hsnCode ? ` | HSN: ${it.hsnCode}` : '';
-        return `${idx + 1}. *${it.product.name}*${hsnPart} — Qty: ${it.orderQty}${freePart} ${it.product.unit || 'Pcs'} @ ₹${it.purchaseRate.toFixed(2)} (MRP ₹${it.mrp.toFixed(2)}, GST ${it.gstRate}%) = ₹${calc.total.toFixed(2)}`;
+        return `${idx + 1}. *${it.product.name}* — Qty: ${it.orderQty} ${it.product.unit || 'Pcs'} | MRP: ₹${it.mrp.toFixed(2)} | Pur. Price: ₹${it.purchaseRate.toFixed(2)}`;
       }),
       `--------------------------------`,
-      `*Total Items:* ${orderItems.length} | *Total Units:* ${summary.totalUnits}`,
-      `*Taxable:* ₹${summary.subtotal.toFixed(2)} | *GST:* ₹${summary.totalGst.toFixed(2)}`,
-      `*Estimated PO Value:* ₹${summary.grandTotal.toLocaleString('en-IN')}`,
-      `--------------------------------`,
-      `Please confirm stock availability and expected dispatch date. Thank you!`,
+      `Total Items: ${orderItems.length} | Total Qty: ${summary.totalUnits}`,
+      `Please confirm stock availability. Thank you!`,
     ]
       .filter(Boolean)
       .join('\n');

@@ -1638,20 +1638,30 @@ export const InventorySection: React.FC<InventorySectionProps> = ({ onToast }) =
                 No stock movement logs recorded yet.
               </div>
             ) : (
-              movements.map((m) => (
-                <div key={m.id} className="p-2.5 bg-[#EDEFF0]/40 border border-[#CDD2D6] rounded-none space-y-1">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="font-medium text-[#171B1F] truncate">{m.productName}</span>
-                    <span className={`tabular-nums font-semibold shrink-0 ${m.quantityChange > 0 ? 'text-[#15803D]' : 'text-[#C62828]'}`}>
-                      {m.quantityChange > 0 ? `+${m.quantityChange}` : m.quantityChange}
-                    </span>
+              movements.map((m) => {
+                const matchedProd = products.find((p) => p.id === m.productId);
+                return (
+                  <div key={m.id} className="p-2.5 bg-[#EDEFF0]/40 border border-[#CDD2D6] rounded-none space-y-1">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-medium text-[#171B1F] truncate">{m.productName}</span>
+                      <div className="flex items-center gap-2 shrink-0 tabular-nums">
+                        <span className={`font-semibold ${m.quantityChange > 0 ? 'text-[#15803D]' : 'text-[#C62828]'}`}>
+                          {m.quantityChange > 0 ? `+${m.quantityChange}` : m.quantityChange}
+                        </span>
+                        {matchedProd && (
+                          <span className="px-1.5 py-0.5 rounded-[4px] bg-white border border-[#CDD2D6] text-[11px] font-medium text-[#171B1F]">
+                            Total: {matchedProd.stockQty} {matchedProd.unit}
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                    <div className="flex items-center justify-between gap-2 text-[11px] text-[#4C555E]">
+                      <span className="truncate">{m.reason}</span>
+                      <span className="tabular-nums whitespace-nowrap shrink-0">{formatDate(m.createdAt)}</span>
+                    </div>
                   </div>
-                  <div className="flex items-center justify-between gap-2 text-[11px] text-[#4C555E]">
-                    <span className="truncate">{m.reason}</span>
-                    <span className="tabular-nums whitespace-nowrap shrink-0">{formatDate(m.createdAt)}</span>
-                  </div>
-                </div>
-              ))
+                );
+              })
             )}
           </div>
         </div>

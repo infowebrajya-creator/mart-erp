@@ -444,7 +444,9 @@ export const ProductsSection: React.FC<ProductsSectionProps> = ({
   const filteredProducts = useMemo(() => {
     const q = debouncedSearch.trim();
     const list = products.filter((p) => {
-      const matchesCategory = selectedCategory === 'All Categories' || p.category === selectedCategory;
+      const matchesCategory =
+        selectedCategory === 'All Categories' ||
+        (p.category || '').trim().toLowerCase() === selectedCategory.trim().toLowerCase();
       const matchesStatus = statusFilter === 'all' || (statusFilter === 'active' ? p.isActive : !p.isActive);
       if (!matchesCategory || !matchesStatus) return false;
       if (!q) return true;
