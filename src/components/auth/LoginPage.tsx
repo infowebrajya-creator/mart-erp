@@ -418,8 +418,8 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onOpenSupport }) => {
       <header className="sticky top-0 z-20 w-full bg-white/85 backdrop-blur-md border-b border-[#C1C6D6]/40">
         <div className="w-full px-4 py-2 flex items-center justify-between gap-2">
           <div className="flex items-center gap-2 min-w-0">
-            <div className="w-8 h-8 shrink-0 rounded-[8px] bg-[#181C23] text-white flex items-center justify-center">
-              <Receipt className="w-[18px] h-[18px]" />
+            <div className="w-8 h-8 shrink-0 rounded-[8px] bg-white border border-[#C1C6D6]/50 p-0.5 flex items-center justify-center overflow-hidden">
+              <img src="/logo.png" alt="PRO MART POS by WebRajya" className="w-full h-full object-contain" />
             </div>
             <span className="text-[17px] font-semibold text-[#181C23] tracking-tight truncate">
               PRO MART
@@ -453,8 +453,8 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onOpenSupport }) => {
         <div className="w-full max-w-sm flex flex-col items-center gap-6">
           {/* App Emblem & Title */}
           <div className="flex flex-col items-center text-center gap-1">
-            <div className="w-14 h-14 rounded-[16px] bg-[#F2F3FD] border border-[#C1C6D6]/50 flex items-center justify-center mb-1">
-              <Store className="w-7 h-7 text-[#0059B5]" />
+            <div className="w-14 h-14 rounded-[16px] bg-white border border-[#C1C6D6]/50 p-1.5 flex items-center justify-center mb-1 overflow-hidden">
+              <img src="/logo.png" alt="PRO MART POS by WebRajya" className="w-full h-full object-contain" />
             </div>
             <h1 className="text-[28px] leading-[34px] tracking-[-0.5px] font-semibold text-[#181C23]">
               Sign in to PRO MART

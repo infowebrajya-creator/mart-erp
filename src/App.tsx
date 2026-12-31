@@ -525,8 +525,8 @@ export function App() {
       } min-h-[64px] md:min-h-[56px] md:h-[56px]`}>
         {/* LEFT: Brand Identity + Vertical Separator */}
         <div className="flex items-center gap-2.5 shrink-0">
-          <div className="w-9 h-9 rounded-[8px] md:rounded-[6px] bg-white md:bg-[#1F4E8C] p-0.5 md:p-1.5 shadow-xs md:shadow-none shrink-0 flex items-center justify-center overflow-hidden border border-white/20 md:border-[#1F4E8C]">
-            <img src="/logo.png" alt="PRO MART POS by WebRajya" className="w-full h-full object-contain md:brightness-0 md:invert" />
+          <div className="w-9 h-9 rounded-[8px] md:rounded-[6px] bg-white p-0.5 shadow-xs md:shadow-none shrink-0 flex items-center justify-center overflow-hidden border border-white/20 md:border-[#CDD2D6]">
+            <img src="/logo.png" alt="PRO MART POS by WebRajya" className="w-full h-full object-contain" />
           </div>
           <div className="flex flex-col leading-none">
             <h1 className="text-[15px] font-bold md:font-semibold text-white md:text-[#171B1F] tracking-wide md:tracking-normal uppercase md:normal-case leading-tight">
