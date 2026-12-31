@@ -29,7 +29,8 @@ import { PaperSize, PrintEngine, BillingSettings, SilentPrintMode, AndroidPrintB
 import { testRawBtPrint } from '../../lib/print';
 import { checkLocalBridgeHealth, DEFAULT_LOCAL_BRIDGE_URL } from '../../lib/silentPrintManager';
 import { PwaInstallModal } from '../common/PwaInstallModal';
-import { WINDOWS_EXE_URL } from '../../utils/constants';
+import { DesktopDownloadGateModal } from '../common/DesktopDownloadGateModal';
+import { type DesktopPlatformTarget } from '../../utils/constants';
 import { useBillingTheme } from '../../hooks/useBillingTheme';
 import { usePwaInstall } from '../../utils/usePwaInstall';
 import { isSoundEnabled, setSoundEnabled, playBeep, playCashChime, playError } from '../../utils/audio';
@@ -149,6 +150,7 @@ export const SettingsSection: React.FC<SettingsSectionProps> = ({ onToast }) => 
 
   // SHA-256('webrajya_pos_v1:<developer_password>') — never store raw password in UI/bundle
   const MASTER_EXPORT_PASSWORD_HASH = '485097b0415604325f95903d3aa8fbe3c5020d5cd5eb761a85421723515649d4';
+  const [pendingDesktopDownload, setPendingDesktopDownload] = useState<DesktopPlatformTarget | null>(null);
 
   const triggerMasterAction = (action: { kind: 'export_excel' | 'export_json' | 'import_file'; file?: File }) => {
     if (!isAdminUser) return;
@@ -2542,13 +2544,14 @@ export const SettingsSection: React.FC<SettingsSectionProps> = ({ onToast }) => 
                       </div>
                       <span className="text-sm text-[#4C555E]">Direct Windows spooler (.exe)</span>
                     </div>
-                    <a
-                      href={WINDOWS_EXE_URL}
-                      className="inline-flex items-center gap-1.5 min-h-[40px] px-3 rounded-[6px] bg-[#15803D] text-white text-sm font-medium hover:opacity-90 shrink-0"
+                    <button
+                      type="button"
+                      onClick={() => setPendingDesktopDownload('windows')}
+                      className="inline-flex items-center gap-1.5 min-h-[40px] px-3 rounded-[6px] bg-[#15803D] text-white text-sm font-medium hover:opacity-90 shrink-0 cursor-pointer"
                     >
                       <Download className="w-4 h-4" />
                       <span>Download .exe</span>
-                    </a>
+                    </button>
                   </div>
                 )}
 
@@ -2907,6 +2910,45 @@ export const SettingsSection: React.FC<SettingsSectionProps> = ({ onToast }) => 
                 </div>
               </div>
             )}
+
+            {/* Desktop App Installers (Windows & Mac — Developer Password Protected) */}
+            <div className="p-4 bg-[#F5F9FF] border border-[#D8E1EC] rounded-xl space-y-3">
+              <div className="flex items-center justify-between gap-2">
+                <div className="font-bold text-[#172B4D] flex items-center gap-1.5 text-xs">
+                  <Monitor className="w-4 h-4 text-[#1F4E8C]" />
+                  <span>Desktop App Installers (Windows &amp; Mac)</span>
+                </div>
+                <span className="text-[10px] font-bold bg-[#ECF0FF] text-[#1F4E8C] border border-[#CDD2D6] px-2 py-0.5 rounded inline-flex items-center gap-1">
+                  <Lock className="w-3 h-3" /> DEVELOPER PASSWORD
+                </span>
+              </div>
+              <p className="text-[11px] text-[#64748B]">
+                Download the standalone PRO MART POS desktop app for Windows (.exe) or Mac (.dmg) with native 0-click silent printing.
+              </p>
+              <div className="flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  onClick={() => setPendingDesktopDownload('windows')}
+                  className="px-3.5 py-2 bg-[#1F4E8C] hover:bg-[#163B6B] text-white rounded-lg text-xs font-bold flex items-center gap-1.5 shadow-xs cursor-pointer"
+                >
+                  <Download className="w-3.5 h-3.5" /> Windows (.exe)
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setPendingDesktopDownload('mac-arm64')}
+                  className="px-3.5 py-2 bg-white hover:bg-[#ECF0FF] text-[#172B4D] border border-[#CDD2D6] rounded-lg text-xs font-bold flex items-center gap-1.5 cursor-pointer"
+                >
+                  <Download className="w-3.5 h-3.5 text-[#1F4E8C]" /> Mac Apple Silicon (.dmg)
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setPendingDesktopDownload('mac-x64')}
+                  className="px-3.5 py-2 bg-white hover:bg-[#ECF0FF] text-[#172B4D] border border-[#CDD2D6] rounded-lg text-xs font-bold flex items-center gap-1.5 cursor-pointer"
+                >
+                  <Download className="w-3.5 h-3.5 text-[#1F4E8C]" /> Mac Intel (.dmg)
+                </button>
+              </div>
+            </div>
 
             <div className="p-4 bg-[#EFF6FF] border border-[#BFDBFE] rounded-xl space-y-3">
               <div className="font-bold text-[#1E40AF]">Reset Local Cache & Re-Sync with Cloud</div>
@@ -3377,14 +3419,15 @@ export const SettingsSection: React.FC<SettingsSectionProps> = ({ onToast }) => 
                 </div>
               </div>
               {typeof window !== 'undefined' && !window.electronAPI?.isElectron && (
-                <a
-                  href={WINDOWS_EXE_URL}
+                <button
+                  type="button"
+                  onClick={() => setPendingDesktopDownload('windows')}
                   className="px-3.5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold inline-flex items-center gap-1.5 shrink-0 shadow-xs transition-colors cursor-pointer"
-                  title="Download WebRajya for Windows (.exe)"
+                  title="Download PRO MART for Windows (.exe)"
                 >
                   <Download className="w-3.5 h-3.5" />
                   <span>Download Windows App</span>
-                </a>
+                </button>
               )}
             </div>
 
@@ -3684,6 +3727,11 @@ export const SettingsSection: React.FC<SettingsSectionProps> = ({ onToast }) => 
             void executeMasterAction(act);
           }
         }}
+      />
+
+      <DesktopDownloadGateModal
+        target={pendingDesktopDownload}
+        onClose={() => setPendingDesktopDownload(null)}
       />
 
       {/* Change Admin Login Password Modal */}

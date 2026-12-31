@@ -56,6 +56,18 @@ export const ProductsSection: React.FC<ProductsSectionProps> = ({
   const [bulkCategoryTarget, setBulkCategoryTarget] = useState('');
   const [isBulkMovingCat, setIsBulkMovingCat] = useState(false);
 
+  // Catalog Sort & Filter State
+  const [sortBy, setSortBy] = useState<
+    'newest' | 'oldest' | 'updated_desc' | 'name_asc' | 'name_desc' | 'price_high' | 'price_low' | 'stock_low' | 'stock_high'
+  >('newest');
+  const [dateField, setDateField] = useState<'createdAt' | 'updatedAt'>('createdAt');
+  const [dateFilter, setDateFilter] = useState<'all' | 'today' | '7d' | '30d' | 'this_month' | 'custom'>('all');
+  const [dateFrom, setDateFrom] = useState<string>('');
+  const [dateTo, setDateTo] = useState<string>('');
+  const [stockFilter, setStockFilter] = useState<'all' | 'in_stock' | 'low_stock' | 'out_of_stock'>('all');
+  const [gstFilter, setGstFilter] = useState<'all' | '0' | '5' | '12' | '18' | '28'>('all');
+  const [barcodeFilter, setBarcodeFilter] = useState<'all' | 'with_barcode' | 'missing_barcode'>('all');
+
   const { shopProfile, loadSettings } = useSettingsStore();
   const { batches, loadBatches } = useBatchStore();
   const [batchTargetProduct, setBatchTargetProduct] = useState<Product | null>(null);
@@ -441,22 +453,122 @@ export const ProductsSection: React.FC<ProductsSectionProps> = ({
     return () => clearTimeout(t);
   }, [searchQuery]);
 
+  const hasActiveCatalogFilters =
+    sortBy !== 'newest' ||
+    dateFilter !== 'all' ||
+    stockFilter !== 'all' ||
+    gstFilter !== 'all' ||
+    barcodeFilter !== 'all' ||
+    selectedCategory !== 'All Categories' ||
+    statusFilter !== 'all' ||
+    searchQuery.trim().length > 0;
+
+  const resetCatalogFilters = () => {
+    setSortBy('newest');
+    setDateField('createdAt');
+    setDateFilter('all');
+    setDateFrom('');
+    setDateTo('');
+    setStockFilter('all');
+    setGstFilter('all');
+    setBarcodeFilter('all');
+    setSelectedCategory('All Categories');
+    setStatusFilter('all');
+    setSearchQuery('');
+  };
+
   const filteredProducts = useMemo(() => {
     const q = debouncedSearch.trim();
+    const now = new Date();
+    const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+    const startOf7d = startOfToday - 6 * 86400000;
+    const startOf30d = startOfToday - 29 * 86400000;
+    const startOfMonth = new Date(now.getFullYear(), now.getMonth(), 1).getTime();
+    const fromMs = dateFrom ? new Date(`${dateFrom}T00:00:00`).getTime() : null;
+    const toMs = dateTo ? new Date(`${dateTo}T23:59:59.999`).getTime() : null;
+
     const list = products.filter((p) => {
       const matchesCategory =
         selectedCategory === 'All Categories' ||
         (p.category || '').trim().toLowerCase() === selectedCategory.trim().toLowerCase();
       const matchesStatus = statusFilter === 'all' || (statusFilter === 'active' ? p.isActive : !p.isActive);
       if (!matchesCategory || !matchesStatus) return false;
+
+      if (stockFilter === 'in_stock' && !(p.stockQty > 0)) return false;
+      if (stockFilter === 'low_stock' && !(p.stockQty > 0 && p.stockQty <= (p.minStockLevel ?? 5))) return false;
+      if (stockFilter === 'out_of_stock' && !(p.stockQty <= 0)) return false;
+
+      if (gstFilter !== 'all' && Number(p.gstRate) !== Number(gstFilter)) return false;
+
+      const hasBarcode = Boolean((p.barcode || '').trim());
+      if (barcodeFilter === 'with_barcode' && !hasBarcode) return false;
+      if (barcodeFilter === 'missing_barcode' && hasBarcode) return false;
+
+      if (dateFilter !== 'all') {
+        const rawDate = dateField === 'updatedAt' ? (p.updatedAt || p.createdAt) : (p.createdAt || p.updatedAt);
+        const ts = rawDate ? new Date(rawDate).getTime() : NaN;
+        if (!Number.isFinite(ts)) return false;
+        if (dateFilter === 'today' && ts < startOfToday) return false;
+        if (dateFilter === '7d' && ts < startOf7d) return false;
+        if (dateFilter === '30d' && ts < startOf30d) return false;
+        if (dateFilter === 'this_month' && ts < startOfMonth) return false;
+        if (dateFilter === 'custom') {
+          if (fromMs !== null && Number.isFinite(fromMs) && ts < fromMs) return false;
+          if (toMs !== null && Number.isFinite(toMs) && ts > toMs) return false;
+        }
+      }
+
       if (!q) return true;
       return matchesProductFreeText(p, q);
     });
-    if (q) {
+
+    if (q && sortBy === 'newest') {
       return [...list].sort((a, b) => scoreProductSearchMatch(a, q) - scoreProductSearchMatch(b, q));
     }
-    return list;
-  }, [products, selectedCategory, statusFilter, debouncedSearch]);
+
+    const getTime = (p: Product, field: 'createdAt' | 'updatedAt') => {
+      const raw = field === 'updatedAt' ? (p.updatedAt || p.createdAt) : (p.createdAt || p.updatedAt);
+      const t = raw ? new Date(raw).getTime() : 0;
+      return Number.isFinite(t) ? t : 0;
+    };
+
+    return [...list].sort((a, b) => {
+      switch (sortBy) {
+        case 'oldest':
+          return getTime(a, 'createdAt') - getTime(b, 'createdAt');
+        case 'updated_desc':
+          return getTime(b, 'updatedAt') - getTime(a, 'updatedAt');
+        case 'name_asc':
+          return (a.name || '').localeCompare(b.name || '');
+        case 'name_desc':
+          return (b.name || '').localeCompare(a.name || '');
+        case 'price_high':
+          return (b.saleRate || 0) - (a.saleRate || 0);
+        case 'price_low':
+          return (a.saleRate || 0) - (b.saleRate || 0);
+        case 'stock_low':
+          return (a.stockQty || 0) - (b.stockQty || 0);
+        case 'stock_high':
+          return (b.stockQty || 0) - (a.stockQty || 0);
+        case 'newest':
+        default:
+          return getTime(b, 'createdAt') - getTime(a, 'createdAt');
+      }
+    });
+  }, [
+    products,
+    selectedCategory,
+    statusFilter,
+    debouncedSearch,
+    sortBy,
+    dateField,
+    dateFilter,
+    dateFrom,
+    dateTo,
+    stockFilter,
+    gstFilter,
+    barcodeFilter,
+  ]);
 
   const totalPages = Math.max(1, Math.ceil(filteredProducts.length / pageSize));
 
@@ -477,7 +589,7 @@ export const ProductsSection: React.FC<ProductsSectionProps> = ({
 
   useEffect(() => {
     setCurrentPage(1);
-  }, [searchQuery, selectedCategory, statusFilter]);
+  }, [searchQuery, selectedCategory, statusFilter, sortBy, dateField, dateFilter, dateFrom, dateTo, stockFilter, gstFilter, barcodeFilter]);
 
   const paginatedProducts = useMemo(() => {
     const start = (currentPage - 1) * pageSize;
@@ -652,6 +764,117 @@ export const ProductsSection: React.FC<ProductsSectionProps> = ({
               <option value="inactive">Inactive Only</option>
             </select>
           </div>
+        </div>
+
+        {/* Sort, Date & Attribute Filters Row */}
+        <div className="flex flex-wrap items-center gap-2 pt-0.5">
+          <select
+            value={sortBy}
+            onChange={(e) => setSortBy(e.target.value as typeof sortBy)}
+            aria-label="Sort products"
+            className="h-9 md:h-[38px] px-2.5 bg-white border border-[#CBD5E1] md:border-[#CDD2D6] rounded-lg md:rounded-[6px] text-xs md:text-sm text-[#10213F] md:text-[#171B1F] focus:outline-none focus:border-[#2161E8] md:focus:border-[#1F4E8C]"
+          >
+            <option value="newest">Sort: New → Old</option>
+            <option value="oldest">Sort: Old → New</option>
+            <option value="updated_desc">Sort: Recently Updated</option>
+            <option value="name_asc">Sort: Name (A → Z)</option>
+            <option value="name_desc">Sort: Name (Z → A)</option>
+            <option value="price_high">Sort: Price (High → Low)</option>
+            <option value="price_low">Sort: Price (Low → High)</option>
+            <option value="stock_low">Sort: Stock (Low → High)</option>
+            <option value="stock_high">Sort: Stock (High → Low)</option>
+          </select>
+
+          <select
+            value={dateField}
+            onChange={(e) => setDateField(e.target.value as 'createdAt' | 'updatedAt')}
+            aria-label="Date field"
+            className="h-9 md:h-[38px] px-2.5 bg-white border border-[#CBD5E1] md:border-[#CDD2D6] rounded-lg md:rounded-[6px] text-xs md:text-sm text-[#10213F] md:text-[#171B1F] focus:outline-none focus:border-[#2161E8] md:focus:border-[#1F4E8C]"
+          >
+            <option value="createdAt">Date: Added On</option>
+            <option value="updatedAt">Date: Updated On</option>
+          </select>
+
+          <select
+            value={dateFilter}
+            onChange={(e) => setDateFilter(e.target.value as typeof dateFilter)}
+            aria-label="Filter by date"
+            className="h-9 md:h-[38px] px-2.5 bg-white border border-[#CBD5E1] md:border-[#CDD2D6] rounded-lg md:rounded-[6px] text-xs md:text-sm text-[#10213F] md:text-[#171B1F] focus:outline-none focus:border-[#2161E8] md:focus:border-[#1F4E8C]"
+          >
+            <option value="all">All Dates</option>
+            <option value="today">Today</option>
+            <option value="7d">Last 7 Days</option>
+            <option value="30d">Last 30 Days</option>
+            <option value="this_month">This Month</option>
+            <option value="custom">Custom Date Range</option>
+          </select>
+
+          {dateFilter === 'custom' && (
+            <div className="flex items-center gap-1.5">
+              <input
+                type="date"
+                value={dateFrom}
+                onChange={(e) => setDateFrom(e.target.value)}
+                aria-label="From date"
+                className="h-9 md:h-[38px] px-2 bg-white border border-[#CBD5E1] md:border-[#CDD2D6] rounded-lg md:rounded-[6px] text-xs md:text-sm text-[#10213F] md:text-[#171B1F] focus:outline-none focus:border-[#2161E8] md:focus:border-[#1F4E8C]"
+              />
+              <span className="text-xs text-[#64748B]">to</span>
+              <input
+                type="date"
+                value={dateTo}
+                onChange={(e) => setDateTo(e.target.value)}
+                aria-label="To date"
+                className="h-9 md:h-[38px] px-2 bg-white border border-[#CBD5E1] md:border-[#CDD2D6] rounded-lg md:rounded-[6px] text-xs md:text-sm text-[#10213F] md:text-[#171B1F] focus:outline-none focus:border-[#2161E8] md:focus:border-[#1F4E8C]"
+              />
+            </div>
+          )}
+
+          <select
+            value={stockFilter}
+            onChange={(e) => setStockFilter(e.target.value as typeof stockFilter)}
+            aria-label="Filter by stock"
+            className="h-9 md:h-[38px] px-2.5 bg-white border border-[#CBD5E1] md:border-[#CDD2D6] rounded-lg md:rounded-[6px] text-xs md:text-sm text-[#10213F] md:text-[#171B1F] focus:outline-none focus:border-[#2161E8] md:focus:border-[#1F4E8C]"
+          >
+            <option value="all">Stock: All</option>
+            <option value="in_stock">In Stock (&gt; 0)</option>
+            <option value="low_stock">Low Stock</option>
+            <option value="out_of_stock">Out of Stock (0)</option>
+          </select>
+
+          <select
+            value={gstFilter}
+            onChange={(e) => setGstFilter(e.target.value as typeof gstFilter)}
+            aria-label="Filter by GST"
+            className="h-9 md:h-[38px] px-2.5 bg-white border border-[#CBD5E1] md:border-[#CDD2D6] rounded-lg md:rounded-[6px] text-xs md:text-sm text-[#10213F] md:text-[#171B1F] focus:outline-none focus:border-[#2161E8] md:focus:border-[#1F4E8C]"
+          >
+            <option value="all">GST: All</option>
+            <option value="0">GST 0%</option>
+            <option value="5">GST 5%</option>
+            <option value="12">GST 12%</option>
+            <option value="18">GST 18%</option>
+            <option value="28">GST 28%</option>
+          </select>
+
+          <select
+            value={barcodeFilter}
+            onChange={(e) => setBarcodeFilter(e.target.value as typeof barcodeFilter)}
+            aria-label="Filter by barcode"
+            className="h-9 md:h-[38px] px-2.5 bg-white border border-[#CBD5E1] md:border-[#CDD2D6] rounded-lg md:rounded-[6px] text-xs md:text-sm text-[#10213F] md:text-[#171B1F] focus:outline-none focus:border-[#2161E8] md:focus:border-[#1F4E8C]"
+          >
+            <option value="all">Barcode: All</option>
+            <option value="with_barcode">With Barcode</option>
+            <option value="missing_barcode">Missing Barcode</option>
+          </select>
+
+          {hasActiveCatalogFilters && (
+            <button
+              type="button"
+              onClick={resetCatalogFilters}
+              className="h-9 md:h-[38px] px-3 rounded-lg md:rounded-[6px] border border-[#CBD5E1] md:border-[#CDD2D6] bg-[#F8FAFC] hover:bg-[#ECF0FF] text-xs md:text-sm font-medium text-[#1F4E8C] inline-flex items-center gap-1 cursor-pointer"
+            >
+              <X className="w-3.5 h-3.5" /> Reset
+            </button>
+          )}
         </div>
 
         {/* Mobile Horizontal Quick Category Touch Chips */}

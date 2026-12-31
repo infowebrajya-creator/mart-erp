@@ -5,7 +5,8 @@ import {
 } from 'lucide-react';
 import { useAuthStore, isMobileAppVersion } from '../../store/useAuthStore';
 import { getDeviceLabel, setDeviceLabel, updateRealtimePresence } from '../../lib/realtimeSync';
-import { WINDOWS_EXE_URL } from '../../utils/constants';
+import { type DesktopPlatformTarget } from '../../utils/constants';
+import { DesktopDownloadGateModal } from '../common/DesktopDownloadGateModal';
 
 interface LoginPageProps {
   onOpenSupport?: () => void;
@@ -23,6 +24,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onOpenSupport }) => {
   const [showPermHelp, setShowPermHelp] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
   const [isLoading, setIsLoading] = useState(false);
+  const [pendingDownload, setPendingDownload] = useState<DesktopPlatformTarget | null>(null);
 
   const checkCameraPermission = useCallback(async () => {
     if (typeof window !== 'undefined' && !window.isSecureContext) {
@@ -243,12 +245,22 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onOpenSupport }) => {
                 Using a Counter PC? Download WebRajya for Windows (.exe) for 0-click silent printing.
               </span>
             </div>
-            <a
-              href={WINDOWS_EXE_URL}
-              className="px-3.5 py-2 rounded-[6px] border border-[#CDD2D6] bg-[#ECF0FF] hover:opacity-90 text-[#1F4E8C] text-xs font-semibold whitespace-nowrap shrink-0"
-            >
-              Get .exe
-            </a>
+            <div className="flex items-center gap-2 shrink-0">
+              <button
+                type="button"
+                onClick={() => setPendingDownload('windows')}
+                className="px-3.5 py-2 rounded-[6px] border border-[#CDD2D6] bg-[#ECF0FF] hover:opacity-90 text-[#1F4E8C] text-xs font-semibold whitespace-nowrap cursor-pointer"
+              >
+                Get .exe
+              </button>
+              <button
+                type="button"
+                onClick={() => setPendingDownload('mac-arm64')}
+                className="px-3.5 py-2 rounded-[6px] border border-[#CDD2D6] bg-white hover:bg-[#EDEFF0] text-[#171B1F] text-xs font-semibold whitespace-nowrap cursor-pointer"
+              >
+                Get Mac .dmg
+              </button>
+            </div>
           </div>
         </div>
 
@@ -427,14 +439,15 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onOpenSupport }) => {
           </div>
 
           <div className="flex items-center gap-1 shrink-0">
-            <a
-              href={WINDOWS_EXE_URL}
+            <button
+              type="button"
+              onClick={() => setPendingDownload('windows')}
               aria-label="Download .exe"
-              className="h-8 inline-flex items-center justify-center gap-1 px-2.5 rounded-full bg-[#F2F3FD] text-[#181C23] text-[12px] font-medium hover:bg-[#ECEDF7] transition-colors"
+              className="h-8 inline-flex items-center justify-center gap-1 px-2.5 rounded-full bg-[#F2F3FD] text-[#181C23] text-[12px] font-medium hover:bg-[#ECEDF7] transition-colors cursor-pointer"
             >
               <Download className="w-3.5 h-3.5 text-[#0059B5]" />
               <span>.exe</span>
-            </a>
+            </button>
             <a
               href="https://webrajya.com"
               target="_blank"
@@ -628,6 +641,11 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onOpenSupport }) => {
           PRO MART POS by WebRajya • Offline-Ready Counter ERP
         </p>
       </footer>
+
+      <DesktopDownloadGateModal
+        target={pendingDownload}
+        onClose={() => setPendingDownload(null)}
+      />
     </div>
     </>
   );

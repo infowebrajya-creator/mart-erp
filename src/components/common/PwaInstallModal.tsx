@@ -14,7 +14,8 @@ export interface PwaInstallModalProps {
   initialTab?: 'windows' | 'ios' | 'android' | 'pwa';
 }
 
-import { WINDOWS_EXE_URL } from '../../utils/constants';
+import { WINDOWS_EXE_URL, type DesktopPlatformTarget } from '../../utils/constants';
+import { DesktopDownloadGateModal } from './DesktopDownloadGateModal';
 export { WINDOWS_EXE_URL };
 
 const AppleIcon: React.FC<{ className?: string }> = ({ className = "w-4 h-4" }) => (
@@ -38,6 +39,7 @@ export const PwaInstallModal: React.FC<PwaInstallModalProps> = ({
   isIos,
   initialTab
 }) => {
+  const [pendingDownload, setPendingDownload] = useState<DesktopPlatformTarget | null>(null);
   const detectPlatform = (): 'windows' | 'ios' | 'android' => {
     if (initialTab === 'ios') return 'ios';
     if (initialTab === 'windows') return 'windows';
@@ -202,21 +204,39 @@ export const PwaInstallModal: React.FC<PwaInstallModalProps> = ({
                   <div className="p-4 bg-gradient-to-br from-[#EFF6FF] to-[#DBEAFE] border border-[#BFDBFE] rounded-2xl space-y-3">
                     <div className="flex items-center gap-2 text-[#1E40AF] font-black text-sm">
                       <Sparkles className="w-4 h-4 text-[#2563EB]" />
-                      Official WebRajya Desktop App for Windows
+                      Official PRO MART Desktop App (Windows &amp; Mac)
                     </div>
                     <p className="text-[11px] text-[#1E3A8A] leading-relaxed">
-                      Download the standalone Windows installer (<strong>.exe</strong>). Ready-to-work setup with full hardware support for USB thermal printers, zero-popup silent printing, and offline database.
+                      Download the standalone desktop installer for <strong>Windows (.exe)</strong> or <strong>Mac (.dmg)</strong>. Requires Developer Authorization password.
                     </p>
 
-                    <a
-                      href={WINDOWS_EXE_URL}
-                      target="_blank"
-                      rel="noopener noreferrer"
+                    <button
+                      type="button"
+                      onClick={() => setPendingDownload('windows')}
                       className="w-full py-3.5 px-4 bg-[#2563EB] hover:bg-[#1D4ED8] text-white rounded-xl text-sm font-black flex items-center justify-center gap-2 shadow-lg shadow-blue-500/25 transition-all cursor-pointer active:scale-98"
                     >
                       <Download className="w-5 h-5 text-white animate-bounce" />
-                      <span>Download WebRajya for Windows (.exe)</span>
-                    </a>
+                      <span>Download for Windows (.exe)</span>
+                    </button>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                      <button
+                        type="button"
+                        onClick={() => setPendingDownload('mac-arm64')}
+                        className="py-2.5 px-3 bg-white hover:bg-[#F8FAFC] text-[#10213F] border border-[#BFDBFE] rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
+                      >
+                        <AppleIcon className="w-4 h-4 text-[#10213F]" />
+                        <span>Mac Apple Silicon (.dmg)</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setPendingDownload('mac-x64')}
+                        className="py-2.5 px-3 bg-white hover:bg-[#F8FAFC] text-[#10213F] border border-[#BFDBFE] rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
+                      >
+                        <AppleIcon className="w-4 h-4 text-[#10213F]" />
+                        <span>Mac Intel (.dmg)</span>
+                      </button>
+                    </div>
                   </div>
 
                   <div className="space-y-2">
@@ -449,6 +469,11 @@ export const PwaInstallModal: React.FC<PwaInstallModalProps> = ({
           </button>
         </div>
       </div>
+
+      <DesktopDownloadGateModal
+        target={pendingDownload}
+        onClose={() => setPendingDownload(null)}
+      />
     </div>
   );
 };

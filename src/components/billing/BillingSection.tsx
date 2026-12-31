@@ -4,7 +4,8 @@ import {
   Save, AlertTriangle, Wifi, WifiOff, CheckCircle2, Printer, Download,
   IndianRupee, QrCode, Keyboard, X, RotateCcw, ScanBarcode, Zap, Info, Truck
 } from 'lucide-react';
-import { WINDOWS_EXE_URL } from '../../utils/constants';
+import { type DesktopPlatformTarget } from '../../utils/constants';
+import { DesktopDownloadGateModal } from '../common/DesktopDownloadGateModal';
 import { useBillingStore } from '../../store/useBillingStore';
 import { useProductStore } from '../../store/useProductStore';
 import { useSalesStore } from '../../store/useSalesStore';
@@ -120,6 +121,7 @@ export const BillingSection: React.FC<BillingSectionProps> = ({ isActiveTab = tr
   const [isHoldDraftsOpen, setIsHoldDraftsOpen] = useState(false);
   const [isQuickPayOpen, setIsQuickPayOpen] = useState(false);
   const [isNewBillModalOpen, setIsNewBillModalOpen] = useState(false);
+  const [pendingDesktopDownload, setPendingDesktopDownload] = useState<DesktopPlatformTarget | null>(null);
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
   const [challanPurpose, setChallanPurpose] = useState<'job_work' | 'godown_transfer' | 'approval' | 'others'>('approval');
   const [isShortcutsDrawerOpen, setIsShortcutsDrawerOpen] = useState(false);
@@ -1892,13 +1894,14 @@ export const BillingSection: React.FC<BillingSectionProps> = ({ isActiveTab = tr
                 💡 <span className="font-semibold text-[#172B4D]">Pro-Tip:</span> Pressing F2–F11 directly on your physical keyboard works anytime without opening this panel.
               </div>
               {typeof window !== 'undefined' && !window.electronAPI?.isElectron && (
-                <a
-                  href={WINDOWS_EXE_URL}
-                  className="w-full py-2 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-300 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition-colors"
+                <button
+                  type="button"
+                  onClick={() => setPendingDesktopDownload('windows')}
+                  className="w-full py-2 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-300 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
                 >
                   <Download className="w-3.5 h-3.5 text-emerald-700" />
                   <span>Windows App (.exe) for 0-Click Print</span>
-                </a>
+                </button>
               )}
             </div>
           </div>
@@ -2030,6 +2033,11 @@ export const BillingSection: React.FC<BillingSectionProps> = ({ isActiveTab = tr
           </div>
         </div>
       )}
+
+      <DesktopDownloadGateModal
+        target={pendingDesktopDownload}
+        onClose={() => setPendingDesktopDownload(null)}
+      />
     </>
   );
 };
