@@ -66,10 +66,16 @@
   }
 
   body {
-    @apply bg-[#F3F6FC] text-[#15294D] antialiased selection:bg-[#ECF0FF] selection:text-[#171B1F] min-h-screen overflow-x-hidden font-normal;
+    @apply bg-[#F3F6FC] text-[#15294D] antialiased selection:bg-[#1F4E8C] selection:text-white min-h-screen overflow-x-hidden font-normal;
     font-family: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
     -webkit-tap-highlight-color: transparent;
     touch-action: manipulation;
+  }
+
+  ::selection,
+  ::-moz-selection {
+    background-color: #1F4E8C;
+    color: #FFFFFF;
   }
 
   /* Desktop-only PRO POS Design System canvas, typography & tabular numerals (mobile < 768px untouched) */
