@@ -654,15 +654,6 @@ export const ProductsSection: React.FC<ProductsSectionProps> = ({
           <Button
             variant="outline"
             size="sm"
-            onClick={exportCSV}
-            leftIcon={<Download className="w-3.5 h-3.5 text-[#64748B]" />}
-          >
-            Export
-          </Button>
-
-          <Button
-            variant="outline"
-            size="sm"
             onClick={() => {
               setBarcodeTargetProduct(null);
               setIsBarcodeModalOpen(true);

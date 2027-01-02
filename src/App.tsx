@@ -4,12 +4,13 @@ import {
   Headphones, LogOut, FileSpreadsheet, Download, Smartphone, Monitor,
   ShieldCheck, X, Calculator, LayoutGrid, ChevronDown, Maximize2, Minimize2,
   Sparkles, Lock, Wrench, Tag, BarChart3, Bell,
-  ChevronRight, ListTodo
+  ChevronRight, ListTodo, Trash2
 } from 'lucide-react';
 import { BillingSection } from './components/billing/BillingSection';
 import { useBillingTheme } from './hooks/useBillingTheme';
 import { ToastContainer, ToastMessage } from './components/common/Toast';
 import { PinUnlockModal } from './components/common/PinUnlockModal';
+import { SecretAdminVaultModal, SecretVaultTab } from './components/common/SecretAdminVaultModal';
 import { usePwaInstall } from './utils/usePwaInstall';
 import {
   useAuthStore,
@@ -428,9 +429,12 @@ export function App() {
   const isInsideElectron = typeof window !== 'undefined' && !!window.electronAPI?.isElectron;
 
   const [isToolsMenuOpen, setIsToolsMenuOpen] = useState(false);
+  const [isToolsModifierHeld, setIsToolsModifierHeld] = useState(false);
+  const [pendingSecretVaultTab, setPendingSecretVaultTab] = useState<SecretVaultTab | null>(null);
+  const [secretVaultTab, setSecretVaultTab] = useState<SecretVaultTab | null>(null);
   const toolsMenuRef = useRef<HTMLDivElement>(null);
 
-  // Close dropdown on outside click or Escape key
+  // Close dropdown on outside click or Escape key, and track Cmd/Ctrl modifier while open
   useEffect(() => {
     const handleClickOutside = (event: MouseEvent) => {
       if (toolsMenuRef.current && !toolsMenuRef.current.contains(event.target as Node)) {
@@ -441,14 +445,25 @@ export function App() {
       if (event.key === 'Escape') {
         setIsToolsMenuOpen(false);
       }
+      setIsToolsModifierHeld(Boolean(event.metaKey || event.ctrlKey));
     };
+    const handleKeyUp = (event: KeyboardEvent) => {
+      setIsToolsModifierHeld(Boolean(event.metaKey || event.ctrlKey));
+    };
+    const handleBlur = () => setIsToolsModifierHeld(false);
     if (isToolsMenuOpen) {
       document.addEventListener('mousedown', handleClickOutside);
-      document.addEventListener('keydown', handleKeyDown);
+      window.addEventListener('keydown', handleKeyDown);
+      window.addEventListener('keyup', handleKeyUp);
+      window.addEventListener('blur', handleBlur);
+    } else {
+      setIsToolsModifierHeld(false);
     }
     return () => {
       document.removeEventListener('mousedown', handleClickOutside);
-      document.removeEventListener('keydown', handleKeyDown);
+      window.removeEventListener('keydown', handleKeyDown);
+      window.removeEventListener('keyup', handleKeyUp);
+      window.removeEventListener('blur', handleBlur);
     };
   }, [isToolsMenuOpen]);
 
@@ -824,6 +839,65 @@ export function App() {
                       </p>
                     </div>
                   </button>
+
+                  {/* Secret Admin Vault Options — revealed only while holding Cmd / Ctrl */}
+                  {isToolsModifierHeld && (
+                    <div className="pt-1.5 mt-1.5 border-t border-[#FCA5A5] space-y-1">
+                      <button
+                        type="button"
+                        role="menuitem"
+                        onClick={() => {
+                          setIsToolsMenuOpen(false);
+                          setPendingSecretVaultTab('exports');
+                        }}
+                        className="w-full flex items-center gap-3 p-2 rounded-lg text-left bg-[#FEF2F2] hover:bg-[#FEE2E2] border border-[#FCA5A5] transition-colors cursor-pointer"
+                      >
+                        <div className="w-9 h-9 rounded-lg bg-[#991B1B] text-white flex items-center justify-center shrink-0">
+                          <Download className="w-4 h-4" />
+                        </div>
+                        <div className="flex-1 min-w-0">
+                          <div className="flex items-center justify-between gap-1">
+                            <span className="font-bold text-xs text-[#991B1B]">
+                              All Data Exports
+                            </span>
+                            <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-[#991B1B] text-white">
+                              PIN
+                            </span>
+                          </div>
+                          <p className="text-[11px] text-[#7F1D1D] truncate mt-0.5">
+                            Master Excel, JSON Backup &amp; all CSVs
+                          </p>
+                        </div>
+                      </button>
+
+                      <button
+                        type="button"
+                        role="menuitem"
+                        onClick={() => {
+                          setIsToolsMenuOpen(false);
+                          setPendingSecretVaultTab('deleted_sales');
+                        }}
+                        className="w-full flex items-center gap-3 p-2 rounded-lg text-left bg-[#FEF2F2] hover:bg-[#FEE2E2] border border-[#FCA5A5] transition-colors cursor-pointer"
+                      >
+                        <div className="w-9 h-9 rounded-lg bg-[#991B1B] text-white flex items-center justify-center shrink-0">
+                          <Trash2 className="w-4 h-4" />
+                        </div>
+                        <div className="flex-1 min-w-0">
+                          <div className="flex items-center justify-between gap-1">
+                            <span className="font-bold text-xs text-[#991B1B]">
+                              Deleted Sales Archive
+                            </span>
+                            <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-[#991B1B] text-white">
+                              PIN
+                            </span>
+                          </div>
+                          <p className="text-[11px] text-[#7F1D1D] truncate mt-0.5">
+                            View &amp; export deleted bills from Supabase
+                          </p>
+                        </div>
+                      </button>
+                    </div>
+                  )}
                 </div>
               </div>
             )}
@@ -1229,6 +1303,36 @@ export function App() {
           setActiveSection(section);
           afterUnlock?.();
         }}
+      />
+
+      {/* PIN Gate (0000) for Secret Tools Vault (All Exports & Deleted Sales Archive) */}
+      <PinUnlockModal
+        isOpen={pendingSecretVaultTab !== null}
+        title="PIN Authorization Required"
+        subtitle={
+          pendingSecretVaultTab === 'deleted_sales'
+            ? 'Enter PIN to open Deleted Sales Archive'
+            : 'Enter PIN to open All Data Exports'
+        }
+        description="Enter the 4-digit PIN to access this restricted admin section."
+        inputLabel="PIN"
+        maxLength={10}
+        expectedPinHash="f8fb0778ad4f787c840a804ee45eebbda1f40e4ddb3005a2c210be56267a40a3"
+        onClose={() => setPendingSecretVaultTab(null)}
+        onSuccess={() => {
+          const tab = pendingSecretVaultTab;
+          setPendingSecretVaultTab(null);
+          if (tab) {
+            setSecretVaultTab(tab);
+          }
+        }}
+      />
+
+      <SecretAdminVaultModal
+        isOpen={secretVaultTab !== null}
+        initialTab={secretVaultTab || 'exports'}
+        onClose={() => setSecretVaultTab(null)}
+        onToast={addToast}
       />
 
       {/* Toast Notification Container */}

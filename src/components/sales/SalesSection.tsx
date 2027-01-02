@@ -695,13 +695,6 @@ export const SalesSection: React.FC<SalesSectionProps> = ({ onToast, onNavigateT
             onSelect: () => { void handleSyncSupabase(); },
           },
           {
-            id: 'export-csv',
-            label: 'Export CSV',
-            subtitle: 'Download filtered bills',
-            icon: <Download className="w-5 h-5" />,
-            onSelect: () => setIsExportModalOpen(true),
-          },
-          {
             id: 'share-ca',
             label: 'Share with CA',
             subtitle: 'Prepare Excel & PDF tax reports',
@@ -805,13 +798,6 @@ export const SalesSection: React.FC<SalesSectionProps> = ({ onToast, onNavigateT
                 <span className="hidden sm:inline">{isSyncing ? 'Syncing...' : 'Sync Cloud'}</span>
               </button>
 
-              <button
-                onClick={() => setIsExportModalOpen(true)}
-                className="px-3 min-h-[40px] bg-white hover:bg-[#EDEFF0] border border-[#CDD2D6] text-[#171B1F] rounded-[6px] text-sm font-medium flex items-center gap-1.5 cursor-pointer"
-              >
-                <Download className="w-4 h-4 text-[#4C555E]" />
-                <span>Export CSV</span>
-              </button>
 
               <button
                 onClick={() => setIsShareReportsModalOpen(true)}

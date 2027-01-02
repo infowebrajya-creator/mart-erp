@@ -1428,15 +1428,6 @@ export const ReorderAssistantModal: React.FC<ReorderAssistantModalProps> = ({
               Clear Items
             </Button>
 
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={handleExportCSV}
-              disabled={orderItems.length === 0}
-              leftIcon={<Download className="w-3.5 h-3.5 text-[#64748B]" />}
-            >
-              Export CSV
-            </Button>
 
             <Button
               variant="outline"

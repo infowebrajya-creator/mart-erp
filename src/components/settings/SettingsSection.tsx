@@ -59,7 +59,7 @@ export const SettingsSection: React.FC<SettingsSectionProps> = ({ onToast }) => 
   } = useSettingsStore();
 
   const { products, loadProducts } = useProductStore();
-  const { loadInvoices, syncInvoicesWithSupabase: syncInvoices, fetchDeletedInvoicesFromCloud } = useSalesStore();
+  const { loadInvoices, syncInvoicesWithSupabase: syncInvoices } = useSalesStore();
 
   const { syncWithSupabase: syncProducts } = useProductStore();
 
@@ -78,82 +78,6 @@ export const SettingsSection: React.FC<SettingsSectionProps> = ({ onToast }) => 
   const [confirmAdminPwd, setConfirmAdminPwd] = useState('');
   const [adminPwdError, setAdminPwdError] = useState('');
   const [isBarcodeModalOpen, setIsBarcodeModalOpen] = useState(false);
-  const [isModifierHeld, setIsModifierHeld] = useState(false);
-  const [isDeletedSalesOpen, setIsDeletedSalesOpen] = useState(false);
-  const [pendingDeletedSalesPin, setPendingDeletedSalesPin] = useState(false);
-  const [deletedInvoices, setDeletedInvoices] = useState<Invoice[]>([]);
-  const [isLoadingDeletedSales, setIsLoadingDeletedSales] = useState(false);
-  const [deletedSalesSearch, setDeletedSalesSearch] = useState('');
-  const [deletedDateFrom, setDeletedDateFrom] = useState('');
-  const [deletedDateTo, setDeletedDateTo] = useState('');
-
-  useEffect(() => {
-    if (activeTab !== 'general' && activeTab !== 'backup') {
-      setIsModifierHeld(false);
-      return;
-    }
-    const handleKey = (e: KeyboardEvent) => {
-      setIsModifierHeld(Boolean(e.metaKey || e.ctrlKey));
-    };
-    const handleBlur = () => setIsModifierHeld(false);
-    window.addEventListener('keydown', handleKey);
-    window.addEventListener('keyup', handleKey);
-    window.addEventListener('blur', handleBlur);
-    return () => {
-      window.removeEventListener('keydown', handleKey);
-      window.removeEventListener('keyup', handleKey);
-      window.removeEventListener('blur', handleBlur);
-    };
-  }, [activeTab]);
-
-  const handleOpenDeletedSalesArchive = async () => {
-    setIsDeletedSalesOpen(true);
-    setIsLoadingDeletedSales(true);
-    try {
-      const list = await fetchDeletedInvoicesFromCloud();
-      setDeletedInvoices(list);
-    } catch (err: any) {
-      onToast('error', 'Load Failed', err?.message || 'Could not load deleted sales from Supabase.');
-    } finally {
-      setIsLoadingDeletedSales(false);
-    }
-  };
-
-  const filteredDeletedInvoices = deletedInvoices.filter((inv) => {
-    const q = deletedSalesSearch.trim().toLowerCase();
-    if (q) {
-      const match =
-        inv.invoiceNumber.toLowerCase().includes(q) ||
-        (inv.customerName || '').toLowerCase().includes(q) ||
-        (inv.customerMobile || '').includes(q);
-      if (!match) return false;
-    }
-    if (deletedDateFrom && inv.date < deletedDateFrom) return false;
-    if (deletedDateTo && inv.date > deletedDateTo) return false;
-    return true;
-  });
-
-  const handleExportDeletedSalesCsv = () => {
-    const headers = ['Bill No', 'Bill Date', 'Deleted At', 'Customer', 'Mobile', 'Items', 'Mode', 'Net Amount'];
-    const rows = filteredDeletedInvoices.map((inv) => [
-      inv.invoiceNumber,
-      inv.date,
-      inv.deletedAt ? new Date(inv.deletedAt).toLocaleString('en-IN') : '',
-      `"${(inv.customerName || 'Cash Customer').replace(/"/g, '""')}"`,
-      inv.customerMobile || '',
-      inv.items?.length || 0,
-      inv.paymentMode,
-      inv.netPayable.toFixed(2),
-    ]);
-    const csv = [headers.join(','), ...rows.map((r) => r.join(','))].join('\n');
-    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `Deleted_Sales_Report_${new Date().toISOString().slice(0, 10)}.csv`;
-    a.click();
-    URL.revokeObjectURL(url);
-  };
   const [hardwareScanInput, setHardwareScanInput] = useState('');
   const [lastHardwareScan, setLastHardwareScan] = useState<{
     code: string;
@@ -1389,27 +1313,6 @@ export const SettingsSection: React.FC<SettingsSectionProps> = ({ onToast }) => 
                   </button>
                 </div>
               </div>
-
-              {isModifierHeld && (
-                <div className="px-4 py-3.5 bg-[#FEF2F2] border-t border-[#FCA5A5] flex items-center justify-between gap-4">
-                  <div>
-                    <div className="text-sm font-extrabold text-[#991B1B] flex items-center gap-1.5">
-                      <Lock className="w-4 h-4" />
-                      <span>Deleted Sales Archive</span>
-                    </div>
-                    <p className="text-xs text-[#7F1D1D] mt-0.5">
-                      View &amp; export all sales deleted from the Sales screen (preserved in Supabase).
-                    </p>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => setPendingDeletedSalesPin(true)}
-                    className="px-3.5 py-2 bg-[#991B1B] hover:bg-[#7F1D1D] text-white rounded-lg text-xs font-bold cursor-pointer shrink-0"
-                  >
-                    Open Report
-                  </button>
-                </div>
-              )}
 
               {/* WhatsApp Format Row */}
               <div className="px-4 py-3.5 flex items-center justify-between gap-4 hover:bg-[#F8FAFC] transition-colors">
@@ -3005,47 +2908,6 @@ export const SettingsSection: React.FC<SettingsSectionProps> = ({ onToast }) => 
               </div>
             </div>
 
-            {/* Secret Export Section — revealed only while holding Cmd / Ctrl (requires PIN 0000) */}
-            {isModifierHeld && (
-              <div className="p-4 bg-[#FEF2F2] border-2 border-[#FCA5A5] rounded-xl space-y-3">
-                <div className="flex items-center justify-between">
-                  <div className="font-black text-[#991B1B] flex items-center gap-1.5 text-xs uppercase tracking-wide">
-                    <Lock className="w-4 h-4" /> Master Full Data Export (13 Sheets &amp; JSON)
-                  </div>
-                  <span className="text-[10px] font-bold bg-[#991B1B] text-white px-2 py-0.5 rounded">PIN REQUIRED</span>
-                </div>
-                <p className="text-[11px] text-[#7F1D1D]">
-                  Export Products, Batches, Serials, Customers (Khatas &amp; Wallets), Suppliers, Sales Invoices, Line Items, Purchases, Stock Movements, Shop Expenses, Cash Sessions, Staff Attendance, and Audit Logs.
-                </p>
-                <div className="flex flex-wrap gap-2">
-                  <button
-                    type="button"
-                    disabled={isExportingMaster}
-                    onClick={() => triggerMasterAction({ kind: 'export_excel' })}
-                    className="px-4 py-2 bg-[#991B1B] hover:bg-[#7F1D1D] disabled:opacity-50 text-white rounded-lg text-xs font-extrabold flex items-center gap-1.5 shadow-xs cursor-pointer"
-                  >
-                    <Download className="w-4 h-4" />
-                    {isExportingMaster ? 'Processing...' : 'Master Full Data Excel Export (.xlsx)'}
-                  </button>
-                  <button
-                    type="button"
-                    disabled={isExportingMaster}
-                    onClick={() => triggerMasterAction({ kind: 'export_json' })}
-                    className="px-4 py-2 bg-white hover:bg-rose-50 text-[#991B1B] border border-[#FCA5A5] rounded-lg text-xs font-extrabold flex items-center gap-1.5 cursor-pointer"
-                  >
-                    <Download className="w-4 h-4" />
-                    Complete JSON Backup (.json)
-                  </button>
-                  <button
-                    type="button"
-                    onClick={handleDownloadBackup}
-                    className="px-4 py-2 bg-[#2563EB] hover:bg-[#1D4ED8] text-white rounded-lg text-xs font-bold flex items-center gap-1.5 shadow-xs cursor-pointer"
-                  >
-                    <Download className="w-4 h-4" /> Download Backup (.json)
-                  </button>
-                </div>
-              </div>
-            )}
 
             {/* Desktop App Installers (Windows & Mac — Developer Password Protected) */}
             <div className="p-4 bg-[#F5F9FF] border border-[#D8E1EC] rounded-xl space-y-3">
@@ -3865,148 +3727,10 @@ export const SettingsSection: React.FC<SettingsSectionProps> = ({ onToast }) => 
         }}
       />
 
-      {/* PIN Gate (0000) for Secret Deleted Sales Archive */}
-      <PinUnlockModal
-        isOpen={pendingDeletedSalesPin}
-        title="PIN Authorization Required"
-        subtitle="Enter PIN to open Deleted Sales Archive"
-        description="Enter the 4-digit PIN to view and export deleted sales from Supabase."
-        inputLabel="PIN"
-        maxLength={10}
-        expectedPinHash={SECRET_PIN_0000_HASH}
-        onClose={() => setPendingDeletedSalesPin(false)}
-        onSuccess={() => {
-          setPendingDeletedSalesPin(false);
-          void handleOpenDeletedSalesArchive();
-        }}
-      />
-
       <DesktopDownloadGateModal
         target={pendingDesktopDownload}
         onClose={() => setPendingDesktopDownload(null)}
       />
-
-      {/* Secret Deleted Sales Archive Modal */}
-      <Modal
-        isOpen={isDeletedSalesOpen}
-        onClose={() => setIsDeletedSalesOpen(false)}
-        title="Deleted Sales Archive (Supabase)"
-        subtitle="Bills removed from Sales & counter reports remain preserved here in Supabase"
-        maxWidth="4xl"
-      >
-        <div className="space-y-4">
-          {/* Summary Strip */}
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
-            <div className="p-3 rounded-lg bg-[#FEF2F2] border border-[#FCA5A5]">
-              <div className="text-[11px] font-semibold text-[#991B1B]">Deleted Bills</div>
-              <div className="text-lg font-bold text-[#7F1D1D] tabular-nums">{filteredDeletedInvoices.length}</div>
-            </div>
-            <div className="p-3 rounded-lg bg-[#F8FAFC] border border-[#CDD2D6]">
-              <div className="text-[11px] font-semibold text-[#4C555E]">Total Amount</div>
-              <div className="text-lg font-bold text-[#171B1F] tabular-nums">
-                ₹{filteredDeletedInvoices.reduce((s, i) => s + (i.netPayable || 0), 0).toLocaleString('en-IN', { maximumFractionDigits: 2 })}
-              </div>
-            </div>
-            <div className="p-3 rounded-lg bg-[#E7F6EC] border border-[#15803D]/30">
-              <div className="text-[11px] font-semibold text-[#15803D]">Cash</div>
-              <div className="text-lg font-bold text-[#171B1F] tabular-nums">
-                ₹{filteredDeletedInvoices.filter((i) => i.paymentMode === 'cash').reduce((s, i) => s + (i.netPayable || 0), 0).toLocaleString('en-IN', { maximumFractionDigits: 2 })}
-              </div>
-            </div>
-            <div className="p-3 rounded-lg bg-[#ECF0FF] border border-[#1F4E8C]/30">
-              <div className="text-[11px] font-semibold text-[#1F4E8C]">UPI / Other</div>
-              <div className="text-lg font-bold text-[#171B1F] tabular-nums">
-                ₹{filteredDeletedInvoices.filter((i) => i.paymentMode !== 'cash').reduce((s, i) => s + (i.netPayable || 0), 0).toLocaleString('en-IN', { maximumFractionDigits: 2 })}
-              </div>
-            </div>
-          </div>
-
-          {/* Filter Bar */}
-          <div className="flex flex-wrap items-center gap-2">
-            <input
-              type="text"
-              value={deletedSalesSearch}
-              onChange={(e) => setDeletedSalesSearch(e.target.value)}
-              placeholder="Search bill #, customer, mobile..."
-              className="flex-1 min-w-[180px] h-9 px-3 bg-white border border-[#CDD2D6] rounded-lg text-xs text-[#171B1F] focus:outline-none focus:border-[#1F4E8C]"
-            />
-            <input
-              type="date"
-              value={deletedDateFrom}
-              onChange={(e) => setDeletedDateFrom(e.target.value)}
-              className="h-9 px-2.5 bg-white border border-[#CDD2D6] rounded-lg text-xs text-[#171B1F]"
-            />
-            <span className="text-xs text-[#4C555E]">to</span>
-            <input
-              type="date"
-              value={deletedDateTo}
-              onChange={(e) => setDeletedDateTo(e.target.value)}
-              className="h-9 px-2.5 bg-white border border-[#CDD2D6] rounded-lg text-xs text-[#171B1F]"
-            />
-            <button
-              type="button"
-              onClick={() => { void handleOpenDeletedSalesArchive(); }}
-              disabled={isLoadingDeletedSales}
-              className="h-9 px-3 bg-white hover:bg-[#EDEFF0] border border-[#CDD2D6] rounded-lg text-xs font-semibold text-[#171B1F] cursor-pointer"
-            >
-              {isLoadingDeletedSales ? 'Loading...' : 'Refresh'}
-            </button>
-            <button
-              type="button"
-              onClick={handleExportDeletedSalesCsv}
-              disabled={filteredDeletedInvoices.length === 0}
-              className="h-9 px-3 bg-[#1F4E8C] hover:bg-[#163B6B] disabled:opacity-50 text-white rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
-            >
-              <Download className="w-3.5 h-3.5" /> Export CSV
-            </button>
-          </div>
-
-          {/* Table */}
-          <div className="border border-[#CDD2D6] rounded-lg overflow-auto max-h-[52vh]">
-            <table className="w-full text-left border-collapse text-xs">
-              <thead className="bg-[#EDEFF0] text-[#4C555E] sticky top-0">
-                <tr>
-                  <th className="p-2.5 font-semibold border-b border-[#CDD2D6]">Bill #</th>
-                  <th className="p-2.5 font-semibold border-b border-[#CDD2D6]">Bill Date</th>
-                  <th className="p-2.5 font-semibold border-b border-[#CDD2D6]">Deleted At</th>
-                  <th className="p-2.5 font-semibold border-b border-[#CDD2D6]">Customer</th>
-                  <th className="p-2.5 font-semibold border-b border-[#CDD2D6] text-center">Items</th>
-                  <th className="p-2.5 font-semibold border-b border-[#CDD2D6]">Mode</th>
-                  <th className="p-2.5 font-semibold border-b border-[#CDD2D6] text-right">Amount</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-[#E2E8F0] bg-white">
-                {isLoadingDeletedSales ? (
-                  <tr>
-                    <td colSpan={7} className="p-6 text-center text-[#4C555E]">Loading deleted sales from Supabase...</td>
-                  </tr>
-                ) : filteredDeletedInvoices.length === 0 ? (
-                  <tr>
-                    <td colSpan={7} className="p-6 text-center text-[#4C555E]">No deleted sales found.</td>
-                  </tr>
-                ) : (
-                  filteredDeletedInvoices.map((inv) => (
-                    <tr key={inv.id} className="hover:bg-[#F8FAFC]">
-                      <td className="p-2.5 font-semibold text-[#991B1B]">{inv.invoiceNumber}</td>
-                      <td className="p-2.5 tabular-nums">{inv.date}</td>
-                      <td className="p-2.5 tabular-nums text-[#4C555E]">
-                        {inv.deletedAt ? new Date(inv.deletedAt).toLocaleString('en-IN') : '—'}
-                      </td>
-                      <td className="p-2.5">
-                        <div className="font-medium text-[#171B1F]">{inv.customerName || 'Cash Customer'}</div>
-                        {inv.customerMobile && <div className="text-[11px] text-[#4C555E]">{inv.customerMobile}</div>}
-                      </td>
-                      <td className="p-2.5 text-center tabular-nums">{inv.items?.length || 0}</td>
-                      <td className="p-2.5 uppercase font-medium">{inv.paymentMode}</td>
-                      <td className="p-2.5 text-right font-bold tabular-nums">₹{inv.netPayable.toFixed(2)}</td>
-                    </tr>
-                  ))
-                )}
-              </tbody>
-            </table>
-          </div>
-        </div>
-      </Modal>
 
       {/* Change Admin Login Password Modal */}
       <Modal

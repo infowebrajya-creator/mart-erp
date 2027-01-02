@@ -709,13 +709,6 @@ export const CustomersSection: React.FC<CustomersSectionProps> = ({ onToast }) =
         title="Khata options"
         items={[
           {
-            id: 'export-csv',
-            label: 'Export CSV',
-            subtitle: 'Download customer Khata balances',
-            icon: <Download className="w-5 h-5" />,
-            onSelect: handleExportCSV,
-          },
-          {
             id: 'switch-ledger',
             label: ledgerTab === 'customers' ? 'View supplier payables' : 'View customer Khata',
             subtitle: ledgerTab === 'customers' ? 'Check balances owed to suppliers' : 'Return to customer receivables',
@@ -966,13 +959,6 @@ export const CustomersSection: React.FC<CustomersSectionProps> = ({ onToast }) =
         </div>
 
         <div className="flex items-center gap-2 shrink-0">
-          <button
-            onClick={handleExportCSV}
-            className="px-3 min-h-[40px] bg-white hover:bg-[#EDEFF0] border border-[#CDD2D6] text-[#171B1F] rounded-[6px] text-sm font-medium flex items-center gap-1.5 transition-all cursor-pointer"
-          >
-            <Download className="w-4 h-4 text-[#4C555E]" />
-            <span className="hidden sm:inline">Export CSV</span>
-          </button>
           <button
             onClick={() => setIsNewCustModalOpen(true)}
             className="px-4 min-h-[40px] bg-[#1F4E8C] hover:bg-[#163B6B] text-white border border-[#1F4E8C] rounded-[6px] text-sm font-semibold flex items-center gap-1.5 transition-all cursor-pointer"
