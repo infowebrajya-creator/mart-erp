@@ -11,6 +11,7 @@ interface PinUnlockModalProps {
   inputLabel?: string;
   maxLength?: number;
   expectedPinHash: string;
+  onVerifyAsync?: (plaintext: string) => Promise<boolean>;
   onSuccess: () => void;
   onClose: () => void;
 }
@@ -23,6 +24,7 @@ export const PinUnlockModal: React.FC<PinUnlockModalProps> = ({
   inputLabel = 'Admin PIN',
   maxLength = 8,
   expectedPinHash,
+  onVerifyAsync,
   onSuccess,
   onClose
 }) => {
@@ -59,8 +61,10 @@ export const PinUnlockModal: React.FC<PinUnlockModalProps> = ({
 
     setIsChecking(true);
     try {
-      const computed = await hashPassword(cleanPin);
-      if (constantTimeEqual(computed.toLowerCase(), expectedPinHash.toLowerCase())) {
+      const isValid = onVerifyAsync
+        ? await onVerifyAsync(cleanPin)
+        : constantTimeEqual((await hashPassword(cleanPin)).toLowerCase(), expectedPinHash.toLowerCase());
+      if (isValid) {
         setAttempts(0);
         setLockedUntil(0);
         setPin('');

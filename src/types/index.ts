@@ -172,6 +172,7 @@ export interface Customer {
   totalPointsRedeemed?: number;
   walletBalance?: number;
   creditLimit?: number;
+  marketingConsent?: boolean;
   notes?: string;
   isActive?: boolean;
   synced?: boolean;

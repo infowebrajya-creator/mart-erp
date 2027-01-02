@@ -1,5 +1,6 @@
 import React from 'react';
 import { PinUnlockModal } from './PinUnlockModal';
+import { verifySecuritySecret } from '../../lib/securityVerify';
 import {
   DEVELOPER_PASSWORD_HASH,
   triggerDesktopDownload,
@@ -31,6 +32,7 @@ export const DesktopDownloadGateModal: React.FC<DesktopDownloadGateModalProps> =
       inputLabel="Developer Password"
       maxLength={20}
       expectedPinHash={DEVELOPER_PASSWORD_HASH}
+      onVerifyAsync={(plain) => verifySecuritySecret('developer_password', plain, DEVELOPER_PASSWORD_HASH)}
       onClose={onClose}
       onSuccess={() => {
         const selected = target;

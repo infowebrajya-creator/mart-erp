@@ -354,6 +354,15 @@ export const ProductsSection: React.FC<ProductsSectionProps> = ({
       }
     }
 
+    if (formData.mrp > 0 && formData.saleRate > formData.mrp) {
+      onToast(
+        'error',
+        'Legal Metrology Guard',
+        `Selling Rate (₹${formData.saleRate}) cannot exceed MRP (₹${formData.mrp}).`
+      );
+      return;
+    }
+
     let resolvedCategory = formData.category;
     if (isAddingCategory && newCategoryInput.trim()) {
       const createdCat = addCustomCategory(newCategoryInput.trim());
@@ -1280,6 +1289,15 @@ export const ProductsSection: React.FC<ProductsSectionProps> = ({
                             key={`sr_${prod.id}_${prod.saleRate}`}
                             onBlur={async (e) => {
                               const val = Math.max(0, Number(e.target.value) || 0);
+                              if (prod.mrp > 0 && val > prod.mrp) {
+                                onToast(
+                                  'error',
+                                  'Legal Metrology Guard',
+                                  `Selling Rate (₹${val}) cannot exceed MRP (₹${prod.mrp}).`
+                                );
+                                e.target.value = String(prod.saleRate);
+                                return;
+                              }
                               if (val !== prod.saleRate) {
                                 await updateProduct(prod.id, { saleRate: val });
                                 onToast('success', 'Selling Rate Updated', `${prod.name} → ₹${val}`);

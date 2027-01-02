@@ -62,6 +62,7 @@ export const CustomersSection: React.FC<CustomersSectionProps> = ({ onToast }) =
   const [newGstin, setNewGstin] = useState('');
   const [newAddress, setNewAddress] = useState('');
   const [newInitialCredit, setNewInitialCredit] = useState(0);
+  const [newMarketingConsent, setNewMarketingConsent] = useState(false);
 
   // Edit Customer & Total Due Modal State
   const [editingCustomer, setEditingCustomer] = useState<Customer | null>(null);
@@ -71,6 +72,7 @@ export const CustomersSection: React.FC<CustomersSectionProps> = ({ onToast }) =
   const [editAddress, setEditAddress] = useState('');
   const [editCreditBalance, setEditCreditBalance] = useState(0);
   const [editWalletBalance, setEditWalletBalance] = useState(0);
+  const [editMarketingConsent, setEditMarketingConsent] = useState(false);
   const [isSavingEdit, setIsSavingEdit] = useState(false);
 
   const handleOpenEditCustomer = (cust: Customer) => {
@@ -81,6 +83,7 @@ export const CustomersSection: React.FC<CustomersSectionProps> = ({ onToast }) =
     setEditAddress(cust.address || '');
     setEditCreditBalance(cust.creditBalance || 0);
     setEditWalletBalance(cust.walletBalance || 0);
+    setEditMarketingConsent(Boolean(cust.marketingConsent));
   };
 
   const handleSaveEditCustomer = async (e: React.FormEvent) => {
@@ -98,6 +101,7 @@ export const CustomersSection: React.FC<CustomersSectionProps> = ({ onToast }) =
         address: editAddress.trim(),
         creditBalance: Math.max(0, Number(editCreditBalance) || 0),
         walletBalance: Math.max(0, Number(editWalletBalance) || 0),
+        marketingConsent: editMarketingConsent,
       });
       setEditingCustomer(null);
     } catch {
@@ -290,6 +294,7 @@ export const CustomersSection: React.FC<CustomersSectionProps> = ({ onToast }) =
         gstin: newGstin.trim() || undefined,
         address: newAddress.trim() || undefined,
         creditBalance: newInitialCredit || 0,
+        marketingConsent: newMarketingConsent,
         isActive: true
       });
 
@@ -300,6 +305,7 @@ export const CustomersSection: React.FC<CustomersSectionProps> = ({ onToast }) =
       setNewGstin('');
       setNewAddress('');
       setNewInitialCredit(0);
+      setNewMarketingConsent(false);
     } catch (err: any) {
       onToast('error', 'Failed to save customer', err.message);
     }
@@ -321,7 +327,8 @@ export const CustomersSection: React.FC<CustomersSectionProps> = ({ onToast }) =
       shopProfile.bankName ? `Bank: ${shopProfile.bankName} | A/C: ${shopProfile.accountNo} | IFSC: ${shopProfile.ifscCode}` : '',
       `Phone: ${shopProfile.phone}`,
       `--------------------------------`,
-      `Thank you for your prompt settlement! 🙏`
+      `Thank you for your prompt settlement! 🙏`,
+      `Reply STOP to opt out of promotional messages.`
     ].filter(Boolean).join('\n');
 
     const waUrl = targetPhone
@@ -1586,6 +1593,19 @@ export const CustomersSection: React.FC<CustomersSectionProps> = ({ onToast }) =
                 />
               </div>
 
+              <label className="flex items-start gap-2 p-2.5 rounded-lg bg-[#F8FAFC] border border-[#D8E1EC] cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={editMarketingConsent}
+                  onChange={(e) => setEditMarketingConsent(e.target.checked)}
+                  className="mt-0.5 rounded border-[#CBD5E1]"
+                />
+                <span className="text-[11px] text-[#475569] leading-snug">
+                  <strong className="text-[#172B4D]">Promotional WhatsApp Opt-In (DPDP Act, 2023):</strong>{' '}
+                  Customer consented to receive promotional offers (transactional bills &amp; Khata reminders are always permitted).
+                </span>
+              </label>
+
               <div className="grid grid-cols-2 gap-2.5 pt-1 border-t border-[#E2E8F0]">
                 <div>
                   <label className="block font-bold text-[#DC2626] mb-1">Total Due / Udhar (₹)</label>
@@ -1805,6 +1825,19 @@ export const CustomersSection: React.FC<CustomersSectionProps> = ({ onToast }) =
                   className="w-full px-3 py-1.5 bg-white border border-[#D8E1EC] rounded-lg text-xs font-mono text-[#172B4D] focus:outline-none focus:border-[#2563EB]"
                 />
               </div>
+
+              <label className="flex items-start gap-2 p-2.5 rounded-lg bg-[#F8FAFC] border border-[#D8E1EC] cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={newMarketingConsent}
+                  onChange={(e) => setNewMarketingConsent(e.target.checked)}
+                  className="mt-0.5 rounded border-[#CBD5E1]"
+                />
+                <span className="text-[11px] text-[#475569] leading-snug">
+                  <strong className="text-[#172B4D]">Promotional WhatsApp Opt-In (DPDP Act, 2023):</strong>{' '}
+                  Customer consented to receive offers on WhatsApp.
+                </span>
+              </label>
 
               <div className="pt-2 flex gap-2">
                 <button

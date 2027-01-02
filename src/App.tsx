@@ -34,6 +34,7 @@ import {
   flushOfflineBuffer,
   refreshPendingOfflineCount,
 } from './lib/realtimeSync';
+import { verifySecuritySecret, logVaultAccessAudit } from './lib/securityVerify';
 import { getSupabaseClient } from './lib/supabase';
 import { db } from './lib/db';
 
@@ -1383,13 +1384,26 @@ export function App() {
         inputLabel="PIN"
         maxLength={10}
         expectedPinHash="f8fb0778ad4f787c840a804ee45eebbda1f40e4ddb3005a2c210be56267a40a3"
+        onVerifyAsync={(plain) =>
+          verifySecuritySecret(
+            'vault_pin',
+            plain,
+            'f8fb0778ad4f787c840a804ee45eebbda1f40e4ddb3005a2c210be56267a40a3'
+          )
+        }
         onClose={() => setPendingSecretVaultTab(null)}
         onSuccess={() => {
           const tab = pendingSecretVaultTab;
           setPendingSecretVaultTab(null);
+          const actor = user?.name || user?.email || 'Admin';
           if (tab === 'ca_reports') {
+            void logVaultAccessAudit('vault_ca_reports_opened', actor);
             setIsShareReportsOpen(true);
+          } else if (tab === 'deleted_sales') {
+            void logVaultAccessAudit('vault_deleted_sales_opened', actor);
+            setSecretVaultTab(tab);
           } else if (tab) {
+            void logVaultAccessAudit('vault_exports_opened', actor);
             setSecretVaultTab(tab);
           }
         }}

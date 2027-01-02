@@ -943,6 +943,15 @@ export const BarcodeGeneratorModal: React.FC<BarcodeGeneratorModalProps> = ({
   };
 
   const handlePrint = () => {
+    const invalidItem = stickerItems.find(
+      (it) => it.product.mrp > 0 && it.product.saleRate > it.product.mrp
+    );
+    if (invalidItem) {
+      alert(
+        `Legal Metrology Compliance Block:\n"${invalidItem.product.name}" has Selling Rate (₹${invalidItem.product.saleRate}) higher than MRP (₹${invalidItem.product.mrp}). Please fix the price before printing stickers.`
+      );
+      return;
+    }
     executePrint(stickerItems, selectedLayout);
   };
 
