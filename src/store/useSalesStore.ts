@@ -1315,25 +1315,37 @@ export const useSalesStore = create<SalesState>((set, get) => ({
     const uniqueIds = Array.from(new Set(invoiceIds.filter(Boolean)));
     if (uniqueIds.length === 0) return 0;
 
-    await db.invoices.bulkDelete(uniqueIds);
-    const idSet = new Set(uniqueIds);
-    set((state) => ({
-      invoices: state.invoices.filter((inv) => !idSet.has(inv.id)),
-    }));
-
     const client = getSupabaseClient();
     if (client) {
       const chunkSize = 100;
       for (let i = 0; i < uniqueIds.length; i += chunkSize) {
         const chunk = uniqueIds.slice(i, i + chunkSize);
-        try {
-          await client.from('invoice_items').delete().in('invoice_id', chunk);
-          await client.from('invoices').delete().in('id', chunk);
-        } catch (err) {
-          console.warn('Failed deleting invoices from Supabase:', err);
+        const { error: itemsErr } = await client
+          .from('invoice_items')
+          .delete()
+          .in('invoice_id', chunk);
+        if (itemsErr) {
+          throw new Error(
+            `Supabase delete blocked on invoice_items (${itemsErr.message}). Please run setupsql/20_allow_invoice_delete.sql in Supabase.`
+          );
+        }
+        const { error: invErr } = await client
+          .from('invoices')
+          .delete()
+          .in('id', chunk);
+        if (invErr) {
+          throw new Error(
+            `Supabase delete blocked on invoices (${invErr.message}). Please run setupsql/20_allow_invoice_delete.sql in Supabase.`
+          );
         }
       }
     }
+
+    await db.invoices.bulkDelete(uniqueIds);
+    const idSet = new Set(uniqueIds);
+    set((state) => ({
+      invoices: state.invoices.filter((inv) => !idSet.has(inv.id)),
+    }));
 
     return uniqueIds.length;
   },
