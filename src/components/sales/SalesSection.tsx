@@ -50,7 +50,7 @@ export const SalesSection: React.FC<SalesSectionProps> = ({ onToast, onNavigateT
   const { 
     invoices, isLoading, searchQuery, paymentFilter, dateRange, 
     setSearchQuery, setPaymentFilter, setDateRange, loadInvoices, cancelInvoice,
-    syncInvoicesWithSupabase
+    permanentlyDeleteInvoices, syncInvoicesWithSupabase
   } = useSalesStore();
 
   const { products, loadProducts } = useProductStore();
@@ -84,7 +84,11 @@ export const SalesSection: React.FC<SalesSectionProps> = ({ onToast, onNavigateT
   const [isShareReportsModalOpen, setIsShareReportsModalOpen] = useState(false);
   const [isCreditNoteModalOpen, setIsCreditNoteModalOpen] = useState(false);
   const [pendingReversalInvoice, setPendingReversalInvoice] = useState<Invoice | null>(null);
+  const [pendingDeleteInvoice, setPendingDeleteInvoice] = useState<Invoice | null>(null);
   const [creditNoteTargetInvoice, setCreditNoteTargetInvoice] = useState<Invoice | null>(null);
+
+  const SALES_DELETE_PASSWORD_HASH =
+    '7b234870b8d35fe1d3be1caa8be9e506637e8479861511210661b2d04cb2cc66';
   const [isPreviewModalOpen, setIsPreviewModalOpen] = useState(false);
   const [previewInvoice, setPreviewInvoice] = useState<Invoice | null>(null);
 
@@ -659,6 +663,19 @@ export const SalesSection: React.FC<SalesSectionProps> = ({ onToast, onNavigateT
                 />
               </IosInsetGroup>
             )}
+
+            <IosInsetGroup>
+              <IosListRow
+                title="Delete sale permanently"
+                leading={<Trash2 className="w-5 h-5 text-[#D70015]" />}
+                destructive
+                  onClick={() => {
+                  const inv = mobileSheetInvoice;
+                  setMobileSheetInvoice(null);
+                  setPendingDeleteInvoice(inv);
+                }}
+              />
+            </IosInsetGroup>
           </div>
         </IosBottomSheet>
       )}
@@ -1168,6 +1185,16 @@ export const SalesSection: React.FC<SalesSectionProps> = ({ onToast, onNavigateT
                             <XCircle className="w-4 h-4" />
                           </button>
                         )}
+
+                        <button
+                          type="button"
+                          onClick={() => setPendingDeleteInvoice(inv)}
+                          className="p-1.5 text-[#64748B] hover:text-[#C62828] rounded hover:bg-[#FFEDEA] transition-colors cursor-pointer"
+                          title="Delete Sale Permanently"
+                          aria-label={`Delete ${inv.invoiceNumber}`}
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </button>
                       </div>
                     </td>
                   </tr>
@@ -1637,6 +1664,37 @@ export const SalesSection: React.FC<SalesSectionProps> = ({ onToast, onNavigateT
           setPendingReprintInvoice(null);
           if (target) {
             executeReprint(target, 'Admin PIN Override');
+          }
+        }}
+      />
+
+      {/* Admin Password Gate for Permanent Sales Deletion (00000) */}
+      <PinUnlockModal
+        isOpen={pendingDeleteInvoice !== null}
+        title="Admin Password Required"
+        subtitle={
+          pendingDeleteInvoice
+            ? `Permanently delete ${pendingDeleteInvoice.invoiceNumber} from database`
+            : 'Permanently delete sale from database'
+        }
+        description="Deleted sales are removed directly from the database and excluded from all reports."
+        inputLabel="Admin Password"
+        maxLength={12}
+        expectedPinHash={SALES_DELETE_PASSWORD_HASH}
+        onClose={() => setPendingDeleteInvoice(null)}
+        onSuccess={async () => {
+          const target = pendingDeleteInvoice;
+          setPendingDeleteInvoice(null);
+          if (!target) return;
+          try {
+            const count = await permanentlyDeleteInvoices([target.id]);
+            onToast(
+              'success',
+              'Sale Deleted',
+              `${count} sale record removed permanently from database.`
+            );
+          } catch (err: any) {
+            onToast('error', 'Delete Failed', err?.message || 'Could not delete sale.');
           }
         }}
       />

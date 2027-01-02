@@ -49,6 +49,7 @@ interface SalesState {
     notes?: string;
   }) => Promise<Invoice>;
   cancelInvoice: (invoiceId: string, restoreStock?: boolean, reason?: string) => Promise<void>;
+  permanentlyDeleteInvoices: (invoiceIds: string[]) => Promise<number>;
   syncInvoicesWithSupabase: (forceAll?: boolean) => Promise<{ success: boolean; message: string }>;
   clearAllSalesData: (alsoClearSupabase?: boolean) => Promise<void>;
 }
@@ -1308,6 +1309,33 @@ export const useSalesStore = create<SalesState>((set, get) => ({
     } catch (err: any) {
       return { success: false, message: err?.message || 'Invoice sync failed' };
     }
+  },
+
+  permanentlyDeleteInvoices: async (invoiceIds) => {
+    const uniqueIds = Array.from(new Set(invoiceIds.filter(Boolean)));
+    if (uniqueIds.length === 0) return 0;
+
+    await db.invoices.bulkDelete(uniqueIds);
+    const idSet = new Set(uniqueIds);
+    set((state) => ({
+      invoices: state.invoices.filter((inv) => !idSet.has(inv.id)),
+    }));
+
+    const client = getSupabaseClient();
+    if (client) {
+      const chunkSize = 100;
+      for (let i = 0; i < uniqueIds.length; i += chunkSize) {
+        const chunk = uniqueIds.slice(i, i + chunkSize);
+        try {
+          await client.from('invoice_items').delete().in('invoice_id', chunk);
+          await client.from('invoices').delete().in('id', chunk);
+        } catch (err) {
+          console.warn('Failed deleting invoices from Supabase:', err);
+        }
+      }
+    }
+
+    return uniqueIds.length;
   },
 
   clearAllSalesData: async () => {
