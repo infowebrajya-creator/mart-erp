@@ -122,6 +122,7 @@ export const BillingSection: React.FC<BillingSectionProps> = ({ isActiveTab = tr
   const [isQuickPayOpen, setIsQuickPayOpen] = useState(false);
   const [isNewBillModalOpen, setIsNewBillModalOpen] = useState(false);
   const [pendingDesktopDownload, setPendingDesktopDownload] = useState<DesktopPlatformTarget | null>(null);
+  const [showPaymentReminderBanner, setShowPaymentReminderBanner] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
   const [challanPurpose, setChallanPurpose] = useState<'job_work' | 'godown_transfer' | 'approval' | 'others'>('approval');
   const [isShortcutsDrawerOpen, setIsShortcutsDrawerOpen] = useState(false);
@@ -1139,6 +1140,9 @@ export const BillingSection: React.FC<BillingSectionProps> = ({ isActiveTab = tr
       setOnlineTenderedInput('');
       setKeepChangeInWallet(false);
       clearBill();
+      if (billingSettings?.paymentReminderBannerEnabled === true) {
+        setShowPaymentReminderBanner(true);
+      }
 
       playCashChime();
       onToast(
@@ -1239,6 +1243,9 @@ export const BillingSection: React.FC<BillingSectionProps> = ({ isActiveTab = tr
       setOnlineTenderedInput('');
       setKeepChangeInWallet(false);
       clearBill();
+      if (billingSettings?.paymentReminderBannerEnabled === true) {
+        setShowPaymentReminderBanner(true);
+      }
       playCashChime();
       onToast(
         'success',
@@ -1340,6 +1347,9 @@ export const BillingSection: React.FC<BillingSectionProps> = ({ isActiveTab = tr
       }
 
       clearBill();
+      if (billingSettings?.paymentReminderBannerEnabled === true) {
+        setShowPaymentReminderBanner(true);
+      }
       playCashChime();
 
       if (shouldPrint) {
@@ -1471,9 +1481,34 @@ export const BillingSection: React.FC<BillingSectionProps> = ({ isActiveTab = tr
     enabled: isActiveTab && !isMobile && !isQuickPayOpen && !isHoldDraftsOpen && !isNewBillModalOpen
   });
 
+  const paymentReminderBannerEl =
+    billingSettings?.paymentReminderBannerEnabled === true && showPaymentReminderBanner ? (
+      <div
+        role="status"
+        className="mb-2 px-3.5 py-2.5 rounded-lg border border-amber-300 bg-amber-50 text-amber-950 flex items-center justify-between gap-3 text-xs md:text-sm"
+      >
+        <div className="flex items-center gap-2 min-w-0">
+          <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0" />
+          <span className="font-medium leading-snug">
+            {billingSettings.paymentReminderMessage?.trim() ||
+              'Gentle Reminder: Your payment is pending. Please clear the remaining balance at your convenience.'}
+          </span>
+        </div>
+        <button
+          type="button"
+          onClick={() => setShowPaymentReminderBanner(false)}
+          aria-label="Dismiss payment reminder"
+          className="p-1 rounded hover:bg-amber-200/60 text-amber-800 shrink-0 cursor-pointer"
+        >
+          <X className="w-4 h-4" />
+        </button>
+      </div>
+    ) : null;
+
   if (isMobile) {
     return (
       <div className="font-sans text-[#172B4D]">
+        {paymentReminderBannerEl}
         <Suspense fallback={
           <div className="flex items-center justify-center min-h-[350px] text-xs font-bold text-[#64748B]">
             <div className="w-5 h-5 border-2 border-[#2563EB] border-t-transparent rounded-full animate-spin mr-2" />
@@ -1577,6 +1612,7 @@ export const BillingSection: React.FC<BillingSectionProps> = ({ isActiveTab = tr
 
   return (
     <>
+      {paymentReminderBannerEl}
       {billingTheme === 'compact' ? (
         <CompactBillingLayout {...layoutProps} />
       ) : (

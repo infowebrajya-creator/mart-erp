@@ -1214,6 +1214,14 @@ export const SettingsSection: React.FC<SettingsSectionProps> = ({ onToast }) => 
                   checked: billingForm.scaleBarcodeEnabled !== false,
                   onLabel: 'ON',
                   offLabel: 'OFF'
+                },
+                {
+                  key: 'paymentReminderBannerEnabled' as const,
+                  title: 'Payment Pending Reminder Banner',
+                  desc: 'Show a gentle payment pending reminder banner in Billing after every saved bill.',
+                  checked: billingForm.paymentReminderBannerEnabled === true,
+                  onLabel: 'ON',
+                  offLabel: 'OFF'
                 }
               ].map((item) => (
                 <div key={item.key} className="px-4 py-3.5 flex items-center justify-between gap-4 hover:bg-[#F8FAFC] transition-colors">
@@ -1241,6 +1249,38 @@ export const SettingsSection: React.FC<SettingsSectionProps> = ({ onToast }) => 
                   </label>
                 </div>
               ))}
+
+              {billingForm.paymentReminderBannerEnabled === true && (
+                <div className="px-4 py-3.5 bg-[#FFFBEB] border-t border-[#FDE68A] space-y-1.5">
+                  <label className="block text-xs font-bold text-[#92400E]">
+                    Payment Reminder Banner Message
+                  </label>
+                  <div className="flex flex-col sm:flex-row gap-2">
+                    <input
+                      type="text"
+                      value={
+                        billingForm.paymentReminderMessage ??
+                        'Gentle Reminder: Your payment is pending. Please clear the remaining balance at your convenience.'
+                      }
+                      onChange={(e) =>
+                        setBillingForm({ ...billingForm, paymentReminderMessage: e.target.value })
+                      }
+                      placeholder="Gentle Reminder: Your payment is pending..."
+                      className="flex-1 h-9 px-3 bg-white border border-[#FCD34D] rounded-lg text-xs text-[#171B1F] focus:outline-none focus:border-[#D97706]"
+                    />
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        await saveBillingSettings(billingForm);
+                        onToast('success', 'Reminder Saved', 'Payment reminder banner message updated.');
+                      }}
+                      className="h-9 px-3 bg-[#D97706] hover:bg-[#B45309] text-white rounded-lg text-xs font-bold cursor-pointer shrink-0"
+                    >
+                      Save Message
+                    </button>
+                  </div>
+                </div>
+              )}
 
               {/* Default Invoice Type Row */}
               <div className="px-4 py-3.5 flex items-center justify-between gap-4 hover:bg-[#F8FAFC] transition-colors">

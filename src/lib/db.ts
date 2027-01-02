@@ -205,6 +205,8 @@ export const DEFAULT_BILLING_SETTINGS: BillingSettings = {
   scaleBarcodeEnabled: true,
   scaleBarcodePrefixes: '20,21,22,27,29',
   scaleBarcodeMode: 'weight_grams',
+  paymentReminderBannerEnabled: false,
+  paymentReminderMessage: 'Gentle Reminder: Your payment is pending. Please clear the remaining balance at your convenience.',
   pinLockEnabled: false,
   adminPinHash: '',
   adminPasswordHash: '',

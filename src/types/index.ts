@@ -276,6 +276,8 @@ export interface BillingSettings {
   scaleBarcodeEnabled?: boolean;
   scaleBarcodePrefixes?: string;
   scaleBarcodeMode?: 'weight_grams' | 'price_paise';
+  paymentReminderBannerEnabled?: boolean;
+  paymentReminderMessage?: string;
   pinLockEnabled?: boolean;
   adminPinHash?: string;
   adminPasswordHash?: string;
