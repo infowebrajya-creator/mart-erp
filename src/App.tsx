@@ -145,7 +145,7 @@ export function App() {
     touchDeviceActiveUserHeartbeat();
     const hb = setInterval(() => {
       touchDeviceActiveUserHeartbeat();
-    }, 30000);
+    }, 180_000);
     const onStorage = (e: StorageEvent) => {
       if (e.key === 'webrajya_device_active_user' && !e.newValue) {
         useAuthStore.getState().logout();
@@ -356,7 +356,7 @@ export function App() {
 
     // Event-driven & adaptive background synchronization with Mutex
     let lastSilentSyncAt = Date.now();
-    const MIN_SYNC_COOLDOWN_MS = 120_000; // 2 minutes cooldown between focus/fallback syncs
+    const MIN_SYNC_COOLDOWN_MS = 300_000; // 5 minutes cooldown between focus/fallback syncs
 
     const runSilentSync = async (force = false) => {
       if (isSyncingRef.current || (typeof document !== 'undefined' && document.visibilityState !== 'visible')) {
@@ -387,10 +387,10 @@ export function App() {
       }
     };
 
-    // Fallback 5-minute safety net (only runs when Realtime WebSocket is disconnected)
+    // Fallback 10-minute safety net (only runs when Realtime WebSocket is disconnected)
     const heartbeatInterval = setInterval(() => {
       void runSilentSync(false);
-    }, 300_000);
+    }, 600_000);
 
     const handleVisibilityChange = () => {
       if (document.visibilityState === 'visible') {

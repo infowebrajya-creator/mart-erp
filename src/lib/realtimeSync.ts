@@ -707,7 +707,7 @@ export function initializeRealtimeLiveSync() {
         flushOfflineBuffer().catch(() => {});
       }
       if (
-        tickCount % 5 === 0 &&
+        tickCount % 10 === 0 &&
         useRealtimeStore.getState().status === 'connected' &&
         (typeof document === 'undefined' || document.visibilityState === 'visible')
       ) {

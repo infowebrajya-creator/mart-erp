@@ -79,7 +79,7 @@ export const CashSessionFlowModal: React.FC = () => {
     if (!isAuthenticated || !activeSession || !sessionConfirmedForLogin) return;
     const timer = setInterval(() => {
       touchHeartbeat();
-    }, 30000);
+    }, 180_000);
     return () => clearInterval(timer);
   }, [isAuthenticated, activeSession, sessionConfirmedForLogin, touchHeartbeat]);
 

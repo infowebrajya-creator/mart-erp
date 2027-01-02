@@ -159,10 +159,17 @@ export async function resolveNextCloudInvoiceNumber(
   return calculateNextInvoiceNumber(combined, prefix);
 }
 
-async function fetchAllRemoteInvoices(client: any, gtCreatedAt?: string): Promise<any[]> {
+async function fetchAllRemoteInvoices(
+  client: any,
+  gtCreatedAt?: string,
+  includeFullArchive: boolean = false
+): Promise<any[]> {
   const PAGE_SIZE = 1000;
   const allRows: any[] = [];
   let offset = 0;
+  const effectiveSince =
+    gtCreatedAt ||
+    (includeFullArchive ? undefined : new Date(Date.now() - 90 * 86400000).toISOString());
 
   while (true) {
     let query = client
@@ -171,8 +178,8 @@ async function fetchAllRemoteInvoices(client: any, gtCreatedAt?: string): Promis
       .order('created_at', { ascending: gtCreatedAt ? true : false })
       .range(offset, offset + PAGE_SIZE - 1);
 
-    if (gtCreatedAt) {
-      query = query.gt('created_at', gtCreatedAt);
+    if (effectiveSince) {
+      query = query.gt('created_at', effectiveSince);
     }
 
     const { data, error } = await query;
@@ -1293,8 +1300,8 @@ export const useSalesStore = create<SalesState>((set, get) => ({
         }
       }
 
-      // 2. Pull ALL remote invoices down from Supabase (paginated, no 500-bill cap)
-      const remoteInvoices = await fetchAllRemoteInvoices(client);
+      // 2. Pull recent remote invoices down from Supabase (or full archive when forceAll=true)
+      const remoteInvoices = await fetchAllRemoteInvoices(client, undefined, forceAll);
 
       if (remoteInvoices && remoteInvoices.length > 0) {
         const mapped = remoteInvoices.map(mapRemoteInvoiceToLocal);
