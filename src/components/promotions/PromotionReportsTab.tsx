@@ -134,15 +134,6 @@ export const PromotionReportsTab: React.FC<PromotionReportsTabProps> = ({
             className="h-9 px-2.5 bg-[#F8FAFC] border border-[#CBD5E1] rounded-lg text-xs"
           />
         </div>
-
-        <button
-          type="button"
-          onClick={handleExportCsv}
-          className="h-9 px-3.5 rounded-lg bg-[#0F766E] hover:bg-[#0D6960] text-white text-xs font-extrabold flex items-center gap-1.5 cursor-pointer"
-        >
-          <Download className="w-3.5 h-3.5" />
-          <span>Export Report CSV</span>
-        </button>
       </div>
 
       <div className="bg-white border border-[#D8E1EC] rounded-xl overflow-x-auto">

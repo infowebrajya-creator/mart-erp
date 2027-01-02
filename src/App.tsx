@@ -4,7 +4,7 @@ import {
   Headphones, LogOut, FileSpreadsheet, Download, Smartphone, Monitor,
   ShieldCheck, X, Calculator, LayoutGrid, ChevronDown, Maximize2, Minimize2,
   Sparkles, Lock, Wrench, Tag, BarChart3, Bell,
-  ChevronRight, ListTodo, Trash2
+  ChevronRight, ListTodo, Trash2, RefreshCw
 } from 'lucide-react';
 import { BillingSection } from './components/billing/BillingSection';
 import { useBillingTheme } from './hooks/useBillingTheme';
@@ -27,7 +27,13 @@ import { useSalesStore } from './store/useSalesStore';
 import { useBillingStore } from './store/useBillingStore';
 import { useSettingsStore } from './store/useSettingsStore';
 import { useChatbotStore } from './store/useChatbotStore';
-import { initializeRealtimeLiveSync, updateRealtimePresence, useRealtimeStore } from './lib/realtimeSync';
+import {
+  initializeRealtimeLiveSync,
+  updateRealtimePresence,
+  useRealtimeStore,
+  flushOfflineBuffer,
+  refreshPendingOfflineCount,
+} from './lib/realtimeSync';
 import { getSupabaseClient } from './lib/supabase';
 import { db } from './lib/db';
 
@@ -188,7 +194,27 @@ export function App() {
     return () => clearTimeout(t);
   }, [isAuthenticated]);
   const toggleChatbot = useChatbotStore((state) => state.toggleOpen);
-  const { status: realtimeStatus, connectedDevices, latencyMs } = useRealtimeStore();
+  const { status: realtimeStatus, connectedDevices, latencyMs, pendingOfflineCount } = useRealtimeStore();
+  const [isFlushingPending, setIsFlushingPending] = useState(false);
+
+  useEffect(() => {
+    void refreshPendingOfflineCount();
+    const timer = setInterval(() => {
+      void refreshPendingOfflineCount();
+    }, 10_000);
+    return () => clearInterval(timer);
+  }, []);
+
+  const handleFlushPendingQueue = async () => {
+    if (isFlushingPending) return;
+    setIsFlushingPending(true);
+    try {
+      await flushOfflineBuffer();
+      await refreshPendingOfflineCount();
+    } finally {
+      setIsFlushingPending(false);
+    }
+  };
 
   // Invoicing is the main default page whenever opening the app
   const [activeSection, setActiveSection] = useState<MainSection>(getInitialSection);
@@ -430,7 +456,7 @@ export function App() {
 
   const [isToolsMenuOpen, setIsToolsMenuOpen] = useState(false);
   const [isToolsModifierHeld, setIsToolsModifierHeld] = useState(false);
-  const [pendingSecretVaultTab, setPendingSecretVaultTab] = useState<SecretVaultTab | null>(null);
+  const [pendingSecretVaultTab, setPendingSecretVaultTab] = useState<SecretVaultTab | 'ca_reports' | null>(null);
   const [secretVaultTab, setSecretVaultTab] = useState<SecretVaultTab | null>(null);
   const toolsMenuRef = useRef<HTMLDivElement>(null);
 
@@ -592,20 +618,61 @@ export function App() {
 
         {/* RIGHT: Tools Dropdown, Settings, Fullscreen & Logout */}
         <div className="flex items-center gap-1.5 lg:gap-2 shrink-0">
-          {/* Mobile-only Live Sync & User Pill */}
+          {/* Mobile-only Live Sync & Pending Queue Pill */}
           <button
             type="button"
-            onClick={() => setIsSyncModalOpen(true)}
+            onClick={() => {
+              if (pendingOfflineCount > 0) {
+                void handleFlushPendingQueue();
+              } else {
+                setIsSyncModalOpen(true);
+              }
+            }}
             className={`md:hidden inline-flex items-center gap-1 px-2 py-1 rounded-full text-[10px] font-bold border cursor-pointer ${
-              realtimeStatus === 'connected'
+              pendingOfflineCount > 0
+                ? 'bg-amber-500/20 text-amber-200 border-amber-400/50'
+                : realtimeStatus === 'connected'
                 ? 'bg-[#0B1830] text-emerald-300 border-emerald-500/40'
                 : 'bg-[#0B1830] text-amber-300 border-amber-400/40'
             }`}
-            title="Live Sync Status"
+            title={pendingOfflineCount > 0 ? 'Tap to flush pending offline records to cloud' : 'Live Sync Status'}
           >
-            <span className={`w-1.5 h-1.5 rounded-full ${realtimeStatus === 'connected' ? 'bg-[#159B55]' : 'bg-amber-400'}`} />
-            <span>{realtimeStatus === 'connected' ? 'Live' : 'Sync'}</span>
+            {pendingOfflineCount > 0 ? (
+              <>
+                <RefreshCw className={`w-2.5 h-2.5 ${isFlushingPending ? 'animate-spin' : ''}`} />
+                <span>{pendingOfflineCount} Pending</span>
+              </>
+            ) : (
+              <>
+                <span className={`w-1.5 h-1.5 rounded-full ${realtimeStatus === 'connected' ? 'bg-[#159B55]' : 'bg-amber-400'}`} />
+                <span>{realtimeStatus === 'connected' ? 'Live' : 'Sync'}</span>
+              </>
+            )}
           </button>
+
+          {/* Desktop Pending Sync Queue Pill + 1-Tap Flush */}
+          {pendingOfflineCount > 0 ? (
+            <button
+              type="button"
+              onClick={() => { void handleFlushPendingQueue(); }}
+              disabled={isFlushingPending}
+              className="hidden md:inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-[6px] bg-amber-50 border border-amber-300 text-amber-900 hover:bg-amber-100 text-xs font-bold transition-colors cursor-pointer"
+              title="Unsynced offline bills or stock updates waiting. Click to flush to Supabase now."
+            >
+              <RefreshCw className={`w-3.5 h-3.5 text-amber-700 ${isFlushingPending ? 'animate-spin' : ''}`} />
+              <span className="tabular-nums">{pendingOfflineCount} Pending</span>
+            </button>
+          ) : (
+            <button
+              type="button"
+              onClick={() => setIsSyncModalOpen(true)}
+              className="hidden lg:inline-flex items-center gap-1.5 px-2 py-1.5 rounded-[6px] bg-white hover:bg-[#EDEFF0] border border-[#CDD2D6] text-[#171B1F] text-xs font-medium transition-colors cursor-pointer"
+              title="All local bills & stock changes synced to Supabase"
+            >
+              <span className={`w-2 h-2 rounded-full ${realtimeStatus === 'connected' ? 'bg-[#15803D]' : 'bg-amber-500'}`} />
+              <span>{realtimeStatus === 'connected' ? 'Synced' : 'Offline'}</span>
+            </button>
+          )}
 
           <div
             className="md:hidden flex items-center gap-1 px-2 py-1 rounded-md bg-[#334155] border border-white/15 text-white text-[10px] font-bold max-w-[90px]"
@@ -756,34 +823,6 @@ export function App() {
                     </div>
                   </button>
 
-                  {/* 2. CA Reports */}
-                  <button
-                    type="button"
-                    role="menuitem"
-                    onClick={() => {
-                      setIsShareReportsOpen(true);
-                      setIsToolsMenuOpen(false);
-                    }}
-                    className="w-full flex items-center gap-3 p-2 rounded-lg text-left hover:bg-[#F8FAFC] border border-transparent hover:border-[#E2E8F0] transition-colors group cursor-pointer"
-                  >
-                    <div className="w-9 h-9 rounded-lg bg-[#F1F5F9] text-[#10213F] border border-[#E2E8F0] flex items-center justify-center shrink-0 group-hover:bg-[#10213F] group-hover:text-white transition-colors">
-                      <FileSpreadsheet className="w-4 h-4" />
-                    </div>
-                    <div className="flex-1 min-w-0">
-                      <div className="flex items-center justify-between gap-1">
-                        <span className="font-semibold text-xs text-[#0F172A]">
-                          CA Reports
-                        </span>
-                        <span className="text-[10px] font-medium px-1.5 py-0.5 rounded bg-[#F1F5F9] text-[#475569]">
-                          Excel / PDF
-                        </span>
-                      </div>
-                      <p className="text-[11px] text-[#64748B] truncate mt-0.5">
-                        Share monthly sales & tax data with CA
-                      </p>
-                    </div>
-                  </button>
-
                   {/* 3. Daily Cash Register */}
                   <button
                     type="button"
@@ -866,6 +905,33 @@ export function App() {
                           </div>
                           <p className="text-[11px] text-[#7F1D1D] truncate mt-0.5">
                             Master Excel, JSON Backup &amp; all CSVs
+                          </p>
+                        </div>
+                      </button>
+
+                      <button
+                        type="button"
+                        role="menuitem"
+                        onClick={() => {
+                          setIsToolsMenuOpen(false);
+                          setPendingSecretVaultTab('ca_reports');
+                        }}
+                        className="w-full flex items-center gap-3 p-2 rounded-lg text-left bg-[#FEF2F2] hover:bg-[#FEE2E2] border border-[#FCA5A5] transition-colors cursor-pointer"
+                      >
+                        <div className="w-9 h-9 rounded-lg bg-[#991B1B] text-white flex items-center justify-center shrink-0">
+                          <FileSpreadsheet className="w-4 h-4" />
+                        </div>
+                        <div className="flex-1 min-w-0">
+                          <div className="flex items-center justify-between gap-1">
+                            <span className="font-bold text-xs text-[#991B1B]">
+                              CA Reports (Excel / PDF)
+                            </span>
+                            <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-[#991B1B] text-white">
+                              PIN
+                            </span>
+                          </div>
+                          <p className="text-[11px] text-[#7F1D1D] truncate mt-0.5">
+                            Monthly sales &amp; GST tax export pack
                           </p>
                         </div>
                       </button>
@@ -1126,9 +1192,6 @@ export function App() {
               <button type="button" className="ios-row" onClick={() => { setIsMobileMoreOpen(false); setIsEssentialReportsOpen(true); }}>
                 <BarChart3 /><span>Reports<ChevronRight /></span>
               </button>
-              <button type="button" className="ios-row" onClick={() => { setIsMobileMoreOpen(false); setIsShareReportsOpen(true); }}>
-                <FileSpreadsheet /><span>CA reports<ChevronRight /></span>
-              </button>
               <button type="button" className="ios-row" onClick={() => { setIsMobileMoreOpen(false); setIsCashRegisterOpen(true); }}>
                 <Calculator /><span>Cash register<ChevronRight /></span>
               </button>
@@ -1312,6 +1375,8 @@ export function App() {
         subtitle={
           pendingSecretVaultTab === 'deleted_sales'
             ? 'Enter PIN to open Deleted Sales Archive'
+            : pendingSecretVaultTab === 'ca_reports'
+            ? 'Enter PIN to open CA Reports'
             : 'Enter PIN to open All Data Exports'
         }
         description="Enter the 4-digit PIN to access this restricted admin section."
@@ -1322,7 +1387,9 @@ export function App() {
         onSuccess={() => {
           const tab = pendingSecretVaultTab;
           setPendingSecretVaultTab(null);
-          if (tab) {
+          if (tab === 'ca_reports') {
+            setIsShareReportsOpen(true);
+          } else if (tab) {
             setSecretVaultTab(tab);
           }
         }}

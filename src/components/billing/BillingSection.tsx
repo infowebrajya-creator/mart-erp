@@ -645,30 +645,16 @@ export const BillingSection: React.FC<BillingSectionProps> = ({ isActiveTab = tr
       return;
     }
 
-    // Barcode Scan / Exact SKU Lookup (supports primary barcode, comma-delimited barcodes, and alternate serials)
+    // O(1) Instant Barcode Index Lookup (supports primary barcode, comma-delimited barcodes, alternate barcodes, serials, and SKU)
     const cleanSearch = searchTerm.replace(/[\s\r\n\t>]+/g, '').toLowerCase();
-    let matchingBarcodes = products.filter(
-      p => {
-        const barcodes = (p.barcode || '').split(',').map(b => b.trim().replace(/[\s\r\n\t>]+/g, '').toLowerCase());
-        const altBarcodes = (p.alternateBarcodes || []).map(b => b.trim().replace(/[\s\r\n\t>]+/g, '').toLowerCase());
-        const serials = (p.serialNumbers || []).map(s => s.trim().replace(/[\s\r\n\t>]+/g, '').toLowerCase());
-        return barcodes.includes(cleanSearch) || altBarcodes.includes(cleanSearch) || serials.includes(cleanSearch);
-      }
-    );
+    let matchingBarcodes = useProductStore.getState().findProductsByBarcode(cleanSearch);
 
     // Direct Dexie fallback if not yet in memory
     if (matchingBarcodes.length === 0) {
       try {
         const localAll = await db.products.toArray();
-        const dbMatches = localAll.filter(p => {
-          const barcodes = (p.barcode || '').split(',').map(b => b.trim().replace(/[\s\r\n\t>]+/g, '').toLowerCase());
-          const altBarcodes = (p.alternateBarcodes || []).map(b => b.trim().replace(/[\s\r\n\t>]+/g, '').toLowerCase());
-          return barcodes.includes(cleanSearch) || altBarcodes.includes(cleanSearch);
-        });
-        if (dbMatches.length > 0) {
-          matchingBarcodes = dbMatches;
-          useProductStore.setState({ products: localAll });
-        }
+        useProductStore.setState({ products: localAll });
+        matchingBarcodes = useProductStore.getState().findProductsByBarcode(cleanSearch);
       } catch (err) {
         console.error('Dexie fallback lookup failed:', err);
       }
@@ -1460,16 +1446,10 @@ export const BillingSection: React.FC<BillingSectionProps> = ({ isActiveTab = tr
       const cleanCode = scannedCode.trim().replace(/[\s\r\n\t>]+/g, '');
       const lower = cleanCode.toLowerCase();
 
-      // Instant match across barcode, serial numbers, SKU, and name
-      const match = products.find(
-        (p) => p.isActive && (
-          (p.barcode && p.barcode.trim() === cleanCode) ||
-          (p.barcode && p.barcode.toLowerCase().split(',').map(s => s.trim()).includes(lower)) ||
-          (p.alternateBarcodes && p.alternateBarcodes.some(b => b.trim().toLowerCase() === lower)) ||
-          p.sku.toLowerCase() === lower ||
-          p.name.toLowerCase() === lower
-        )
-      );
+      // O(1) Instant match across barcode, alternateBarcodes, serialNumbers, SKU, and exact name fallback
+      const match =
+        useProductStore.getState().findProductsByBarcode(cleanCode, true)[0] ||
+        products.find((p) => p.isActive && p.name.toLowerCase() === lower);
 
       if (match) {
         handleSelectProduct(match, cleanCode, false);

@@ -836,7 +836,7 @@ export const InventorySection: React.FC<InventorySectionProps> = ({ onToast }) =
           {
             id: 'change-log',
             label: 'Change log report',
-            subtitle: 'Audit edits & CSV export',
+            subtitle: 'Audit non-admin edits',
             icon: <History className="w-5 h-5" />,
             onSelect: () => setIsChangeLogOpen(true),
           },
@@ -1060,7 +1060,7 @@ export const InventorySection: React.FC<InventorySectionProps> = ({ onToast }) =
                   <History className="w-4 h-4 text-[#D97706] shrink-0" />
                   <div>
                     <div className="font-bold text-[#172B4D]">Change Log Report</div>
-                    <div className="text-[10px] text-[#64748B]">Non-Admin edits & CSV export</div>
+                    <div className="text-[10px] text-[#64748B]">Non-Admin edit audit log</div>
                   </div>
                 </button>
               </div>

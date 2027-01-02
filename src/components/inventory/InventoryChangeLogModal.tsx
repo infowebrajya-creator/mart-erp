@@ -1,9 +1,8 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Download, History, RefreshCw, Search, ShieldAlert } from 'lucide-react';
+import { History, RefreshCw, Search, ShieldAlert } from 'lucide-react';
 import { Modal } from '../common/Modal';
 import type { AuditLog } from '../../types';
 import {
-  downloadInventoryChangeLogCsv,
   fetchInventoryAuditLogs,
   formatChangesSummary,
 } from '../../lib/inventoryAuditLog';
@@ -87,16 +86,6 @@ export const InventoryChangeLogModal: React.FC<InventoryChangeLogModalProps> = (
     });
   }, [logs, nonAdminOnly, searchText, fromDate, toDate]);
 
-  const handleDownload = () => {
-    if (filteredLogs.length === 0) {
-      onToast('info', 'No Records', 'No matching inventory change logs to download.');
-      return;
-    }
-    const prefix = nonAdminOnly ? 'inventory-non-admin-changelog' : 'inventory-full-changelog';
-    downloadInventoryChangeLogCsv(filteredLogs, prefix);
-    onToast('success', 'Report Downloaded', `Exported ${filteredLogs.length} change log record(s) to CSV.`);
-  };
-
   return (
     <Modal
       isOpen={isOpen}
@@ -156,15 +145,6 @@ export const InventoryChangeLogModal: React.FC<InventoryChangeLogModalProps> = (
             >
               <RefreshCw className={`w-3.5 h-3.5 ${isLoading ? 'animate-spin' : ''}`} />
               <span>Refresh</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={handleDownload}
-              className="h-9 px-3.5 rounded-lg bg-[#0F766E] hover:bg-[#0D6960] text-white text-xs font-extrabold flex items-center gap-1.5 cursor-pointer shadow-xs"
-            >
-              <Download className="w-3.5 h-3.5" />
-              <span>Download CSV ({filteredLogs.length})</span>
             </button>
           </div>
         </div>

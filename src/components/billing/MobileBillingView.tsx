@@ -205,25 +205,15 @@ export const MobileBillingView: React.FC<MobileBillingViewProps> = ({
     if (!rawCode) return;
     const cleanCode = rawCode.replace(/[\s\r\n\t>]+/g, '').toLowerCase();
 
-    // 1. Search for matching product by exact barcode or SKU in memory
-    let found = products.find((p) => {
-      const b = (p.barcode || '').trim().replace(/[\s\r\n\t>]+/g, '').toLowerCase();
-      const s = (p.sku || '').trim().toLowerCase();
-      return (b && b === cleanCode) || (s && s === cleanCode);
-    });
+    // 1. O(1) Instant Barcode Index lookup in memory
+    let found = useProductStore.getState().findProductsByBarcode(cleanCode)[0];
 
     // 2. Direct Dexie fallback if not yet in memory (e.g. freshly created product)
     if (!found) {
       try {
         const localAll = await db.products.toArray();
-        found = localAll.find((p) => {
-          const b = (p.barcode || '').trim().replace(/[\s\r\n\t>]+/g, '').toLowerCase();
-          const s = (p.sku || '').trim().toLowerCase();
-          return (b && b === cleanCode) || (s && s === cleanCode);
-        });
-        if (found) {
-          useProductStore.setState({ products: localAll });
-        }
+        useProductStore.setState({ products: localAll });
+        found = useProductStore.getState().findProductsByBarcode(cleanCode)[0];
       } catch (err) {
         console.error('Dexie fallback barcode lookup failed:', err);
       }

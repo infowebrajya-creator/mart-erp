@@ -227,32 +227,6 @@ export const EssentialReportsModal: React.FC<EssentialReportsModalProps> = ({
           </button>
         </div>
 
-        {/* 5. GST Tax Summary */}
-        <div className="p-3.5 bg-[#F8FAFC] border border-[#E2E8F0] rounded-xl flex items-center justify-between gap-3">
-          <div className="flex items-center gap-3 min-w-0">
-            <div className="w-10 h-10 rounded-xl bg-green-100 text-[#15803D] flex items-center justify-center shrink-0">
-              <FileSpreadsheet className="w-5 h-5" />
-            </div>
-            <div>
-              <div className="text-xs font-extrabold text-[#10213F]">5. GST Tax Summary (CA Pack)</div>
-              <div className="text-[11px] text-[#64748B]">
-                Monthly GSTR-1 / Tax summary in Excel & PDF
-              </div>
-            </div>
-          </div>
-          <button
-            type="button"
-            onClick={() => {
-              onClose();
-              onOpenCaReports();
-            }}
-            className="px-3 py-1.5 rounded-lg bg-[#15803D] hover:bg-[#166534] text-white text-[11px] font-extrabold flex items-center gap-1 cursor-pointer shrink-0"
-          >
-            <BarChart3 className="w-3 h-3" />
-            <span>Open GST Reports</span>
-          </button>
-        </div>
-
         {/* 6. Inventory Change Log */}
         {onOpenInventoryChangeLog && (
           <div className="p-3.5 bg-[#F8FAFC] border border-[#E2E8F0] rounded-xl flex items-center justify-between gap-3">

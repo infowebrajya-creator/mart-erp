@@ -92,11 +92,10 @@ export const SalesSection: React.FC<SalesSectionProps> = ({ onToast, onNavigateT
   const [isPreviewModalOpen, setIsPreviewModalOpen] = useState(false);
   const [previewInvoice, setPreviewInvoice] = useState<Invoice | null>(null);
 
-  const handleSyncSupabase = async () => {
+  const handleSyncSupabase = async (includeOlderArchive: boolean = false) => {
     setIsSyncing(true);
     try {
-      const res = await syncInvoicesWithSupabase();
-      await loadInvoices(false, true);
+      const res = await syncInvoicesWithSupabase(includeOlderArchive);
       if (res.success) {
         onToast('success', 'Cloud Synced', res.message);
       } else {
@@ -437,16 +436,6 @@ export const SalesSection: React.FC<SalesSectionProps> = ({ onToast, onNavigateT
               <MoreHorizontal className="w-5 h-5" />
             </button>
           }
-          trailingActions={
-            <button
-              type="button"
-              onClick={() => setIsShareReportsModalOpen(true)}
-              aria-label="Share with CA"
-              className="w-11 h-11 rounded-full bg-[#0066CC] text-white flex items-center justify-center cursor-pointer"
-            >
-              <Share2 className="w-5 h-5" />
-            </button>
-          }
         >
           <IosSearchField
             value={searchQuery}
@@ -694,13 +683,6 @@ export const SalesSection: React.FC<SalesSectionProps> = ({ onToast, onNavigateT
             disabled: isSyncing || isLoading,
             onSelect: () => { void handleSyncSupabase(); },
           },
-          {
-            id: 'share-ca',
-            label: 'Share with CA',
-            subtitle: 'Prepare Excel & PDF tax reports',
-            icon: <Share2 className="w-5 h-5" />,
-            onSelect: () => setIsShareReportsModalOpen(true),
-          },
         ]}
       />
 
@@ -789,23 +771,21 @@ export const SalesSection: React.FC<SalesSectionProps> = ({ onToast, onNavigateT
             {/* Quick Actions (Sync & Export) */}
             <div className="flex items-center gap-2 shrink-0">
               <button
-                onClick={handleSyncSupabase}
+                onClick={() => { void handleSyncSupabase(false); }}
                 disabled={isSyncing || isLoading}
                 className="px-3 min-h-[40px] bg-white hover:bg-[#EDEFF0] border border-[#CDD2D6] text-[#171B1F] rounded-[6px] text-sm font-medium flex items-center gap-1.5 cursor-pointer"
-                title="Sync sales with Supabase cloud"
+                title="Sync last 30 days of sales with Supabase cloud"
               >
                 <RefreshCw className={`w-4 h-4 text-[#1F4E8C] ${isSyncing || isLoading ? 'animate-spin' : ''}`} />
                 <span className="hidden sm:inline">{isSyncing ? 'Syncing...' : 'Sync Cloud'}</span>
               </button>
-
-
               <button
-                onClick={() => setIsShareReportsModalOpen(true)}
-                className="px-3.5 min-h-[40px] bg-[#1F4E8C] hover:bg-[#163B6B] text-white border border-[#1F4E8C] rounded-[6px] text-sm font-semibold flex items-center gap-1.5 cursor-pointer transition-colors"
-                title="Prepare and share Excel & PDF reports with your Chartered Accountant"
+                onClick={() => { void handleSyncSupabase(true); }}
+                disabled={isSyncing || isLoading}
+                className="px-3 min-h-[40px] bg-white hover:bg-[#EDEFF0] border border-[#CDD2D6] text-[#4C555E] rounded-[6px] text-xs font-semibold flex items-center gap-1.5 cursor-pointer"
+                title="Load all older bills (>30 days) from Supabase on demand"
               >
-                <Share2 className="w-4 h-4" />
-                <span>Share with CA</span>
+                <span>Load Older (&gt;30d)</span>
               </button>
             </div>
           </div>

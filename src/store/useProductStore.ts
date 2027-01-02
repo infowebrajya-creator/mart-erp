@@ -20,6 +20,7 @@ interface ProductState {
   setSearchQuery: (query: string) => void;
   setSelectedCategory: (category: string) => void;
   setStatusFilter: (status: 'all' | 'active' | 'inactive') => void;
+  findProductsByBarcode: (rawCode: string, activeOnly?: boolean) => Product[];
   addCustomCategory: (name: string) => string;
   renameCategory: (oldName: string, newName: string) => Promise<boolean>;
   deleteCategory: (name: string) => Promise<void>;
@@ -209,8 +210,62 @@ async function persistCategoryPrefs(customCategories: string[], hiddenCategories
   }
 }
 
+export function normalizeBarcodeKey(raw: string): string {
+  return String(raw || '').trim().replace(/[\s\r\n\t>]+/g, '').toLowerCase();
+}
+
+const barcodeIndexCache = new WeakMap<Product[], Map<string, Product[]>>();
+
+function getBarcodeIndex(products: Product[]): Map<string, Product[]> {
+  const cached = barcodeIndexCache.get(products);
+  if (cached) return cached;
+
+  const map = new Map<string, Product[]>();
+  const addKey = (key: string, prod: Product) => {
+    if (!key) return;
+    const existing = map.get(key);
+    if (!existing) {
+      map.set(key, [prod]);
+    } else if (!existing.includes(prod)) {
+      existing.push(prod);
+    }
+  };
+
+  for (let i = 0; i < products.length; i++) {
+    const p = products[i];
+    if (p.barcode) {
+      const parts = p.barcode.split(',');
+      for (let j = 0; j < parts.length; j++) {
+        addKey(normalizeBarcodeKey(parts[j]), p);
+      }
+    }
+    if (p.alternateBarcodes && p.alternateBarcodes.length > 0) {
+      for (let j = 0; j < p.alternateBarcodes.length; j++) {
+        addKey(normalizeBarcodeKey(p.alternateBarcodes[j]), p);
+      }
+    }
+    if (p.serialNumbers && p.serialNumbers.length > 0) {
+      for (let j = 0; j < p.serialNumbers.length; j++) {
+        addKey(normalizeBarcodeKey(p.serialNumbers[j]), p);
+      }
+    }
+    if (p.sku) {
+      addKey(normalizeBarcodeKey(p.sku), p);
+    }
+  }
+
+  barcodeIndexCache.set(products, map);
+  return map;
+}
+
 export const useProductStore = create<ProductState>((set, get) => ({
   products: [],
+  findProductsByBarcode: (rawCode, activeOnly = false) => {
+    const key = normalizeBarcodeKey(rawCode);
+    if (!key) return [];
+    const matches = getBarcodeIndex(get().products).get(key) || [];
+    return activeOnly ? matches.filter((p) => p.isActive) : matches;
+  },
   customCategories: typeof window !== 'undefined' ? loadSavedList(CUSTOM_CATEGORIES_KEY) : [],
   hiddenCategories: typeof window !== 'undefined' ? loadSavedList(HIDDEN_CATEGORIES_KEY) : [],
   isLoading: false,

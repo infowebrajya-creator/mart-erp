@@ -213,6 +213,22 @@ export function mapSupabaseRowToProduct(row: any): Product {
  * Flushes any pending offline transactions buffered in Dexie up to Supabase.
  * Triggered automatically upon WebSocket connect/reconnect.
  */
+export async function refreshPendingOfflineCount(): Promise<number> {
+  const [remInv, remProd, remExp, remAtt, remBatch] = await Promise.all([
+    db.invoices.filter((i) => !i.synced).count().catch(() => 0),
+    db.products.filter((p) => p.synced === false).count().catch(() => 0),
+    db.shopExpenses.filter((e) => e.synced === false).count().catch(() => 0),
+    db.staffAttendance.filter((a) => a.synced === false).count().catch(() => 0),
+    db.productBatches.filter((b) => b.synced === false).count().catch(() => 0),
+  ]);
+  const total = remInv + remProd + remExp + remAtt + remBatch;
+  useRealtimeStore.getState().setPendingOfflineCount(total);
+  return total;
+}
+
+/**
+ * Flushes any queued offline mutations (invoices, products, expenses, attendance, batches)
+ */
 export async function flushOfflineBuffer() {
   if (isFlushingBuffer) return;
   const client = getSupabaseClient();
@@ -412,13 +428,7 @@ export async function flushOfflineBuffer() {
       }
     }
 
-    const [remInv, remProd, remExp, remAtt] = await Promise.all([
-      db.invoices.filter((i) => !i.synced).count().catch(() => 0),
-      db.products.filter((p) => p.synced === false).count().catch(() => 0),
-      db.shopExpenses.filter((e) => e.synced === false).count().catch(() => 0),
-      db.staffAttendance.filter((a) => a.synced === false).count().catch(() => 0),
-    ]);
-    useRealtimeStore.getState().setPendingOfflineCount(remInv + remProd + remExp + remAtt);
+    await refreshPendingOfflineCount();
   } finally {
     isFlushingBuffer = false;
   }
@@ -703,9 +713,11 @@ export function initializeRealtimeLiveSync() {
     heartbeatInterval = setInterval(() => {
       tickCount += 1;
       const online = typeof navigator === 'undefined' || navigator.onLine;
-      if (online && useRealtimeStore.getState().pendingOfflineCount > 0) {
-        flushOfflineBuffer().catch(() => {});
-      }
+      void refreshPendingOfflineCount().then((cnt) => {
+        if (online && cnt > 0) {
+          flushOfflineBuffer().catch(() => {});
+        }
+      });
       if (
         tickCount % 10 === 0 &&
         useRealtimeStore.getState().status === 'connected' &&
@@ -724,6 +736,7 @@ export function initializeRealtimeLiveSync() {
       });
       window.addEventListener('offline', () => {
         useRealtimeStore.getState().setStatus('disconnected');
+        void refreshPendingOfflineCount();
       });
     }
 

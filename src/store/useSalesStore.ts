@@ -170,7 +170,7 @@ async function fetchAllRemoteInvoices(
   let offset = 0;
   const effectiveSince =
     gtCreatedAt ||
-    (includeFullArchive ? undefined : new Date(Date.now() - 90 * 86400000).toISOString());
+    (includeFullArchive ? undefined : new Date(Date.now() - 30 * 86400000).toISOString());
 
   while (true) {
     let query = client
@@ -1341,7 +1341,7 @@ export const useSalesStore = create<SalesState>((set, get) => ({
         }
       }
 
-      await get().loadInvoices(false, true);
+      await get().loadInvoices(true, false);
       return {
         success: true,
         message: `Cloud sync complete! Pushed ${pushCount} local invoices, downloaded ${remoteInvoices?.length || 0} cloud invoices.`

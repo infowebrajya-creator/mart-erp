@@ -404,13 +404,6 @@ export const TodoSection: React.FC<TodoSectionProps> = ({ onToast }) => {
         title="To-Do options"
         items={[
           {
-            id: 'dl-csv',
-            label: 'Download CSV',
-            subtitle: 'Open in Excel or Google Sheets',
-            icon: <Download className="w-5 h-5" />,
-            onSelect: downloadCsv,
-          },
-          {
             id: 'dl-txt',
             label: 'Download checklist (.txt)',
             subtitle: 'Printable plain-text tickmark list',
@@ -457,14 +450,6 @@ export const TodoSection: React.FC<TodoSectionProps> = ({ onToast }) => {
           >
             <FileText className="w-4 h-4 text-[#4C555E]" />
             <span>Download Checklist</span>
-          </button>
-          <button
-            type="button"
-            onClick={downloadCsv}
-            className="inline-flex items-center gap-1.5 min-h-[44px] px-3 rounded-[6px] border border-[#CDD2D6] bg-white text-[#171B1F] text-sm font-medium hover:bg-[#EDEFF0] cursor-pointer"
-          >
-            <Download className="w-4 h-4 text-[#4C555E]" />
-            <span>Download CSV</span>
           </button>
           {completedCount > 0 && (
             <button

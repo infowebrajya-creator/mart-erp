@@ -781,32 +781,6 @@ export const CustomersSection: React.FC<CustomersSectionProps> = ({ onToast }) =
             </div>
             <button
               type="button"
-              onClick={() => {
-                const headers = ['Supplier Name', 'Mobile', 'GSTIN', 'Balance Payable'];
-                const rows = suppliers.map((s) => [
-                  `"${(s.name || '').replace(/"/g, '""')}"`,
-                  `"${s.mobile || ''}"`,
-                  `"${s.gstin || ''}"`,
-                  Number(s.balancePayable || 0).toFixed(2),
-                ]);
-                const csv = [headers.join(','), ...rows.map((r) => r.join(','))].join('\n');
-                const blob = new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8;' });
-                const url = URL.createObjectURL(blob);
-                const a = document.createElement('a');
-                a.href = url;
-                a.download = `supplier-payables-${new Date().toISOString().slice(0, 10)}.csv`;
-                document.body.appendChild(a);
-                a.click();
-                document.body.removeChild(a);
-                URL.revokeObjectURL(url);
-                onToast('success', 'CSV Exported', `Exported ${suppliers.length} supplier(s).`);
-              }}
-              className="h-9 px-3.5 rounded-lg bg-[#0F766E] hover:bg-[#0D6960] text-white text-xs font-extrabold flex items-center gap-1.5 cursor-pointer"
-            >
-              <Download className="w-3.5 h-3.5" /> Download CSV
-            </button>
-            <button
-              type="button"
               onClick={() => setVendorModalState({ open: true, vendor: null })}
               className="h-9 px-3.5 rounded-lg bg-[#2161E8] hover:bg-[#174FC5] text-white text-xs font-semibold flex items-center gap-1.5 cursor-pointer"
             >
