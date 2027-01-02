@@ -2,7 +2,7 @@ export type UnitType = 'Pcs' | 'Pkt' | 'Box' | 'Dozen' | 'Ream' | 'Set' | 'Roll'
 export type TaxType = 'inclusive' | 'exclusive';
 export type GstRate = 0 | 5 | 12 | 18 | 28;
 export type PaymentMode = 'cash' | 'upi' | 'card' | 'credit' | 'split';
-export type InvoiceStatus = 'completed' | 'draft' | 'cancelled';
+export type InvoiceStatus = 'completed' | 'draft' | 'cancelled' | 'deleted';
 export type InvoiceType = 'gst' | 'bill_of_supply' | 'delivery_challan' | 'credit_note' | 'quotation' | 'simple';
 export type StockMovementType = 'sale' | 'purchase' | 'adjustment' | 'return';
 export type PrintCopyType = 'original' | 'duplicate' | 'triplicate';
@@ -116,6 +116,7 @@ export interface Invoice {
   paidAmount: number;
   balanceAmount: number;
   status: InvoiceStatus;
+  deletedAt?: string;
   isInterstate: boolean;
   copyType?: PrintCopyType;
   reverseCharge?: boolean;

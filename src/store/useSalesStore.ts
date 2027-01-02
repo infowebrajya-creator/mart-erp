@@ -50,6 +50,7 @@ interface SalesState {
   }) => Promise<Invoice>;
   cancelInvoice: (invoiceId: string, restoreStock?: boolean, reason?: string) => Promise<void>;
   permanentlyDeleteInvoices: (invoiceIds: string[]) => Promise<number>;
+  fetchDeletedInvoicesFromCloud: () => Promise<Invoice[]>;
   syncInvoicesWithSupabase: (forceAll?: boolean) => Promise<{ success: boolean; message: string }>;
   clearAllSalesData: (alsoClearSupabase?: boolean) => Promise<void>;
 }
@@ -206,6 +207,7 @@ export function mapRemoteInvoiceToLocal(remoteInv: any): Invoice {
   let walletUsed: number | undefined;
   let createdBy: string | undefined = remoteInv.created_by || undefined;
   let createdByRole: any = remoteInv.created_by_role || undefined;
+  let deletedAt: string | undefined;
   let cleanNotes = remoteInv.notes || '';
 
   if (cleanNotes.includes('[[meta:')) {
@@ -217,6 +219,7 @@ export function mapRemoteInvoiceToLocal(remoteInv: any): Invoice {
         if (k === 'pm' && v) paymentMode = v as PaymentMode;
         if (k === 'type' && v) invoiceType = v;
         if (k === 'status' && v) status = v;
+        if (k === 'deletedAt' && v) deletedAt = decodeURIComponent(v);
         if (k === 'origNum' && v) originalInvoiceNumber = v;
         if (k === 'origDate' && v) originalInvoiceDate = v;
         if (k === 'retReason' && v) returnReason = decodeURIComponent(v);
@@ -313,6 +316,7 @@ export function mapRemoteInvoiceToLocal(remoteInv: any): Invoice {
     createdByRole,
     appliedPromotions: Array.isArray(remoteInv.applied_promotions) ? remoteInv.applied_promotions : undefined,
     createdAt: remoteInv.created_at || new Date().toISOString(),
+    deletedAt,
     synced: true
   };
 }
@@ -374,6 +378,10 @@ export const useSalesStore = create<SalesState>((set, get) => ({
 
   addInvoiceFromCloud: async (invoice: Invoice) => {
     try {
+      if (invoice.status === 'deleted') {
+        await get().removeInvoiceFromCloud(invoice.id);
+        return;
+      }
       await db.invoices.put(invoice).catch(() => {});
       set((state) => {
         const exists = state.invoices.some((i) => i.id === invoice.id);
@@ -401,8 +409,13 @@ export const useSalesStore = create<SalesState>((set, get) => ({
   loadInvoices: async (isSilent = false, forceFull = false) => {
     const client = getSupabaseClient();
 
-    // 0ms local hydration from Dexie on cold start
-    const initialLocal = await db.invoices.orderBy('createdAt').reverse().toArray().catch(() => []);
+    // 0ms local hydration from Dexie on cold start (exclude deleted bills)
+    const rawLocal = await db.invoices.orderBy('createdAt').reverse().toArray().catch(() => []);
+    const initialLocal = rawLocal.filter((inv) => inv.status !== 'deleted');
+    if (rawLocal.length !== initialLocal.length) {
+      const deletedLocalIds = rawLocal.filter((inv) => inv.status === 'deleted').map((inv) => inv.id);
+      await db.invoices.bulkDelete(deletedLocalIds).catch(() => {});
+    }
     if (get().invoices.length === 0 && initialLocal.length > 0) {
       set({ invoices: initialLocal, isLoading: false, error: null });
     }
@@ -428,10 +441,21 @@ export const useSalesStore = create<SalesState>((set, get) => ({
           if (deltaInvoices) {
             if (deltaInvoices.length > 0) {
               const mappedDelta = deltaInvoices.map(mapRemoteInvoiceToLocal);
-              await db.invoices.bulkPut(mappedDelta).catch(() => {});
+              const activeDelta = mappedDelta.filter((inv) => inv.status !== 'deleted');
+              const deletedIds = mappedDelta.filter((inv) => inv.status === 'deleted').map((inv) => inv.id);
 
-              const mergedMap = new Map(initialLocal.map((inv) => [inv.id, inv]));
-              for (const inv of mappedDelta) {
+              if (activeDelta.length > 0) {
+                await db.invoices.bulkPut(activeDelta).catch(() => {});
+              }
+              if (deletedIds.length > 0) {
+                await db.invoices.bulkDelete(deletedIds).catch(() => {});
+              }
+
+              const deletedSet = new Set(deletedIds);
+              const mergedMap = new Map(
+                initialLocal.filter((inv) => !deletedSet.has(inv.id)).map((inv) => [inv.id, inv])
+              );
+              for (const inv of activeDelta) {
                 mergedMap.set(inv.id, inv);
               }
               const mergedList = Array.from(mergedMap.values())
@@ -460,7 +484,9 @@ export const useSalesStore = create<SalesState>((set, get) => ({
         }
 
         if (!fetchErr && remoteInvoices) {
-          const mapped = remoteInvoices.map(mapRemoteInvoiceToLocal);
+          const mapped = remoteInvoices
+            .map(mapRemoteInvoiceToLocal)
+            .filter((inv) => inv.status !== 'deleted');
           // Preserve any local unsynced bills so offline/colliding bills are never wiped
           const remoteIds = new Set(mapped.map((m) => m.id));
           const unsyncedLocal = initialLocal.filter((inv) => inv.synced === false && !remoteIds.has(inv.id));
@@ -1304,8 +1330,15 @@ export const useSalesStore = create<SalesState>((set, get) => ({
       const remoteInvoices = await fetchAllRemoteInvoices(client, undefined, forceAll);
 
       if (remoteInvoices && remoteInvoices.length > 0) {
-        const mapped = remoteInvoices.map(mapRemoteInvoiceToLocal);
-        await db.invoices.bulkPut(mapped);
+        const allMapped = remoteInvoices.map(mapRemoteInvoiceToLocal);
+        const activeMapped = allMapped.filter((inv) => inv.status !== 'deleted');
+        const deletedIds = allMapped.filter((inv) => inv.status === 'deleted').map((inv) => inv.id);
+        if (activeMapped.length > 0) {
+          await db.invoices.bulkPut(activeMapped);
+        }
+        if (deletedIds.length > 0) {
+          await db.invoices.bulkDelete(deletedIds).catch(() => {});
+        }
       }
 
       await get().loadInvoices(false, true);
@@ -1322,28 +1355,37 @@ export const useSalesStore = create<SalesState>((set, get) => ({
     const uniqueIds = Array.from(new Set(invoiceIds.filter(Boolean)));
     if (uniqueIds.length === 0) return 0;
 
+    const deletedAtIso = new Date().toISOString();
     const client = getSupabaseClient();
     if (client) {
-      const chunkSize = 100;
-      for (let i = 0; i < uniqueIds.length; i += chunkSize) {
-        const chunk = uniqueIds.slice(i, i + chunkSize);
-        const { error: itemsErr } = await client
-          .from('invoice_items')
-          .delete()
-          .in('invoice_id', chunk);
-        if (itemsErr) {
-          throw new Error(
-            `Supabase delete blocked on invoice_items (${itemsErr.message}). Please run setupsql/20_allow_invoice_delete.sql in Supabase.`
-          );
+      for (const id of uniqueIds) {
+        const localInv =
+          get().invoices.find((i) => i.id === id) || (await db.invoices.get(id).catch(() => undefined));
+        let taggedNotes = '';
+        if (localInv) {
+          const { invoiceRow } = mapLocalInvoiceToRemote({
+            ...localInv,
+            status: 'deleted',
+          });
+          const rawMeta = invoiceRow.notes || '';
+          if (rawMeta.includes('[[meta:')) {
+            taggedNotes = rawMeta.replace(
+              /\[\[meta:([^\]]+)\]\]/,
+              (_m, inner) => `[[meta:${inner}|deletedAt=${encodeURIComponent(deletedAtIso)}]]`
+            );
+          } else {
+            taggedNotes = `[[meta:pm=${localInv.paymentMode}|type=${localInv.invoiceType}|status=deleted|deletedAt=${encodeURIComponent(deletedAtIso)}]] ${rawMeta}`.trim();
+          }
+        } else {
+          taggedNotes = `[[meta:status=deleted|deletedAt=${encodeURIComponent(deletedAtIso)}]]`;
         }
-        const { error: invErr } = await client
+
+        const { error: updErr } = await client
           .from('invoices')
-          .delete()
-          .in('id', chunk);
-        if (invErr) {
-          throw new Error(
-            `Supabase delete blocked on invoices (${invErr.message}). Please run setupsql/20_allow_invoice_delete.sql in Supabase.`
-          );
+          .update({ notes: taggedNotes })
+          .eq('id', id);
+        if (updErr) {
+          throw new Error(`Could not archive deleted sale in Supabase: ${updErr.message}`);
         }
       }
     }
@@ -1355,6 +1397,23 @@ export const useSalesStore = create<SalesState>((set, get) => ({
     }));
 
     return uniqueIds.length;
+  },
+
+  fetchDeletedInvoicesFromCloud: async () => {
+    const client = getSupabaseClient();
+    if (!client) return [];
+    const { data, error } = await client
+      .from('invoices')
+      .select('*, invoice_items(*)')
+      .ilike('notes', '%status=deleted%')
+      .order('created_at', { ascending: false })
+      .limit(1000);
+    if (error) {
+      throw new Error(error.message || 'Failed to load deleted sales from Supabase');
+    }
+    return (data || [])
+      .map(mapRemoteInvoiceToLocal)
+      .filter((inv: Invoice) => inv.status === 'deleted');
   },
 
   clearAllSalesData: async () => {
