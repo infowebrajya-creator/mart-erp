@@ -1484,24 +1484,47 @@ export const BillingSection: React.FC<BillingSectionProps> = ({ isActiveTab = tr
   const paymentReminderBannerEl =
     billingSettings?.paymentReminderBannerEnabled === true && showPaymentReminderBanner ? (
       <div
-        role="status"
-        className="mb-2 px-3.5 py-2.5 rounded-lg border border-amber-300 bg-amber-50 text-amber-950 flex items-center justify-between gap-3 text-xs md:text-sm"
+        role="alertdialog"
+        aria-modal="true"
+        aria-labelledby="payment-reminder-alert-title"
+        className="fixed inset-0 z-[100] bg-[#7F1D1D]/95 backdrop-blur-sm flex items-center justify-center p-4"
       >
-        <div className="flex items-center gap-2 min-w-0">
-          <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0" />
-          <span className="font-medium leading-snug">
-            {billingSettings.paymentReminderMessage?.trim() ||
-              'Gentle Reminder: Your payment is pending. Please clear the remaining balance at your convenience.'}
-          </span>
+        <div className="w-full max-w-lg rounded-2xl bg-white border-2 border-[#DC2626] shadow-2xl overflow-hidden">
+          <div className="bg-[#DC2626] px-5 py-4 flex items-center justify-between text-white">
+            <div className="flex items-center gap-2.5">
+              <AlertTriangle className="w-6 h-6 text-white shrink-0" />
+              <h2 id="payment-reminder-alert-title" className="text-lg font-bold tracking-tight">
+                Payment Pending Alert
+              </h2>
+            </div>
+            <button
+              type="button"
+              onClick={() => setShowPaymentReminderBanner(false)}
+              aria-label="Dismiss payment alert"
+              className="p-1.5 rounded-lg hover:bg-white/20 text-white cursor-pointer"
+            >
+              <X className="w-5 h-5" />
+            </button>
+          </div>
+
+          <div className="p-6 space-y-5 bg-[#FEF2F2]">
+            <p className="text-base md:text-lg font-semibold text-[#7F1D1D] leading-relaxed text-center">
+              {billingSettings.paymentReminderMessage?.trim() ||
+                'Gentle Reminder: Your payment is pending. Please clear the remaining balance at your convenience.'}
+            </p>
+            <button
+              type="button"
+              autoFocus
+              onClick={() => {
+                setShowPaymentReminderBanner(false);
+                setTimeout(() => barcodeInputRef.current?.focus(), 50);
+              }}
+              className="w-full min-h-[48px] px-5 py-3 rounded-xl bg-[#DC2626] hover:bg-[#B91C1C] text-white text-base font-bold cursor-pointer transition-colors"
+            >
+              Continue Billing
+            </button>
+          </div>
         </div>
-        <button
-          type="button"
-          onClick={() => setShowPaymentReminderBanner(false)}
-          aria-label="Dismiss payment reminder"
-          className="p-1 rounded hover:bg-amber-200/60 text-amber-800 shrink-0 cursor-pointer"
-        >
-          <X className="w-4 h-4" />
-        </button>
       </div>
     ) : null;
 

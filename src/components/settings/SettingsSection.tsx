@@ -1218,7 +1218,7 @@ export const SettingsSection: React.FC<SettingsSectionProps> = ({ onToast }) => 
                 {
                   key: 'paymentReminderBannerEnabled' as const,
                   title: 'Payment Pending Reminder Banner',
-                  desc: 'Show a gentle payment pending reminder banner in Billing after every saved bill.',
+                  desc: 'Show a full-screen red payment pending alert after every saved bill.',
                   checked: billingForm.paymentReminderBannerEnabled === true,
                   onLabel: 'ON',
                   offLabel: 'OFF'
